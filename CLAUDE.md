@@ -1,0 +1,28 @@
+# nandplanner — guia do código
+
+App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização pessoal. Interface em **português (pt-BR)**. Plano e fases: `../PLANO.md`.
+
+## Comandos
+- `npx tsc --noEmit` — checagem de tipos (rode sempre ao terminar uma alteração no frontend)
+- `cd src-tauri && cargo check` — checagem do Rust (Rust em `~/.cargo/bin`)
+- `npm run tauri dev` — roda o app
+
+## Arquitetura
+- **Rust (`src-tauri/src`)**: `db.rs` (SQLite: cada coleção é uma tabela `id/parent/data JSON`), `scheduler.rs` (agendador de lembretes, roda a cada 5 s, dispara notificação/janela de alarme/som), `audio.rs` (som via rodio numa thread), `lib.rs` (comandos, bandeja, autostart, fechar = esconder).
+- **Tipos**: `src/types.ts` (fonte da verdade; Rust lê os mesmos campos JSON em camelCase). Datas são texto local: `"YYYY-MM-DD"` e `"YYYY-MM-DDTHH:MM"` — use `src/lib/dates.ts`.
+- **Stores (zustand)**:
+  - `store/data.ts` — `useData`: quadros, tarefas, tags, eventos, lembretes, sons, configurações. Cada ação salva no SQLite na hora.
+  - `store/board.ts` — `useBoard`: elementos do quadro aberto, câmera, seleção, ferramenta, undo/redo, autosave. **Toda mudança em elementos passa por `mutate/add/update/updateData/remove`** (registra histórico e salva). Para gestos contínuos use `begin()` … `commit()` (um passo de desfazer).
+  - `store/ui.ts` — `useUi`: navegação entre quadros (`openBoard`, `trail`), painel aberto (`panel`), `taskPanelId`, `reminderDialog`, `eventDialog`, `showToast`.
+- **Canvas (`src/canvas`)**: `Canvas.tsx` (ponteiro, ferramentas, overlay de seleção), `ElementView.tsx` (registro de renderizadores), `ArrowLayer.tsx`, `geometry.ts`, `ops.ts` (operações: copiar/colar, zoom, imagens, agrupar...), `dnd.ts` (arrastar tarefas entre kanban/planner/calendário/canvas), `snap.ts` (guias), `eraser.ts`.
+- **Widgets (`src/widgets`)**: componentes de elementos especiais registrados em `widgets/index.ts` com `registerElement(type, Comp)`. Recebem `ElementProps` (`el`, `selected`, `editing`, `zoom`).
+- **UI (`src/ui`)**: barras, painéis e diálogos montados em `App.tsx`.
+
+## Convenções importantes
+- Dentro de um elemento do canvas, qualquer controle clicável (botão, input, lista) precisa de **`data-interactive`** — senão o canvas trata o clique como seleção/arrasto. Listas roláveis dentro de widgets usam **`data-scroll`** (a roda do mouse rola a lista em vez de dar zoom).
+- Inputs devem chamar `e.stopPropagation()` no `onKeyDown` para não disparar atalhos do canvas (os atalhos já ignoram eventos vindos de INPUT/TEXTAREA/SELECT, mas é bom manter).
+- Alvos de soltura de tarefas: `data-drop-status`, `data-drop-day` (planner), `data-drop-due` (calendário). Comece um arrasto de tarefa com `beginTaskDrag(e, taskId, { onClick })`.
+- CSS: variáveis de tema em `src/styles.css` (`--panel`, `--panel-2`, `--border`, `--text`, `--text-2`, `--accent`, `--accent-soft`, `--danger`, `--shadow`, `--radius`, `--widget-bg`). Classes compartilhadas: `.np-panel`, `.np-panel-header`, `.np-panel-body`, `.np-modal-backdrop`, `.np-modal`, `.np-field`, `.np-row`, `.np-btn` (`.primary`, `.danger`), `.np-icon-btn`, `.np-toggle`, `.np-widget`, `.np-widget-header`, `.np-widget-title`. **Estilos novos de um componente vão num arquivo `.css` próprio ao lado dele**, importado pelo componente (não edite `styles.css` em paralelo com outros).
+- Dialogs/painéis: elementos fora do canvas não precisam de `data-interactive`, mas devem ficar acima dele (z-index ≥ 30).
+- Backend: comandos em `lib.rs` — `db_list/db_put/db_delete`, `asset_save` (bytes crus + header `x-ext`), `asset_import(path)`, `sound_preview(file)`, `sound_stop`, `alarms_active`, `alarm_dismiss(reminderId)`, `alarm_dismiss_all`, `alarm_snooze(reminderId, minutes)`, `alarm_test(...)`, `reminders_next`, `focus_main(payload)`, `quit_app`. Eventos emitidos: `alarms-changed` (lista de `ActiveAlarm`), `data-changed` ("reminders"), `focus-target`.
+- Sem dependências novas sem necessidade real.

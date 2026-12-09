@@ -1,0 +1,260 @@
+// Tipos compartilhados do nandplanner.
+// Datas: "YYYY-MM-DD" (dia) e "YYYY-MM-DDTHH:MM" (data/hora local, sem fuso).
+// O mesmo formato é lido pelo agendador em Rust (src-tauri/src/scheduler.rs).
+
+export type ID = string;
+
+// ---------------- Quadros ----------------
+
+export type GridMode = "lines" | "dots" | "none";
+
+export interface Camera {
+  x: number; // deslocamento em pixels de tela
+  y: number;
+  zoom: number; // 0.01 .. 4
+}
+
+export interface Board {
+  id: ID;
+  name: string;
+  kind: "home" | "project";
+  camera: Camera;
+  grid: GridMode;
+  color?: string;
+  thumbnail?: string | null; // nome de arquivo em assets
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------------- Elementos do canvas ----------------
+
+export type ArrowHead =
+  | "none"
+  | "arrow"
+  | "triangle"
+  | "triangleOpen"
+  | "circle"
+  | "circleOpen"
+  | "diamond"
+  | "diamondOpen";
+
+export type Dash = "solid" | "dashed" | "dotted";
+
+/** Ponta de seta: solta (coordenadas do mundo) ou presa a um elemento. */
+export type Endpoint =
+  | { kind: "free"; x: number; y: number }
+  // ax/ay: posição relativa dentro do elemento (0..1); se ausente, gruda na borda mais próxima do centro
+  | { kind: "attached"; elementId: ID; ax?: number; ay?: number };
+
+export interface ElementDataMap {
+  sticky: { text: string; color: string; fontSize?: number | null; textColor?: string };
+  text: { text: string; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right" };
+  shape: {
+    shape: "rect" | "round" | "ellipse";
+    text: string;
+    fill: string;
+    stroke: string;
+    strokeWidth: number;
+    textColor: string;
+    fontSize?: number | null;
+  };
+  image: { file: string; naturalW?: number; naturalH?: number };
+  /** points relativos a (x, y), em coordenadas do mundo: [x, y, pressão] */
+  ink: { points: number[][]; color: string; size: number };
+  arrow: {
+    start: Endpoint;
+    end: Endpoint;
+    route: "straight" | "elbow" | "curve";
+    color: string;
+    width: number;
+    dash: Dash;
+    startHead: ArrowHead;
+    endHead: ArrowHead;
+    label?: string;
+    bends?: { x: number; y: number }[]; // pontos de quebra (mundo)
+    jumps?: boolean;
+  };
+  frame: { title: string; color: string };
+  table: { rows: string[][]; colWidths: number[]; cellColors?: Record<string, string> };
+  taskCard: { taskId: ID };
+  portal: { targetBoardId: ID };
+  kanban: { title?: string; filters: TaskFilters; showDone?: boolean };
+  weekly: { weekOffset: number; title?: string };
+  calendar: { monthOffset: number; title?: string };
+  embed: { kind: "video" | "pdf" | "youtube" | "vimeo" | "link"; src: string; title?: string };
+}
+
+export type ElementType = keyof ElementDataMap;
+
+export interface BaseElement<T extends ElementType = ElementType> {
+  id: ID;
+  boardId: ID;
+  type: T;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+  locked?: boolean;
+  groupId?: ID | null;
+  data: ElementDataMap[T];
+}
+
+export type CanvasElement = { [K in ElementType]: BaseElement<K> }[ElementType];
+export type ElementOf<T extends ElementType> = BaseElement<T>;
+
+// ---------------- Tarefas ----------------
+
+export type TaskStatus = "hoje" | "backlog" | "fazendo" | "feito";
+
+export const TASK_STATUSES: { id: TaskStatus; label: string }[] = [
+  { id: "hoje", label: "Hoje" },
+  { id: "backlog", label: "Backlog" },
+  { id: "fazendo", label: "Fazendo" },
+  { id: "feito", label: "Feito" },
+];
+
+export interface Task {
+  id: ID;
+  title: string;
+  notes: string;
+  status: TaskStatus;
+  order: number; // ordem dentro da coluna
+  tagIds: ID[];
+  due?: string | null; // prazo "YYYY-MM-DD"
+  dueTime?: string | null; // "HH:MM"
+  deliveryWeek?: string | null; // segunda-feira da semana de entrega "YYYY-MM-DD"
+  plannedDay?: string | null; // dia no planner semanal "YYYY-MM-DD"
+  doneAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sourceBoardId?: ID | null;
+}
+
+export interface Tag {
+  id: ID;
+  name: string;
+  color: string;
+  order: number;
+}
+
+export type DueFilter = "all" | "overdue" | "today" | "week" | "nextWeek" | "noDue" | "range";
+
+export interface TaskFilters {
+  tagIds: ID[]; // vazio = todas
+  due: DueFilter;
+  from?: string | null; // para "range"
+  to?: string | null;
+  deliveryWeek?: string | null;
+  search?: string;
+}
+
+export const EMPTY_FILTERS: TaskFilters = { tagIds: [], due: "all", from: null, to: null, deliveryWeek: null, search: "" };
+
+// ---------------- Calendário ----------------
+
+export interface CalEvent {
+  id: ID;
+  title: string;
+  date: string; // "YYYY-MM-DD"
+  endDate?: string | null;
+  start?: string | null; // "HH:MM"
+  end?: string | null;
+  allDay: boolean;
+  color?: string | null;
+  tagId?: ID | null;
+  notes?: string;
+  createdAt: string;
+  /** repetição (reuniões semanais etc.) */
+  repeat?: Repeat;
+  /** último dia em que ainda se repete (inclusive) */
+  repeatUntil?: string | null;
+  /** ocorrências canceladas ("YYYY-MM-DD") */
+  exceptions?: string[];
+  /** lembrete automático antes de cada ocorrência; null = sem lembrete */
+  reminder?: EventReminder | null;
+}
+
+export interface EventReminder {
+  minutesBefore: number;
+  notify: boolean;
+  fullscreen: boolean;
+  sound: boolean;
+  soundId?: ID | null;
+}
+
+// ---------------- Lembretes ----------------
+
+export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
+
+export interface ReminderTarget {
+  kind: "none" | "task" | "element" | "event";
+  id?: ID | null;
+  boardId?: ID | null;
+}
+
+export interface Reminder {
+  id: ID;
+  title: string;
+  note?: string;
+  target: ReminderTarget;
+  at?: string | null; // "YYYY-MM-DDTHH:MM"
+  relative?: { days: number; time: string } | null; // relativo ao prazo da tarefa
+  /** lembrete de evento: minutos antes de cada ocorrência (horário vem do evento) */
+  eventOffset?: number | null;
+  repeat: Repeat;
+  notify: boolean;
+  fullscreen: boolean;
+  sound: boolean;
+  soundId?: ID | null; // null = som padrão
+  enabled: boolean;
+  lastFired?: string | null;
+  snoozedUntil?: string | null;
+  createdAt: string;
+}
+
+export interface ActiveAlarm {
+  reminderId: ID;
+  title: string;
+  body: string;
+  taskId?: ID | null;
+  elementId?: ID | null;
+  boardId?: ID | null;
+  firedAt: string;
+  fullscreen: boolean;
+  sound: boolean;
+}
+
+export interface Sound {
+  id: ID;
+  name: string;
+  file: string;
+  createdAt: string;
+}
+
+// ---------------- Configurações ----------------
+
+export interface Settings {
+  id: "app";
+  theme: "light" | "dark";
+  defaultSoundId?: ID | null;
+  volume: number; // 0..1
+  autostart: boolean;
+  inputDevice: "auto" | "mouse" | "touchpad";
+  homeBoardId?: ID | null;
+  /** cores recentes do seletor */
+  recentColors: string[];
+  /** último estilo de seta usado */
+  lastArrowStyle?: Partial<ElementDataMap["arrow"]>;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  id: "app",
+  theme: "light",
+  defaultSoundId: null,
+  volume: 1,
+  autostart: true,
+  inputDevice: "auto",
+  homeBoardId: null,
+  recentColors: [],
+};

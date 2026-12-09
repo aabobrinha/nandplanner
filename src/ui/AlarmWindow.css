@@ -1,0 +1,112 @@
+.alarmwin {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 40px 5vw;
+  color: #fff;
+  font-family: var(--font);
+  background: radial-gradient(ellipse at 50% 20%, rgba(194, 37, 92, 0.85), rgba(20, 12, 40, 0.96) 70%), rgba(10, 8, 24, 0.96);
+  user-select: none;
+}
+.alarmwin .aw-clock {
+  font-size: clamp(90px, 20vh, 220px);
+  font-weight: 900;
+  letter-spacing: 4px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
+}
+.alarmwin .aw-bell {
+  font-size: clamp(60px, 11vh, 120px);
+  animation: aw-ring 0.9s ease-in-out infinite, aw-pulse 1.4s ease-in-out infinite;
+  transform-origin: 50% 10%;
+}
+.alarmwin .aw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: min(1100px, 100%);
+}
+.alarmwin .aw-item {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 22px;
+  padding: 26px 32px;
+  text-align: center;
+  backdrop-filter: blur(6px);
+}
+.alarmwin .aw-title {
+  font-size: clamp(34px, 6.5vh, 72px);
+  font-weight: 900;
+  line-height: 1.1;
+  word-break: break-word;
+}
+.alarmwin .aw-body {
+  font-size: clamp(18px, 3vh, 30px);
+  opacity: 0.85;
+  margin-top: 10px;
+  white-space: pre-wrap;
+}
+.alarmwin .aw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+.alarmwin button {
+  border: none;
+  border-radius: 14px;
+  padding: 16px 28px;
+  font-size: clamp(16px, 2.6vh, 24px);
+  font-weight: 800;
+  font-family: inherit;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+}
+.alarmwin button:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.alarmwin button.aw-main {
+  background: #fff;
+  color: #c2255c;
+}
+.alarmwin button.aw-main:hover {
+  background: #ffe3ec;
+}
+.alarmwin .aw-all {
+  background: rgba(0, 0, 0, 0.35);
+}
+.alarmwin .aw-hint {
+  font-size: 14px;
+  opacity: 0.6;
+}
+@keyframes aw-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  20% {
+    rotate: 18deg;
+  }
+  40% {
+    rotate: -16deg;
+  }
+  60% {
+    rotate: 11deg;
+  }
+  80% {
+    rotate: -7deg;
+  }
+}
+@keyframes aw-pulse {
+  50% {
+    scale: 1.12;
+  }
+}

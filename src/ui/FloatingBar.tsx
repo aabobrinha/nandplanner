@@ -1,0 +1,475 @@
+// Barra flutuante de propriedades da seleção (posicionada em coordenadas de tela).
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBoard } from "../store/board";
+import { useData } from "../store/data";
+import { useUi } from "../store/ui";
+import { worldToScreen } from "../canvas/geometry";
+import {
+  bringToFront,
+  convertStickiesToTasks,
+  deleteSelection,
+  duplicateSelection,
+  group,
+  selectionBounds,
+  sendToBack,
+  toggleLock,
+  ungroup,
+  viewport,
+} from "../canvas/ops";
+import { AlignMode, alignSelection, distributeSelection } from "../canvas/align";
+import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../types";
+import { ColorPicker } from "./ColorPicker";
+import "./FloatingBar.css";
+
+const st = () => useBoard.getState();
+
+/** Aplica um patch de dados em todos os elementos selecionados de um tipo (um passo de desfazer). */
+function patchType<T extends ElementType>(type: T, patch: Partial<ElementDataMap[T]>) {
+  const sel = st().selection;
+  st().mutate((d) => {
+    for (const id of sel) {
+      const el = d[id];
+      if (el && el.type === type) d[id] = { ...el, data: { ...el.data, ...patch } } as CanvasElement;
+    }
+  });
+}
+
+function patchArrow(patch: Partial<ElementDataMap["arrow"]>) {
+  patchType("arrow", patch);
+  const first = st().selection.map((id) => st().elements[id]).find((e) => e?.type === "arrow");
+  if (first && first.type === "arrow") {
+    const d = first.data;
+    useData.getState().updateSettings({
+      lastArrowStyle: { color: d.color, width: d.width, dash: d.dash, route: d.route, startHead: d.startHead, endHead: d.endHead },
+    });
+  }
+}
+
+const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 72, 96];
+const STICKY_SIZES = [12, 14, 16, 18, 20, 24, 32, 40];
+const HEADS: { id: ArrowHead; label: string }[] = [
+  { id: "none", label: "Nenhuma" },
+  { id: "arrow", label: "Seta" },
+  { id: "triangle", label: "Triângulo" },
+  { id: "triangleOpen", label: "Triângulo vazado" },
+  { id: "circle", label: "Círculo" },
+  { id: "circleOpen", label: "Círculo vazado" },
+  { id: "diamond", label: "Losango" },
+  { id: "diamondOpen", label: "Losango vazado" },
+];
+
+function HeadIcon({ head, flip }: { head: ArrowHead; flip?: boolean }) {
+  const filled = !head.endsWith("Open");
+  const common = { fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: 1.5 };
+  let shape: ReactNode = null;
+  if (head === "arrow") shape = <polyline points="23,2 30,8 23,14" fill="none" stroke="currentColor" strokeWidth={1.5} />;
+  else if (head.startsWith("triangle")) shape = <polygon points="22,2 31,8 22,14" {...common} />;
+  else if (head.startsWith("circle")) shape = <circle cx="26" cy="8" r="4.5" {...common} />;
+  else if (head.startsWith("diamond")) shape = <polygon points="20,8 26,3 32,8 26,13" {...common} />;
+  return (
+    <svg width="36" height="16" viewBox="0 0 36 16" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+      <line x1="2" y1="8" x2={head === "none" ? 32 : 22} y2="8" stroke="currentColor" strokeWidth="1.5" />
+      {shape}
+    </svg>
+  );
+}
+
+function DashIcon({ dash }: { dash: Dash }) {
+  const da = dash === "solid" ? undefined : dash === "dashed" ? "6 4" : "1.5 4";
+  return (
+    <svg width="36" height="12" viewBox="0 0 36 12">
+      <line x1="2" y1="6" x2="34" y2="6" stroke="currentColor" strokeWidth="2" strokeDasharray={da} strokeLinecap={dash === "dotted" ? "round" : "butt"} />
+    </svg>
+  );
+}
+
+function RouteIcon({ route }: { route: "straight" | "elbow" | "curve" }) {
+  const d = route === "straight" ? "M3 12 L25 4" : route === "elbow" ? "M3 12 H14 V4 H25" : "M3 12 C14 12, 14 4, 25 4";
+  return (
+    <svg width="28" height="16" viewBox="0 0 28 16">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+function elementTitle(el: CanvasElement): string {
+  let t = "";
+  if (el.type === "sticky" || el.type === "text" || el.type === "shape") t = el.data.text;
+  else if (el.type === "frame") t = el.data.title;
+  else if (el.type === "arrow") t = el.data.label ?? "";
+  else if (el.type === "taskCard") t = useData.getState().tasks[el.data.taskId]?.title ?? "";
+  return t.split("\n")[0].trim().slice(0, 80);
+}
+
+export function FloatingBar() {
+  const selection = useBoard((s) => s.selection);
+  const elements = useBoard((s) => s.elements);
+  const camera = useBoard((s) => s.camera);
+  const editingId = useBoard((s) => s.editingId);
+  const boardId = useBoard((s) => s.boardId);
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [open, setOpen] = useState<string | null>(null);
+
+  const els = selection.map((id) => elements[id]).filter(Boolean);
+  const visible = els.length > 0 && !editingId;
+  const key = els.map((e) => e.type + (e.locked ? "L" : "") + (e.groupId ? "G" : "")).join(",");
+
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (r && (Math.abs(r.width - size.w) > 1 || Math.abs(r.height - size.h) > 1)) setSize({ w: r.width, h: r.height });
+  });
+
+  // um passo de desfazer por popover de cor aberto
+  useEffect(() => {
+    if (open && open.startsWith("c:")) {
+      st().begin();
+      return () => st().commit();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest(".np-fb-wrap")) setOpen(null);
+    };
+    document.addEventListener("pointerdown", h, true);
+    return () => document.removeEventListener("pointerdown", h, true);
+  }, [open]);
+
+  useEffect(() => setOpen(null), [key]);
+
+  if (!visible) return null;
+
+  const bounds = selectionBounds(selection);
+  if (!bounds) return null;
+  const tl = worldToScreen(camera, bounds.x, bounds.y);
+  const br = worldToScreen(camera, bounds.x + bounds.w, bounds.y + bounds.h);
+  const cx = (tl.x + br.x) / 2;
+  const vw = viewport.w || window.innerWidth;
+  const vh = viewport.h || window.innerHeight;
+  const left = Math.max(8, Math.min(cx - size.w / 2, vw - size.w - 8));
+  let top = tl.y - size.h - 14;
+  if (top < 56) top = br.y + 14;
+  top = Math.max(56, Math.min(top, vh - size.h - 8));
+  const up = top > vh - 400;
+
+  const has = (t: ElementType) => els.some((e) => e.type === t);
+  const first = <T extends ElementType>(t: T) => els.find((e) => e.type === t) as Extract<CanvasElement, { type: T }> | undefined;
+  const sticky = first("sticky");
+  const text = first("text");
+  const shape = first("shape");
+  const ink = first("ink");
+  const arrow = first("arrow");
+  const frame = first("frame");
+  const task = first("taskCard");
+
+  const pop = (id: string, label: ReactNode, title: string, body: (close: () => void) => ReactNode, cls = "") => (
+    <div className="np-fb-wrap" key={id}>
+      <button className={`np-fb-btn ${cls}${open === id ? " is-on" : ""}`} title={title} onClick={() => setOpen(open === id ? null : id)}>
+        {label}
+      </button>
+      {open === id && <div className={`np-fb-pop${up ? " up" : ""}`}>{body(() => setOpen(null))}</div>}
+    </div>
+  );
+
+  const color = (id: string, value: string | undefined, onChange: (c: string) => void, title: string, kind: "fill" | "text" | "stroke" = "fill", transparent = false) =>
+    pop(
+      "c:" + id,
+      kind === "text" ? (
+        <span className="np-fb-textcolor" style={{ borderBottomColor: value }}>A</span>
+      ) : (
+        <span className={`np-fb-swatch${kind === "stroke" ? " ring" : ""}${value === "transparent" ? " none" : ""}`} style={kind === "stroke" ? { borderColor: value } : { background: value }} />
+      ),
+      title,
+      (close) => <ColorPicker value={value} onChange={onChange} allowTransparent={transparent} onClose={close} />,
+    );
+
+  const menu = <V extends string | number>(id: string, label: ReactNode, title: string, items: { v: V; label: ReactNode }[], current: V | undefined | null, onPick: (v: V) => void) =>
+    pop(
+      id,
+      label,
+      title,
+      (close) => (
+        <div className="np-fb-menu">
+          {items.map((it) => (
+            <button
+              key={String(it.v)}
+              className={`np-fb-item${it.v === current ? " is-on" : ""}`}
+              onClick={() => {
+                onPick(it.v);
+                close();
+              }}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      ),
+    );
+
+  const sep = (k: string) => <span className="np-fb-sep" key={k} />;
+  const sections: ReactNode[][] = [];
+
+  // ---- post-it ----
+  if (sticky) {
+    sections.push([
+      color("st-bg", sticky.data.color, (c) => patchType("sticky", { color: c }), "Cor do post-it"),
+      menu(
+        "st-fs",
+        <span className="np-fb-text">{sticky.data.fontSize ? sticky.data.fontSize : "Auto"}</span>,
+        "Tamanho da fonte",
+        [{ v: 0, label: "Auto" }, ...STICKY_SIZES.map((v) => ({ v, label: String(v) }))],
+        sticky.data.fontSize ?? 0,
+        (v) => patchType("sticky", { fontSize: v === 0 ? null : v }),
+      ),
+      color("st-tc", sticky.data.textColor ?? "#1f1f1f", (c) => patchType("sticky", { textColor: c }), "Cor do texto", "text"),
+    ]);
+  }
+
+  // ---- texto ----
+  if (text) {
+    const step = (dir: 1 | -1) => {
+      const cur = text.data.fontSize;
+      const next = dir > 0 ? FONT_SIZES.find((s) => s > cur) ?? cur : [...FONT_SIZES].reverse().find((s) => s < cur) ?? cur;
+      patchType("text", { fontSize: next });
+    };
+    const al = text.data.align ?? "left";
+    sections.push([
+      color("tx-c", text.data.color, (c) => patchType("text", { color: c }), "Cor do texto", "text"),
+      <button key="fs-" className="np-fb-btn" title="Diminuir fonte" onClick={() => step(-1)}>−</button>,
+      <span key="fs" className="np-fb-text">{text.data.fontSize}</span>,
+      <button key="fs+" className="np-fb-btn" title="Aumentar fonte" onClick={() => step(1)}>+</button>,
+      <button key="b" className={`np-fb-btn${text.data.bold ? " is-on" : ""}`} title="Negrito" onClick={() => patchType("text", { bold: !text.data.bold })}><b>B</b></button>,
+      <button key="i" className={`np-fb-btn${text.data.italic ? " is-on" : ""}`} title="Itálico" onClick={() => patchType("text", { italic: !text.data.italic })}><i>I</i></button>,
+      ...(["left", "center", "right"] as const).map((a) => (
+        <button key={a} className={`np-fb-btn${al === a ? " is-on" : ""}`} title={a === "left" ? "Alinhar à esquerda" : a === "center" ? "Centralizar" : "Alinhar à direita"} onClick={() => patchType("text", { align: a })}>
+          {a === "left" ? "⇤" : a === "center" ? "↔" : "⇥"}
+        </button>
+      )),
+    ]);
+  }
+
+  // ---- forma ----
+  if (shape) {
+    sections.push([
+      menu(
+        "sh-k",
+        shape.data.shape === "rect" ? "▭" : shape.data.shape === "round" ? "▢" : "◯",
+        "Tipo de forma",
+        [
+          { v: "rect" as const, label: "▭ Retângulo" },
+          { v: "round" as const, label: "▢ Arredondado" },
+          { v: "ellipse" as const, label: "◯ Elipse" },
+        ],
+        shape.data.shape,
+        (v) => patchType("shape", { shape: v }),
+      ),
+      color("sh-f", shape.data.fill, (c) => patchType("shape", { fill: c }), "Preenchimento", "fill", true),
+      color("sh-s", shape.data.stroke, (c) => patchType("shape", { stroke: c }), "Cor da borda", "stroke", true),
+      menu(
+        "sh-w",
+        <span className="np-fb-text">{shape.data.strokeWidth}px</span>,
+        "Espessura da borda",
+        [0, 1, 2, 3, 4, 6, 8].map((v) => ({ v, label: `${v}px` })),
+        shape.data.strokeWidth,
+        (v) => patchType("shape", { strokeWidth: v }),
+      ),
+      color("sh-t", shape.data.textColor, (c) => patchType("shape", { textColor: c }), "Cor do texto", "text"),
+    ]);
+  }
+
+  // ---- traço livre ----
+  if (ink) {
+    sections.push([
+      color("ink-c", ink.data.color, (c) => patchType("ink", { color: c }), "Cor do traço"),
+      menu(
+        "ink-s",
+        <span className="np-fb-text">{ink.data.size}px</span>,
+        "Espessura",
+        [2, 4, 6, 8, 14, 20].map((v) => ({ v, label: `${v}px` })),
+        ink.data.size,
+        (v) => patchType("ink", { size: v }),
+      ),
+    ]);
+  }
+
+  // ---- seta ----
+  if (arrow) {
+    const a = arrow.data;
+    const headMenu = (id: string, which: "startHead" | "endHead") =>
+      menu(
+        id,
+        <HeadIcon head={a[which]} flip={which === "startHead"} />,
+        which === "startHead" ? "Ponta inicial" : "Ponta final",
+        HEADS.map((h) => ({ v: h.id, label: <span className="np-fb-headitem"><HeadIcon head={h.id} flip={which === "startHead"} />{h.label}</span> })),
+        a[which],
+        (v) => patchArrow({ [which]: v }),
+      );
+    sections.push([
+      color("ar-c", a.color, (c) => patchArrow({ color: c }), "Cor da seta"),
+      menu("ar-w", <span className="np-fb-text">{a.width}px</span>, "Espessura", [1, 2, 3, 4, 5, 6, 8].map((v) => ({ v, label: `${v}px` })), a.width, (v) => patchArrow({ width: v })),
+      menu(
+        "ar-d",
+        <DashIcon dash={a.dash} />,
+        "Traço",
+        (["solid", "dashed", "dotted"] as Dash[]).map((v) => ({ v, label: <span className="np-fb-headitem"><DashIcon dash={v} />{v === "solid" ? "Sólida" : v === "dashed" ? "Tracejada" : "Pontilhada"}</span> })),
+        a.dash,
+        (v) => patchArrow({ dash: v }),
+      ),
+      menu(
+        "ar-r",
+        <RouteIcon route={a.route} />,
+        "Rota",
+        (["straight", "elbow", "curve"] as const).map((v) => ({ v, label: <span className="np-fb-headitem"><RouteIcon route={v} />{v === "straight" ? "Reta" : v === "elbow" ? "Cotovelo" : "Curva"}</span> })),
+        a.route,
+        (v) => patchArrow({ route: v }),
+      ),
+      headMenu("ar-sh", "startHead"),
+      headMenu("ar-eh", "endHead"),
+      <button
+        key="swap"
+        className="np-fb-btn"
+        title="Inverter direção"
+        onClick={() => {
+          const sel = st().selection;
+          st().mutate((d) => {
+            for (const id of sel) {
+              const el = d[id];
+              if (el && el.type === "arrow") {
+                d[id] = {
+                  ...el,
+                  data: { ...el.data, start: el.data.end, end: el.data.start, startHead: el.data.endHead, endHead: el.data.startHead, bends: el.data.bends ? [...el.data.bends].reverse() : el.data.bends },
+                };
+              }
+            }
+          });
+          patchArrow({});
+        }}
+      >
+        ⇄
+      </button>,
+      <button key="edt" className="np-fb-btn" title="Editar texto" onClick={() => st().setEditing(arrow.id)}>Aa</button>,
+    ]);
+  }
+
+  // ---- frame ----
+  if (frame) {
+    sections.push([
+      color("fr-c", frame.data.color, (c) => patchType("frame", { color: c }), "Cor do frame", "fill", true),
+      <button key="ft" className="np-fb-btn" title="Editar título" onClick={() => st().setEditing(frame.id)}>Título</button>,
+    ]);
+  }
+
+  // ---- cartão de tarefa ----
+  if (task) {
+    sections.push([
+      <button key="ot" className="np-fb-btn wide" onClick={() => useUi.getState().openTask(task.data.taskId)}>Abrir tarefa</button>,
+    ]);
+  }
+
+  if (has("sticky") || has("text") || has("shape")) {
+    sections.push([
+      <button key="tsk" className="np-fb-btn wide" title="Converter em tarefa" onClick={convertStickiesToTasks}>Virar tarefa</button>,
+    ]);
+  }
+
+  // ---- gerais ----
+  const anyGrouped = els.some((e) => e.groupId);
+  const allLocked = els.every((e) => e.locked);
+  const common: ReactNode[] = [
+    <button key="dup" className="np-fb-btn" title="Duplicar (Ctrl+D)" onClick={duplicateSelection}>⧉</button>,
+    <button key="lock" className={`np-fb-btn${allLocked ? " is-on" : ""}`} title={allLocked ? "Destravar" : "Travar"} onClick={toggleLock}>{allLocked ? "🔒" : "🔓"}</button>,
+    <button
+      key="rem"
+      className="np-fb-btn"
+      title="Criar lembrete"
+      onClick={() => {
+        const el = els[0];
+        const target = el.type === "taskCard" ? { kind: "task" as const, id: el.data.taskId } : { kind: "element" as const, id: el.id, boardId: st().boardId };
+        useUi.getState().openReminder({ target, title: elementTitle(el) || undefined });
+      }}
+    >
+      ⏰
+    </button>,
+    pop(
+      "more",
+      "⋯",
+      "Mais ações",
+      (close) => (
+        <div className="np-fb-menu">
+          {[
+            ["Trazer para frente", bringToFront],
+            ["Enviar para trás", sendToBack],
+            ...(els.length > 1 ? ([["Agrupar", group]] as [string, () => void][]) : []),
+            ...(anyGrouped ? ([["Desagrupar", ungroup]] as [string, () => void][]) : []),
+            [
+              "Copiar link",
+              () => {
+                navigator.clipboard
+                  ?.writeText(`nandplanner://board/${boardId}/element/${els[0].id}`)
+                  .then(() => useUi.getState().showToast("Link copiado"))
+                  .catch(() => useUi.getState().showToast("Não foi possível copiar o link"));
+              },
+            ],
+          ].map(([label, fn]) => (
+            <button
+              key={label as string}
+              className="np-fb-item"
+              onClick={() => {
+                (fn as () => void)();
+                close();
+              }}
+            >
+              {label as string}
+            </button>
+          ))}
+        </div>
+      ),
+    ),
+  ];
+
+  const multi = els.filter((e) => e.type !== "arrow").length > 1;
+  if (multi) {
+    const aligns: { v: AlignMode; label: string }[] = [
+      { v: "left", label: "Alinhar à esquerda" },
+      { v: "center", label: "Centralizar horizontalmente" },
+      { v: "right", label: "Alinhar à direita" },
+      { v: "top", label: "Alinhar ao topo" },
+      { v: "middle", label: "Centralizar verticalmente" },
+      { v: "bottom", label: "Alinhar à base" },
+    ];
+    sections.push([
+      pop(
+        "align",
+        "⫴",
+        "Alinhar e distribuir",
+        (close) => (
+          <div className="np-fb-menu">
+            {aligns.map((a) => (
+              <button key={a.v} className="np-fb-item" onClick={() => { alignSelection(a.v); close(); }}>{a.label}</button>
+            ))}
+            <button className="np-fb-item" onClick={() => { distributeSelection("h"); close(); }}>Distribuir horizontalmente</button>
+            <button className="np-fb-item" onClick={() => { distributeSelection("v"); close(); }}>Distribuir verticalmente</button>
+          </div>
+        ),
+      ),
+    ]);
+  }
+
+  sections.push(common);
+  sections.push([
+    <button key="del" className="np-fb-btn danger" title="Excluir (Del)" onClick={deleteSelection}>🗑</button>,
+  ]);
+
+  return (
+    <div ref={ref} className="np-fb np-overlay-ui" style={{ left, top, visibility: size.w ? "visible" : "hidden" }}>
+      {sections.map((s, i) => (
+        <div key={i} className="np-fb-section">
+          {i > 0 && sep("s" + i)}
+          {s}
+        </div>
+      ))}
+    </div>
+  );
+}

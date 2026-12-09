@@ -1,0 +1,50 @@
+// Calcula o maior tamanho de fonte em que o texto cabe na caixa (com quebra de linha).
+const ctx = document.createElement("canvas").getContext("2d")!;
+const cache = new Map<string, number>();
+
+function fits(text: string, w: number, h: number, size: number, family: string, lineHeight: number): boolean {
+  ctx.font = `${size}px ${family}`;
+  const lines = text.split("\n");
+  let count = 0;
+  for (const line of lines) {
+    if (!line) {
+      count++;
+      continue;
+    }
+    const words = line.split(/\s+/);
+    let cur = "";
+    for (const word of words) {
+      if (ctx.measureText(word).width > w) return false;
+      const test = cur ? cur + " " + word : word;
+      if (ctx.measureText(test).width > w) {
+        count++;
+        cur = word;
+      } else cur = test;
+    }
+    count++;
+  }
+  return count * size * lineHeight <= h;
+}
+
+export function fitFontSize(
+  text: string,
+  w: number,
+  h: number,
+  { min = 8, max = 64, family = "Nunito, 'Segoe UI', sans-serif", lineHeight = 1.25 } = {},
+): number {
+  const t = text || " ";
+  const key = `${t}|${Math.round(w)}|${Math.round(h)}|${min}|${max}`;
+  const c = cache.get(key);
+  if (c) return c;
+  let lo = min,
+    hi = max;
+  while (hi - lo > 0.5) {
+    const mid = (lo + hi) / 2;
+    if (fits(t, w, h, mid, family, lineHeight)) lo = mid;
+    else hi = mid;
+  }
+  const r = Math.floor(lo);
+  if (cache.size > 2000) cache.clear();
+  cache.set(key, r);
+  return r;
+}

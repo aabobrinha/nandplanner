@@ -1,0 +1,129 @@
+.settings-panel {
+  width: 400px;
+}
+.sp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.sp-section:last-child {
+  border-bottom: none;
+}
+.sp-section h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.sp-seg {
+  display: flex;
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+.sp-seg button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 7px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-seg button.active {
+  background: var(--accent);
+  color: #fff;
+}
+.sp-btn {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-btn:hover {
+  background: var(--accent-soft);
+}
+.sp-danger {
+  color: var(--danger);
+}
+.sp-link {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  margin-left: auto;
+  text-decoration: underline;
+}
+.settings-panel .np-row {
+  flex-wrap: wrap;
+}
+.sp-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.sp-tag input[type="color"] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.sp-tag-name {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 14px;
+}
+.sp-tag .np-icon-btn {
+  height: 28px;
+  min-width: 28px;
+  font-size: 12px;
+}
+.sp-tag .np-icon-btn:disabled {
+  opacity: 0.3;
+}
+.sp-swatches {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  padding: 2px 2px 0;
+}
+.sp-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+}
+.sp-swatch.on {
+  border-color: var(--text);
+}
+.sp-about {
+  font-size: 15px;
+}
+.sp-note {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.4;
+}

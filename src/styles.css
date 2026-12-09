@@ -1,0 +1,1091 @@
+/* nandplanner — estilos base e do canvas */
+
+:root {
+  --font: "Nunito Variable", "Segoe UI", system-ui, sans-serif;
+  --canvas-bg: #f1f1f1;
+  --grid: rgba(0, 0, 0, 0.13);
+  --panel: #ffffff;
+  --panel-2: #f6f6f8;
+  --border: #e2e2e6;
+  --text: #1f1f1f;
+  --text-2: #6b6b76;
+  --accent: #4262ff;
+  --accent-soft: rgba(66, 98, 255, 0.12);
+  --danger: #e03131;
+  --ok: #2f9e44;
+  --warn: #f08c00;
+  --shadow: 0 6px 24px rgba(20, 20, 40, 0.12), 0 1px 3px rgba(20, 20, 40, 0.08);
+  --shadow-sm: 0 2px 6px rgba(20, 20, 40, 0.1);
+  --radius: 10px;
+  --sticky-shadow: 0 6px 10px -4px rgba(0, 0, 0, 0.25);
+  --widget-bg: rgba(255, 255, 255, 0.85);
+
+  /* cores das tags (padrão; as tags reais vêm do banco) */
+  --tag-icad: #ff9f9f;
+  --tag-nand: #79e08f;
+  --tag-upb: #c2b5ff;
+  --tag-pessoal: #ffe670;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --canvas-bg: #1c1d21;
+  --grid: rgba(255, 255, 255, 0.1);
+  --panel: #2a2b31;
+  --panel-2: #33343b;
+  --border: #40414a;
+  --text: #ececf1;
+  --text-2: #a3a3ad;
+  --accent: #7b91ff;
+  --accent-soft: rgba(123, 145, 255, 0.18);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --widget-bg: rgba(40, 41, 47, 0.88);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--canvas-bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+input,
+textarea,
+[contenteditable] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.np-app {
+  position: fixed;
+  inset: 0;
+}
+.np-loading,
+.np-fatal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-2);
+}
+.np-fatal {
+  color: var(--danger);
+  font-size: 16px;
+  padding: 40px;
+}
+
+/* ---------------- canvas ---------------- */
+
+.np-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--canvas-bg);
+  touch-action: none;
+}
+.np-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.np-el {
+  position: absolute;
+}
+.np-el.is-flash::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 4px solid var(--accent);
+  border-radius: 12px;
+  animation: np-flash 0.6s ease-in-out 3;
+  pointer-events: none;
+}
+@keyframes np-flash {
+  50% {
+    opacity: 0;
+  }
+}
+.np-missing {
+  width: 100%;
+  height: 100%;
+  border: 2px dashed var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* post-it */
+.np-sticky {
+  width: 100%;
+  height: 100%;
+  box-shadow: var(--sticky-shadow);
+  position: relative;
+}
+.np-sticky-text,
+.np-shape-text {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  overflow: hidden;
+}
+.np-edit-text {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  line-height: 1.25;
+  overflow: hidden;
+  font-family: var(--font);
+}
+.np-sticky .np-edit-text,
+.np-shape .np-edit-text {
+  display: flex;
+  padding-top: 30%;
+}
+
+.np-text {
+  width: 100%;
+  height: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  line-height: 1.2;
+}
+.np-el-text .np-edit-text {
+  line-height: 1.2;
+}
+.np-placeholder {
+  opacity: 0.35;
+}
+.np-shape {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.np-shape-text {
+  position: absolute;
+  inset: 0;
+}
+.np-image {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+}
+.np-ink {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.np-ink path {
+  pointer-events: visiblePainted;
+}
+.np-el-ink {
+  pointer-events: none;
+}
+.np-el-ink svg path {
+  pointer-events: all;
+}
+
+.np-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+[data-theme="dark"] .np-frame {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.np-frame-title {
+  position: absolute;
+  top: -30px;
+  left: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.np-frame-title input {
+  font-size: 18px;
+  font-weight: 700;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0 4px;
+  background: var(--panel);
+}
+
+/* setas */
+.np-arrow-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.np-arrow-hit {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.np-arrow-sel {
+  fill: none;
+  stroke: var(--accent-soft);
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.np-arrow-label {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.np-arrow-label span {
+  background: var(--canvas-bg);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.np-arrow-input {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 15px;
+}
+
+/* ---------------- seleção (overlay em coordenadas de tela) ---------------- */
+
+.np-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.np-sel-box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+}
+.np-sel-box.is-locked {
+  border-style: dashed;
+  border-color: var(--text-2);
+}
+.np-sel-outline {
+  position: absolute;
+  border: 1px solid var(--accent);
+  opacity: 0.6;
+}
+.np-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: #fff;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  pointer-events: all;
+}
+.np-handle-nw,
+.np-handle-se {
+  cursor: nwse-resize;
+}
+.np-handle-ne,
+.np-handle-sw {
+  cursor: nesw-resize;
+}
+.np-handle-n,
+.np-handle-s {
+  cursor: ns-resize;
+}
+.np-handle-e,
+.np-handle-w {
+  cursor: ew-resize;
+}
+.np-connect-dot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid #fff;
+  box-shadow: var(--shadow-sm);
+  pointer-events: all;
+  cursor: crosshair;
+  opacity: 0.75;
+  transition: transform 0.1s, opacity 0.1s;
+}
+.np-connect-dot:hover {
+  transform: scale(1.3);
+  opacity: 1;
+}
+.np-arrow-end {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  pointer-events: all;
+  cursor: move;
+}
+.np-bend {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #fff;
+  pointer-events: all;
+  cursor: move;
+}
+.np-bend.is-new {
+  background: #fff;
+  border-color: var(--accent);
+  opacity: 0.7;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+}
+.np-attach-hint {
+  position: absolute;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+}
+.np-marquee {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.np-marquee.is-create {
+  border-style: dashed;
+  background: transparent;
+}
+.np-guide {
+  position: absolute;
+  background: #ff3d8b;
+}
+.np-guide.v {
+  width: 1px;
+}
+.np-guide.h {
+  height: 1px;
+}
+.np-guide.gap {
+  background: #ff8a3d;
+}
+
+/* ---------------- barras ---------------- */
+
+.np-topbar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 20;
+}
+.np-topbar-left,
+.np-topbar-right {
+  pointer-events: all;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 6px 8px;
+}
+.np-logo {
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  padding: 0 8px 0 4px;
+  color: var(--accent);
+}
+.np-icon-btn,
+.np-btn {
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+.np-icon-btn:hover,
+.np-btn:hover {
+  background: var(--panel-2);
+}
+.np-btn {
+  font-weight: 600;
+  font-size: 14px;
+}
+.np-btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.np-btn.danger {
+  color: var(--danger);
+}
+.np-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.np-crumb {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.np-crumb.is-current {
+  color: var(--text);
+  font-weight: 800;
+}
+.np-crumb:hover {
+  background: var(--panel-2);
+}
+.np-crumb-sep {
+  color: var(--text-2);
+}
+.np-board-name-input {
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: 800;
+  background: var(--panel);
+}
+.np-save {
+  font-size: 12px;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+.np-save-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.np-save-pending .np-save-dot,
+.np-save-saving .np-save-dot {
+  background: var(--warn);
+}
+.np-save-error .np-save-dot {
+  background: var(--danger);
+}
+.np-save-error {
+  color: var(--danger);
+}
+.np-grid-select {
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-2);
+  padding: 4px;
+  border-radius: 6px;
+}
+.np-grid-select:hover {
+  background: var(--panel-2);
+}
+
+.np-toolbar {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 6px;
+  z-index: 20;
+}
+.np-tool {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+.np-tool:hover {
+  background: var(--panel-2);
+}
+.np-tool.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.np-tool-icon {
+  line-height: 1;
+}
+.np-toolbar-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+.np-toolbar-sep.v {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+}
+.np-tool-options {
+  position: absolute;
+  left: 70px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 6px;
+  z-index: 20;
+}
+.np-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.12);
+  padding: 0;
+}
+.np-swatch.is-on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.np-opt {
+  min-width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.np-opt:hover {
+  background: var(--panel-2);
+}
+.np-opt.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.np-dot {
+  display: inline-block;
+  border-radius: 50%;
+  background: currentColor;
+}
+.np-dot.hollow {
+  background: transparent;
+  border: 2px solid currentColor;
+}
+
+.np-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 2px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 4px;
+  z-index: 20;
+}
+.np-zoom button {
+  border: none;
+  background: transparent;
+  height: 30px;
+  min-width: 30px;
+  border-radius: 6px;
+  font-size: 16px;
+}
+.np-zoom button:hover {
+  background: var(--panel-2);
+}
+.np-zoom-value {
+  font-size: 13px !important;
+  font-weight: 700;
+  min-width: 52px !important;
+}
+
+.np-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #222;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  z-index: 100;
+  font-weight: 600;
+}
+
+/* ---------------- tarefas ---------------- */
+
+.np-task {
+  border-radius: 4px;
+  padding: 10px;
+  color: #1f1f1f;
+  box-shadow: var(--sticky-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  overflow: hidden;
+}
+.np-task.is-done .np-task-title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.np-task-title {
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  flex: 1;
+}
+.np-task-sm .np-task-title {
+  font-size: 14px;
+}
+.np-task-md .np-task-title {
+  font-size: 16px;
+}
+.np-task-lg .np-task-title {
+  font-size: 19px;
+}
+.np-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+}
+.np-tag-chip {
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-weight: 800;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+.np-due {
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-weight: 700;
+}
+.np-due.is-soon {
+  background: #fff3bf;
+}
+.np-due.is-today {
+  background: #ffd8a8;
+}
+.np-due.is-overdue {
+  background: var(--danger);
+  color: #fff;
+}
+.np-task-missing {
+  background: var(--panel-2);
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+}
+
+.np-taskcard {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.np-taskcard .np-task {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+}
+.np-taskcard-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--panel);
+  border-radius: 0 0 4px 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  box-shadow: var(--sticky-shadow);
+}
+.np-taskcard-bar button {
+  border: none;
+  background: var(--panel-2);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.np-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------------- widgets ---------------- */
+
+.np-kanban,
+.np-widget {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--widget-bg);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.np-widget-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  cursor: move;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.np-widget-title {
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: -0.3px;
+}
+.np-kb-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  cursor: default;
+  font-size: 13px;
+}
+.np-kb-filters select,
+.np-kb-filters input {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+.np-kb-search {
+  width: 120px;
+}
+.np-filter-tag {
+  border: 2px solid;
+  background: transparent;
+  border-radius: 6px;
+  padding: 2px 10px;
+  font-weight: 800;
+  font-size: 12px;
+}
+.np-filter-tag.is-on {
+  color: #1f1f1f;
+}
+.np-filter-clear {
+  border: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.np-kb-columns {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: 10px 14px 14px;
+  gap: 6px;
+}
+.np-kb-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+.np-kb-divider {
+  width: 2px;
+  background: var(--text);
+  opacity: 0.7;
+  margin: 8px 4px;
+}
+.np-kb-col-title {
+  text-align: center;
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: 0.5px;
+}
+.np-kb-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 90px;
+  border-radius: 10px;
+  padding: 6px;
+  transition: background 0.1s;
+  cursor: default;
+}
+.np-kb-section.is-big {
+  flex: 1;
+  min-height: 0;
+}
+.np-kb-section.is-over {
+  background: var(--accent-soft);
+  outline: 2px dashed var(--accent);
+}
+.np-kb-section-title {
+  font-weight: 800;
+  font-size: 14px;
+  text-align: center;
+  margin-bottom: 6px;
+}
+.np-kb-section-title:empty {
+  display: none;
+}
+.np-count {
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: 12px;
+}
+.np-kb-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  flex: 1;
+  padding: 2px 2px 8px;
+}
+.np-kb-card {
+  width: 118px;
+  height: 104px;
+  cursor: grab;
+}
+.np-kb-card:hover .np-task {
+  outline: 2px solid var(--accent);
+}
+.np-kb-add {
+  width: 118px;
+  height: 36px;
+  border: 2px dashed var(--border);
+  background: transparent;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 13px;
+}
+.np-kb-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.np-kb-add-input {
+  width: 100%;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--panel);
+}
+.np-drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1000;
+  height: 96px;
+  opacity: 0.92;
+  transform: rotate(-3deg);
+}
+
+.np-portal {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  background: var(--panel);
+  border-radius: 12px;
+  border: 3px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.np-portal.is-missing {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+}
+.np-portal-thumb {
+  width: 40%;
+  background: var(--panel-2);
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  overflow: hidden;
+}
+.np-portal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.np-portal-info {
+  flex: 1;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.np-portal-name {
+  font-weight: 900;
+  font-size: 22px;
+}
+.np-portal-info button {
+  align-self: flex-start;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 7px;
+  padding: 6px 12px;
+}
+
+/* ---------------- painéis e diálogos (compartilhado) ---------------- */
+
+.np-panel {
+  position: absolute;
+  top: 64px;
+  right: 10px;
+  bottom: 60px;
+  width: 380px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.np-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 800;
+  font-size: 17px;
+}
+.np-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.np-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 20, 0.35);
+  z-index: 50;
+  display: grid;
+  place-items: center;
+}
+.np-modal {
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  width: min(520px, 92vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.np-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.np-input,
+.np-field input,
+.np-field select,
+.np-field textarea {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 14px;
+  color: var(--text);
+  font-weight: 400;
+}
+.np-field textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+.np-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.np-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}

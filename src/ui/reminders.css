@@ -1,0 +1,292 @@
+/* Lembretes: diálogo, painel, sons e banner de alarme */
+
+.rem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 800;
+  font-size: 17px;
+}
+.rem-body {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+.rem-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+.rem-foot .spacer {
+  flex: 1;
+}
+.rem-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+.rem-warn {
+  font-size: 13px;
+  color: var(--warn);
+  font-weight: 700;
+}
+.rem-err {
+  font-size: 13px;
+  color: var(--danger);
+  font-weight: 700;
+}
+.rem-seg {
+  display: flex;
+  gap: 4px;
+  background: var(--panel-2);
+  padding: 3px;
+  border-radius: 9px;
+}
+.rem-seg button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 7px;
+}
+.rem-seg button.on {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+.rem-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rem-chip {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rem-chip:hover {
+  border-color: var(--accent);
+}
+.rem-chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rem-chip input {
+  width: 46px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+.rem-toggles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.rem-tog {
+  border: 2px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text-2);
+  border-radius: 10px;
+  padding: 10px 6px;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.rem-tog .ic {
+  font-size: 20px;
+}
+.rem-tog.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* painel de lembretes / sons */
+.rem-group {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-2);
+  margin-top: 4px;
+}
+.rem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rem-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+.rem-row.off {
+  opacity: 0.6;
+}
+.rem-row .main {
+  flex: 1;
+  min-width: 0;
+}
+.rem-row .ttl {
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rem-row .meta {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rem-row .when {
+  color: var(--accent);
+  font-weight: 700;
+}
+.rem-row input[type="text"] {
+  width: 100%;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 14px;
+}
+.rem-empty {
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+  padding: 18px 0;
+}
+.rem-badge {
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.rem-range {
+  width: 100%;
+}
+
+/* banner de alarmes ativos (janela principal) */
+.alarm-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 94vw);
+}
+.alarm-card {
+  background: linear-gradient(135deg, #e03131, #c2255c);
+  color: #fff;
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 10px 34px rgba(224, 49, 49, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  animation: alarm-pop 0.25s ease-out, alarm-glow 1.6s ease-in-out infinite;
+}
+.alarm-card .t {
+  font-size: 19px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.alarm-card .t .bell {
+  display: inline-block;
+  animation: alarm-ring 0.9s ease-in-out infinite;
+  transform-origin: 50% 0;
+}
+.alarm-card .b {
+  font-size: 14px;
+  opacity: 0.92;
+  margin-top: 3px;
+}
+.alarm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  align-items: center;
+}
+.alarm-actions button {
+  border: none;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 800;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.alarm-actions button:hover {
+  background: rgba(255, 255, 255, 0.36);
+}
+.alarm-actions button.main {
+  background: #fff;
+  color: #c2255c;
+}
+.alarm-actions .lbl {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-left: 4px;
+}
+@keyframes alarm-pop {
+  from {
+    transform: translateY(-14px) scale(0.96);
+    opacity: 0;
+  }
+}
+@keyframes alarm-glow {
+  50% {
+    box-shadow: 0 10px 44px rgba(224, 49, 49, 0.85), 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+}
+@keyframes alarm-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(16deg);
+  }
+  40% {
+    transform: rotate(-14deg);
+  }
+  60% {
+    transform: rotate(10deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}

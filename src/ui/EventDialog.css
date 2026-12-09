@@ -1,0 +1,58 @@
+.np-ev-modal { width: min(480px, 92vw); }
+.np-ev-head { padding: 16px 20px 8px; font-size: 18px; font-weight: 900; }
+.np-ev-body { padding: 8px 20px 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.np-ev-grow { flex: 1; min-width: 0; }
+.np-ev-foot { display: flex; align-items: center; gap: 6px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.np-ev-swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.np-ev-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.np-ev-swatch.is-on { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
+.np-ev-none { background: var(--panel-2); border: 1px solid var(--border); color: var(--text-2); font-size: 13px; }
+.np-ev-none.is-on { border: 2px solid var(--text); }
+.np-ev-modal .np-btn { border: 1px solid var(--border); }
+.np-ev-modal .np-btn.primary { border-color: var(--accent); }
+.np-ev-modal .np-btn.danger { border-color: transparent; }
+
+/* repetição e lembrete do evento */
+.np-ev-reminder {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.np-ev-toggles {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.np-ev-min {
+  width: 80px;
+}
+.np-ev-hint {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.np-ev-hint.warn {
+  color: var(--danger);
+}
+.np-ev-exceptions {
+  font-size: 12px;
+  color: var(--text-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.np-ev-exc {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 12px;
+  text-decoration: line-through;
+}
+.np-ev-exc:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+}

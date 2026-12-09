@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224" fill="#4262ff"/>
+  <!-- post-it verde (fundo) -->
+  <g transform="translate(610 390) rotate(12)">
+    <rect x="-150" y="-150" width="300" height="300" rx="28" fill="#79e08f"/>
+  </g>
+  <!-- post-it rosa (meio) -->
+  <g transform="translate(580 600) rotate(-7)">
+    <rect x="-160" y="-160" width="320" height="320" rx="30" fill="#ff9f9f"/>
+  </g>
+  <!-- post-it amarelo (frente) -->
+  <g transform="translate(380 480) rotate(4)">
+    <rect x="-180" y="-180" width="360" height="360" rx="34" fill="#ffe670"/>
+  </g>
+</svg>

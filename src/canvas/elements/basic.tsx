@@ -1,0 +1,160 @@
+// Elementos básicos: post-it, texto, forma, imagem, traço, frame.
+import { memo, useState } from "react";
+import { getStroke } from "perfect-freehand";
+import { useBoard } from "../../store/board";
+import { assetUrl } from "../../lib/db";
+import { fitFontSize } from "../../lib/fitText";
+import { EditableText } from "../EditableText";
+import { ElementOf } from "../../types";
+
+/** Edição com estado local: só grava no fim (um passo de desfazer). */
+function useDraftText(id: string, initial: string, editing: boolean) {
+  const [draft, setDraft] = useState(initial);
+  const [wasEditing, setWas] = useState(false);
+  if (editing && !wasEditing) {
+    setWas(true);
+    setDraft(initial);
+  } else if (!editing && wasEditing) setWas(false);
+  const done = () => {
+    const st = useBoard.getState();
+    const el = st.elements[id];
+    if (el && "text" in el.data && el.data.text !== draft) st.updateData(id, { text: draft } as never);
+    st.setEditing(null);
+  };
+  return { draft, setDraft, done };
+}
+
+export const Sticky = memo(function Sticky({ el, editing }: { el: ElementOf<"sticky">; editing: boolean }) {
+  const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
+  const pad = Math.max(8, Math.min(el.w, el.h) * 0.08);
+  const text = editing ? draft : el.data.text;
+  const size = el.data.fontSize ?? fitFontSize(text, el.w - pad * 2, el.h - pad * 2, { max: Math.max(12, el.h / 3) });
+  const style = {
+    fontSize: size,
+    color: el.data.textColor ?? "#1f1f1f",
+    padding: pad,
+  };
+  return (
+    <div className="np-sticky" style={{ background: el.data.color }}>
+      {editing ? (
+        <EditableText value={draft} onChange={setDraft} onDone={done} style={{ ...style, textAlign: "center" }} />
+      ) : (
+        <div className="np-sticky-text" style={style}>
+          {el.data.text}
+        </div>
+      )}
+    </div>
+  );
+});
+
+export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"text">; editing: boolean }) {
+  const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
+  const style = {
+    fontSize: el.data.fontSize,
+    color: el.data.color,
+    fontWeight: el.data.bold ? 800 : 400,
+    fontStyle: el.data.italic ? "italic" : "normal",
+    textAlign: el.data.align ?? "left",
+  } as const;
+  return editing ? (
+    <EditableText value={draft} onChange={setDraft} onDone={done} style={style} placeholder="Digite..." />
+  ) : (
+    <div className="np-text" style={style}>
+      {el.data.text || <span className="np-placeholder">Texto</span>}
+    </div>
+  );
+});
+
+export const Shape = memo(function Shape({ el, editing }: { el: ElementOf<"shape">; editing: boolean }) {
+  const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
+  const d = el.data;
+  const text = editing ? draft : d.text;
+  const pad = 10;
+  const size = d.fontSize ?? fitFontSize(text, el.w * (d.shape === "ellipse" ? 0.7 : 1) - pad * 2, el.h * (d.shape === "ellipse" ? 0.7 : 1) - pad * 2, { max: 32 });
+  const sw = d.strokeWidth;
+  const style = { fontSize: size, color: d.textColor, padding: pad };
+  return (
+    <div className="np-shape">
+      <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        {d.shape === "ellipse" ? (
+          <ellipse cx={el.w / 2} cy={el.h / 2} rx={Math.max(0, el.w / 2 - sw / 2)} ry={Math.max(0, el.h / 2 - sw / 2)} fill={d.fill} stroke={d.stroke} strokeWidth={sw} />
+        ) : (
+          <rect
+            x={sw / 2}
+            y={sw / 2}
+            width={Math.max(0, el.w - sw)}
+            height={Math.max(0, el.h - sw)}
+            rx={d.shape === "round" ? Math.min(24, el.w / 4, el.h / 4) : 0}
+            fill={d.fill}
+            stroke={d.stroke}
+            strokeWidth={sw}
+          />
+        )}
+      </svg>
+      {editing ? (
+        <EditableText value={draft} onChange={setDraft} onDone={done} style={{ ...style, textAlign: "center" }} />
+      ) : (
+        <div className="np-shape-text" style={style}>
+          {d.text}
+        </div>
+      )}
+    </div>
+  );
+});
+
+export const ImageEl = memo(function ImageEl({ el }: { el: ElementOf<"image"> }) {
+  return <img className="np-image" src={assetUrl(el.data.file)} draggable={false} alt="" />;
+});
+
+export function inkPath(points: number[][], size: number): string {
+  const stroke = getStroke(points, { size, thinning: 0.5, smoothing: 0.5, streamline: 0.5, simulatePressure: points.every((p) => p[2] === 0.5 || p[2] === undefined) });
+  if (!stroke.length) return "";
+  const d = stroke.reduce(
+    (acc, [x0, y0], i, arr) => {
+      const [x1, y1] = arr[(i + 1) % arr.length];
+      acc.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+      return acc;
+    },
+    ["M", ...stroke[0], "Q"] as (string | number)[],
+  );
+  d.push("Z");
+  return d.join(" ");
+}
+
+export const Ink = memo(function Ink({ el }: { el: ElementOf<"ink"> }) {
+  return (
+    <svg className="np-ink" width={el.w} height={el.h} style={{ overflow: "visible" }}>
+      <path d={inkPath(el.data.points, el.data.size)} fill={el.data.color} />
+    </svg>
+  );
+});
+
+export const Frame = memo(function Frame({ el, editing }: { el: ElementOf<"frame">; editing: boolean }) {
+  const [draft, setDraft] = useState(el.data.title);
+  const done = () => {
+    const st = useBoard.getState();
+    if (draft !== el.data.title) st.updateData(el.id, { title: draft } as never);
+    st.setEditing(null);
+  };
+  return (
+    <div className="np-frame" style={{ background: el.data.color }}>
+      <div className="np-frame-title">
+        {editing ? (
+          <input
+            data-interactive
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={done}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter" || e.key === "Escape") done();
+            }}
+          />
+        ) : (
+          el.data.title || "Frame"
+        )}
+      </div>
+    </div>
+  );
+});

@@ -1,0 +1,461 @@
+// Dados globais (fora do canvas): quadros, tarefas, tags, eventos, lembretes, sons, configurações.
+// Cada alteração é salva na hora no SQLite.
+import { create } from "zustand";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { db } from "../lib/db";
+import { uid } from "../lib/ids";
+import { nowSeconds, today } from "../lib/dates";
+import {
+  Board,
+  CalEvent,
+  CanvasElement,
+  DEFAULT_SETTINGS,
+  EMPTY_FILTERS,
+  ID,
+  Reminder,
+  Settings,
+  Sound,
+  Tag,
+  Task,
+  TaskStatus,
+} from "../types";
+
+export const TAG_COLORS = {
+  ICAD: "#ff9f9f",
+  NAND: "#79e08f",
+  UPB: "#c2b5ff",
+  PESSOAL: "#ffe670",
+};
+
+interface DataState {
+  ready: boolean;
+  boards: Record<ID, Board>;
+  tasks: Record<ID, Task>;
+  tags: Record<ID, Tag>;
+  events: Record<ID, CalEvent>;
+  reminders: Record<ID, Reminder>;
+  sounds: Record<ID, Sound>;
+  settings: Settings;
+  /** próximo disparo de cada lembrete, calculado no Rust */
+  reminderNext: Record<ID, string | null>;
+
+  init(): Promise<void>;
+
+  // quadros
+  createBoard(name: string, kind?: Board["kind"]): Board;
+  updateBoard(id: ID, patch: Partial<Board>): void;
+  deleteBoard(id: ID): Promise<void>;
+
+  // tarefas
+  createTask(partial: Partial<Task> & { title: string }): Task;
+  updateTask(id: ID, patch: Partial<Task>): void;
+  deleteTask(id: ID): void;
+  moveTask(id: ID, status: TaskStatus, beforeId?: ID | null): void;
+
+  // tags
+  upsertTag(tag: Partial<Tag> & { name: string }): Tag;
+  deleteTag(id: ID): void;
+
+  // eventos
+  upsertEvent(ev: Partial<CalEvent> & { title: string; date: string }): CalEvent;
+  deleteEvent(id: ID): void;
+
+  // lembretes
+  upsertReminder(r: Partial<Reminder> & { title: string }): Reminder;
+  deleteReminder(id: ID): void;
+  reloadReminders(): Promise<void>;
+
+  // sons
+  upsertSound(s: Sound): void;
+  deleteSound(id: ID): void;
+
+  updateSettings(patch: Partial<Settings>): void;
+}
+
+const byId = <T extends { id: ID }>(rows: T[]) => Object.fromEntries(rows.map((r) => [r.id, r])) as Record<ID, T>;
+
+const logErr = (e: unknown) => console.error("[nandplanner] erro ao salvar", e);
+
+export const useData = create<DataState>((set, get) => ({
+  ready: false,
+  boards: {},
+  tasks: {},
+  tags: {},
+  events: {},
+  reminders: {},
+  sounds: {},
+  settings: DEFAULT_SETTINGS,
+  reminderNext: {},
+
+  init() {
+    // StrictMode chama efeitos duas vezes: inicializa só uma vez.
+    initPromise ??= doInit();
+    return initPromise;
+  },
+
+  // ---------- quadros ----------
+  createBoard(name, kind = "project") {
+    const now = nowSeconds();
+    const b: Board = {
+      id: uid(),
+      name,
+      kind,
+      camera: { x: 0, y: 0, zoom: 1 },
+      grid: "dots",
+      createdAt: now,
+      updatedAt: now,
+    };
+    set((s) => ({ boards: { ...s.boards, [b.id]: b } }));
+    db.put("boards", [b]).catch(logErr);
+    return b;
+  },
+  updateBoard(id, patch) {
+    const cur = get().boards[id];
+    if (!cur) return;
+    const b = { ...cur, ...patch, updatedAt: nowSeconds() };
+    set((s) => ({ boards: { ...s.boards, [id]: b } }));
+    db.put("boards", [b]).catch(logErr);
+  },
+  async deleteBoard(id) {
+    const boards = { ...get().boards };
+    delete boards[id];
+    set({ boards });
+    await db.delete("boards", [id]);
+    await db.deleteByParent("elements", id);
+  },
+
+  // ---------- tarefas ----------
+  createTask(partial) {
+    const now = nowSeconds();
+    const status = partial.status ?? "backlog";
+    const maxOrder = Math.max(0, ...Object.values(get().tasks).filter((t) => t.status === status).map((t) => t.order));
+    const t: Task = {
+      id: uid(),
+      notes: "",
+      status,
+      order: maxOrder + 1,
+      tagIds: [],
+      due: null,
+      dueTime: null,
+      deliveryWeek: null,
+      plannedDay: null,
+      doneAt: null,
+      createdAt: now,
+      updatedAt: now,
+      ...partial,
+    };
+    set((s) => ({ tasks: { ...s.tasks, [t.id]: t } }));
+    db.put("tasks", [t]).catch(logErr);
+    return t;
+  },
+  updateTask(id, patch) {
+    const cur = get().tasks[id];
+    if (!cur) return;
+    const t: Task = { ...cur, ...patch, updatedAt: nowSeconds() };
+    if (patch.status && patch.status !== cur.status) {
+      t.doneAt = patch.status === "feito" ? nowSeconds() : null;
+    }
+    set((s) => ({ tasks: { ...s.tasks, [id]: t } }));
+    db.put("tasks", [t]).catch(logErr);
+    // prazo mudou: lembretes relativos mudam de horário
+    if ("due" in patch || "status" in patch) get().reloadReminders();
+  },
+  deleteTask(id) {
+    const tasks = { ...get().tasks };
+    delete tasks[id];
+    set({ tasks });
+    db.delete("tasks", [id]).catch(logErr);
+    // remove lembretes ligados
+    const rems = Object.values(get().reminders).filter((r) => r.target.kind === "task" && r.target.id === id);
+    rems.forEach((r) => get().deleteReminder(r.id));
+  },
+  moveTask(id, status, beforeId) {
+    const all = Object.values(get().tasks)
+      .filter((t) => t.status === status && t.id !== id)
+      .sort((a, b) => a.order - b.order);
+    const idx = beforeId ? all.findIndex((t) => t.id === beforeId) : -1;
+    const insertAt = idx === -1 ? all.length : idx;
+    const ordered = [...all.slice(0, insertAt), get().tasks[id], ...all.slice(insertAt)].filter(Boolean);
+    const now = nowSeconds();
+    const changed: Task[] = [];
+    const tasks = { ...get().tasks };
+    ordered.forEach((t, i) => {
+      const order = i + 1;
+      if (t.id === id) {
+        const cur = tasks[id];
+        const nt: Task = {
+          ...cur,
+          status,
+          order,
+          updatedAt: now,
+          doneAt: status === "feito" ? cur.doneAt ?? now : null,
+        };
+        tasks[id] = nt;
+        changed.push(nt);
+      } else if (t.order !== order) {
+        tasks[t.id] = { ...t, order };
+        changed.push(tasks[t.id]);
+      }
+    });
+    set({ tasks });
+    db.put("tasks", changed).catch(logErr);
+    get().reloadReminders();
+  },
+
+  // ---------- tags ----------
+  upsertTag(tag) {
+    const cur = tag.id ? get().tags[tag.id] : undefined;
+    const t: Tag = {
+      id: tag.id ?? uid(),
+      color: "#dddddd",
+      order: Object.keys(get().tags).length,
+      ...cur,
+      ...tag,
+    } as Tag;
+    set((s) => ({ tags: { ...s.tags, [t.id]: t } }));
+    db.put("tags", [t]).catch(logErr);
+    return t;
+  },
+  deleteTag(id) {
+    const tags = { ...get().tags };
+    delete tags[id];
+    set({ tags });
+    db.delete("tags", [id]).catch(logErr);
+    const affected = Object.values(get().tasks).filter((t) => t.tagIds.includes(id));
+    affected.forEach((t) => get().updateTask(t.id, { tagIds: t.tagIds.filter((x) => x !== id) }));
+  },
+
+  // ---------- eventos ----------
+  upsertEvent(ev) {
+    const cur = ev.id ? get().events[ev.id] : undefined;
+    const e: CalEvent = {
+      id: ev.id ?? uid(),
+      allDay: true,
+      createdAt: nowSeconds(),
+      ...cur,
+      ...ev,
+    } as CalEvent;
+    set((s) => ({ events: { ...s.events, [e.id]: e } }));
+    db.put("events", [e]).then(() => syncEventReminder(e)).catch(logErr);
+    return e;
+  },
+  deleteEvent(id) {
+    const events = { ...get().events };
+    delete events[id];
+    set({ events });
+    db.delete("events", [id]).catch(logErr);
+    if (get().reminders[eventReminderId(id)]) get().deleteReminder(eventReminderId(id));
+  },
+
+  // ---------- lembretes ----------
+  upsertReminder(r) {
+    const cur = r.id ? get().reminders[r.id] : undefined;
+    const rem: Reminder = {
+      id: r.id ?? uid(),
+      target: { kind: "none" },
+      repeat: "none",
+      notify: true,
+      fullscreen: false,
+      sound: true,
+      soundId: null,
+      enabled: true,
+      lastFired: null,
+      snoozedUntil: null,
+      createdAt: nowSeconds(),
+      ...cur,
+      ...r,
+    } as Reminder;
+    // Ao mudar o horário, permite disparar de novo.
+    if (cur && (r.at !== undefined || r.relative !== undefined || r.repeat !== undefined)) {
+      rem.lastFired = null;
+      rem.createdAt = nowSeconds();
+    }
+    set((s) => ({ reminders: { ...s.reminders, [rem.id]: rem } }));
+    db.put("reminders", [rem]).then(() => get().reloadReminders()).catch(logErr);
+    return rem;
+  },
+  deleteReminder(id) {
+    const reminders = { ...get().reminders };
+    delete reminders[id];
+    set({ reminders });
+    db.delete("reminders", [id]).catch(logErr);
+  },
+  async reloadReminders() {
+    const [rows, next] = await Promise.all([
+      db.list<Reminder>("reminders"),
+      invoke<Record<ID, string | null>>("reminders_next"),
+    ]);
+    set({ reminders: byId(rows), reminderNext: next });
+  },
+
+  // ---------- sons ----------
+  upsertSound(snd) {
+    set((s) => ({ sounds: { ...s.sounds, [snd.id]: snd } }));
+    db.put("sounds", [snd]).catch(logErr);
+  },
+  deleteSound(id) {
+    const sounds = { ...get().sounds };
+    delete sounds[id];
+    set({ sounds });
+    db.delete("sounds", [id]).catch(logErr);
+    if (get().settings.defaultSoundId === id) get().updateSettings({ defaultSoundId: null });
+  },
+
+  updateSettings(patch) {
+    const st = { ...get().settings, ...patch };
+    set({ settings: st });
+    db.put("settings", [st]).catch(logErr);
+  },
+}));
+
+
+let initPromise: Promise<void> | null = null;
+
+async function doInit() {
+    const [boards, tasks, tags, events, reminders, sounds, settingsRows] = await Promise.all([
+      db.list<Board>("boards"),
+      db.list<Task>("tasks"),
+      db.list<Tag>("tags"),
+      db.list<CalEvent>("events"),
+      db.list<Reminder>("reminders"),
+      db.list<Sound>("sounds"),
+      db.list<Settings>("settings"),
+    ]);
+    const settings = { ...DEFAULT_SETTINGS, ...(settingsRows.find((s) => s.id === "app") ?? {}) };
+    useData.setState({
+      boards: byId(boards),
+      tasks: byId(tasks),
+      tags: byId(tags),
+      events: byId(events),
+      reminders: byId(reminders),
+      sounds: byId(sounds),
+      settings,
+    });
+    await seedIfEmpty();
+    useData.setState({ ready: true });
+    useData.getState().reloadReminders();
+
+    // O agendador (Rust) altera lembretes ao disparar/adiar.
+    listen<string>("data-changed", (e) => {
+      if (e.payload === "reminders") useData.getState().reloadReminders();
+    });
+    // Atualiza "próximo disparo" a cada minuto.
+    setInterval(() => useData.getState().reloadReminders(), 60_000);
+  }
+
+export const eventReminderId = (eventId: ID) => `evrem-${eventId}`;
+
+/**
+ * Mantém o lembrete automático de um evento (X minutos antes de cada ocorrência).
+ * O horário é calculado no Rust a partir do evento (data/início/repetição/exceções).
+ */
+function syncEventReminder(ev: CalEvent) {
+  const st = useData.getState();
+  const rid = eventReminderId(ev.id);
+  const cur = st.reminders[rid];
+  const cfg = ev.reminder;
+  if (!cfg) {
+    if (cur) st.deleteReminder(rid);
+    return;
+  }
+  const scheduleChanged =
+    !cur ||
+    cur.eventOffset !== cfg.minutesBefore ||
+    cur.repeat !== (ev.repeat ?? "none") ||
+    cur.at !== `${ev.date}T${ev.allDay ? "09:00" : ev.start ?? "09:00"}`;
+  const rem: Reminder = {
+    id: rid,
+    title: ev.title,
+    note: ev.allDay || !ev.start ? "Dia inteiro" : `Às ${ev.start}${ev.end ? ` – ${ev.end}` : ""}`,
+    target: { kind: "event", id: ev.id },
+    // `at` guarda o início da 1ª ocorrência só para referência; o Rust usa o evento
+    at: `${ev.date}T${ev.allDay ? "09:00" : ev.start ?? "09:00"}`,
+    relative: null,
+    eventOffset: cfg.minutesBefore,
+    repeat: ev.repeat ?? "none",
+    notify: cfg.notify,
+    fullscreen: cfg.fullscreen,
+    sound: cfg.sound,
+    soundId: cfg.soundId ?? null,
+    enabled: cur?.enabled ?? true,
+    lastFired: scheduleChanged ? null : cur?.lastFired ?? null,
+    snoozedUntil: cur?.snoozedUntil ?? null,
+    createdAt: scheduleChanged ? nowSeconds() : cur!.createdAt,
+  };
+  useData.setState((s) => ({ reminders: { ...s.reminders, [rid]: rem } }));
+  db.put("reminders", [rem]).then(() => st.reloadReminders()).catch(logErr);
+}
+
+/** Primeira execução: tags padrão e quadro Home com kanban, planner e calendário. */
+async function seedIfEmpty() {
+  const s = useData.getState();
+  if (Object.keys(s.tags).length === 0) {
+    (Object.entries(TAG_COLORS) as [string, string][]).forEach(([name, color], i) =>
+      s.upsertTag({ name, color, order: i }),
+    );
+  }
+  const homeId = s.settings.homeBoardId;
+  if (homeId && s.boards[homeId]) return;
+  const existingHome = Object.values(s.boards).find((b) => b.kind === "home");
+  if (existingHome) {
+    s.updateSettings({ homeBoardId: existingHome.id });
+    return;
+  }
+  const home = s.createBoard("Organização", "home");
+  home.camera = { x: 0, y: 0, zoom: 0.8 };
+  s.updateBoard(home.id, { camera: home.camera });
+  s.updateSettings({ homeBoardId: home.id });
+
+  const base = { boardId: home.id, locked: false, groupId: null };
+  const els: CanvasElement[] = [
+    {
+      ...base,
+      id: uid(),
+      type: "text",
+      x: -260,
+      y: -560,
+      w: 520,
+      h: 80,
+      z: 1,
+      data: { text: "ORGANIZAÇÃO", color: "#1f1f1f", fontSize: 56, bold: true, align: "center" },
+    },
+    {
+      ...base,
+      id: uid(),
+      type: "kanban",
+      x: -700,
+      y: -420,
+      w: 1400,
+      h: 820,
+      z: 2,
+      data: { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true },
+    },
+    {
+      ...base,
+      id: uid(),
+      type: "weekly",
+      x: -700,
+      y: 500,
+      w: 1400,
+      h: 560,
+      z: 3,
+      data: { weekOffset: 0, title: "Planner semanal" },
+    },
+    {
+      ...base,
+      id: uid(),
+      type: "calendar",
+      x: 820,
+      y: -420,
+      w: 900,
+      h: 820,
+      z: 4,
+      data: { monthOffset: 0, title: "Calendário" },
+    },
+  ];
+  await db.put("elements", els);
+  // tarefa de exemplo
+  const icad = Object.values(useData.getState().tags).find((t) => t.name === "ICAD");
+  s.createTask({ title: "Bem-vindo ao nandplanner! Arraste-me para Fazendo", status: "hoje", tagIds: icad ? [icad.id] : [], due: today() });
+}

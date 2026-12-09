@@ -1,0 +1,61 @@
+// Acesso ao backend (Rust). Todas as coleções são JSON; ver src-tauri/src/db.rs.
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+
+export type Table = "boards" | "elements" | "tasks" | "tags" | "events" | "reminders" | "sounds" | "settings";
+
+export const db = {
+  list<T>(table: Table, parent?: string): Promise<T[]> {
+    return invoke<T[]>("db_list", { table, parent: parent ?? null });
+  },
+  put<T extends { id: string }>(table: Table, rows: T[]): Promise<void> {
+    if (rows.length === 0) return Promise.resolve();
+    return invoke("db_put", { table, rows });
+  },
+  delete(table: Table, ids: string[]): Promise<void> {
+    if (ids.length === 0) return Promise.resolve();
+    return invoke("db_delete", { table, ids });
+  },
+  deleteByParent(table: Table, parent: string): Promise<void> {
+    return invoke("db_delete_by_parent", { table, parent });
+  },
+};
+
+// ---------------- arquivos ----------------
+
+let assetsDirCache: string | null = null;
+
+export async function initAssets() {
+  assetsDirCache = await invoke<string>("assets_dir");
+}
+
+/** URL para exibir um arquivo salvo em assets (imagens, sons). */
+export function assetUrl(file: string): string {
+  if (!assetsDirCache) return "";
+  const sep = assetsDirCache.includes("\\") ? "\\" : "/";
+  return convertFileSrc(`${assetsDirCache}${sep}${file}`);
+}
+
+export const ALLOWED_IMAGE = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
+export const ALLOWED_SOUND = ["mp3", "wav", "ogg", "flac"];
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+
+export function extOf(name: string): string {
+  const m = /\.([a-z0-9]+)$/i.exec(name);
+  return m ? m[1].toLowerCase() : "";
+}
+
+/** Salva um Blob/File em assets e devolve o nome do arquivo. */
+export async function saveAsset(blob: Blob, ext: string): Promise<string> {
+  if (blob.size > MAX_FILE_BYTES) throw new Error("Arquivo maior que 50 MB");
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  return invoke<string>("asset_save", buf, { headers: { "x-ext": ext } });
+}
+
+/** Copia um arquivo do disco (caminho absoluto) para assets. */
+export function importAsset(path: string): Promise<string> {
+  return invoke<string>("asset_import", { path });
+}
+
+export function deleteAsset(name: string): Promise<void> {
+  return invoke("asset_delete", { name });
+}

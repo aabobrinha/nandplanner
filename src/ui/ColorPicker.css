@@ -1,0 +1,107 @@
+.np-cp {
+  width: 218px;
+  padding: 10px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.np-cp-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.np-cp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.np-cp-sw {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  padding: 0;
+  cursor: pointer;
+}
+.np-cp-sw:hover {
+  transform: scale(1.12);
+}
+.np-cp-sw.is-on {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.np-cp-none {
+  background: linear-gradient(135deg, transparent 45%, #e03131 45%, #e03131 55%, transparent 55%), var(--panel);
+}
+.np-cp-area {
+  position: relative;
+  height: 110px;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+  margin-top: 4px;
+}
+.np-cp-knob {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.np-cp-hue {
+  width: 100%;
+  height: 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 6px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  outline: none;
+  margin: 2px 0;
+}
+.np-cp-hue::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #555;
+  cursor: pointer;
+}
+.np-cp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.np-cp-preview {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex: none;
+}
+.np-cp-hex {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: monospace;
+}
+.np-cp-eye {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  border-radius: 6px;
+  padding: 3px 6px;
+  cursor: pointer;
+}

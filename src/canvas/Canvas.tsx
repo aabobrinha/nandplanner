@@ -1,0 +1,888 @@
+// Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { makeElement, sortedElements, useBoard } from "../store/board";
+import { useData } from "../store/data";
+import { useUi } from "../store/ui";
+import { CanvasElement, ElementOf, Endpoint, ID } from "../types";
+import { ElementView } from "./ElementView";
+import { ArrowLayer } from "./ArrowLayer";
+import { inkPath } from "./elements/basic";
+import { eraseSegment } from "./eraser";
+import { arrowGeometry, elementBounds, intersects, normRect, Pt, Rect, screenToWorld, unionRects, viewportWorld, worldToScreen } from "./geometry";
+import { cloneElements, expandGroups, frameChildren, pickImage, setLastPointerWorld, viewport, zoomAt } from "./ops";
+import { Guide, snapMove } from "./snap";
+import { kanbanColumnAt } from "./dnd";
+
+type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+type Gesture =
+  | { kind: "pan"; sx: number; sy: number; cx: number; cy: number }
+  | { kind: "marquee"; start: Pt; cur: Pt; base: ID[] }
+  | { kind: "move"; start: Pt; orig: Map<ID, CanvasElement>; moved: boolean; ids: ID[]; clientX: number; clientY: number; altCloned: boolean }
+  | { kind: "resize"; handle: Handle; box: Rect; orig: Map<ID, CanvasElement>; start: Pt; keepRatio: boolean }
+  | { kind: "draw"; points: number[][] }
+  | { kind: "erase"; last: Pt }
+  | { kind: "create"; start: Pt; cur: Pt }
+  | { kind: "arrow"; id: ID; start: Pt; fromElement: ID | null; moved: boolean; viaDot: boolean }
+  | { kind: "arrowEnd"; id: ID; which: "start" | "end" }
+  | { kind: "bend"; id: ID; index: number };
+
+const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+const ATTACHABLE_EXCLUDE = new Set(["arrow", "ink"]);
+
+const DEFAULT_ARROW: ElementOf<"arrow">["data"] = {
+  start: { kind: "free", x: 0, y: 0 },
+  end: { kind: "free", x: 0, y: 0 },
+  route: "curve",
+  color: "#2b2b2b",
+  width: 2,
+  dash: "solid",
+  startHead: "none",
+  endHead: "arrow",
+  label: "",
+};
+
+function arrowStyle(): Partial<ElementOf<"arrow">["data"]> {
+  return useData.getState().settings.lastArrowStyle ?? {};
+}
+
+/** Elemento mais acima que contém o ponto (para prender setas). */
+function topElementAt(p: Pt, exclude: Set<ID>): CanvasElement | null {
+  const els = sortedElements(useBoard.getState().elements);
+  for (let i = els.length - 1; i >= 0; i--) {
+    const el = els[i];
+    if (exclude.has(el.id) || ATTACHABLE_EXCLUDE.has(el.type)) continue;
+    if (p.x >= el.x && p.x <= el.x + el.w && p.y >= el.y && p.y <= el.y + el.h) return el;
+  }
+  return null;
+}
+
+function isTouchpadWheel(e: WheelEvent): boolean {
+  const mode = useData.getState().settings.inputDevice;
+  if (mode === "mouse") return false;
+  if (mode === "touchpad") return true;
+  // Mouse: deltaY grande, inteiro e sem deltaX. Touchpad: deltas pequenos/fracionados e em X.
+  if (e.deltaMode !== 0) return false;
+  if (e.deltaX !== 0) return true;
+  return !(Math.abs(e.deltaY) >= 40 && Number.isInteger(e.deltaY));
+}
+
+export function Canvas() {
+  const ref = useRef<HTMLDivElement>(null);
+  const elements = useBoard((s) => s.elements);
+  const camera = useBoard((s) => s.camera);
+  const selection = useBoard((s) => s.selection);
+  const editingId = useBoard((s) => s.editingId);
+  const tool = useBoard((s) => s.tool);
+  const spaceDown = useBoard((s) => s.spaceDown);
+  const flashId = useBoard((s) => s.flashId);
+  const boardId = useBoard((s) => s.boardId);
+  const grid = useData((s) => (boardId ? s.boards[boardId]?.grid : "dots") ?? "dots");
+  const [size, setSize] = useState({ w: 1200, h: 800 });
+  const gesture = useRef<Gesture | null>(null);
+  const [, force] = useState(0);
+  const rerender = () => force((n) => n + 1);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [hoverAttach, setHoverAttach] = useState<ID | null>(null);
+  const dotSideRef = useRef("e");
+
+  // ---------- tamanho do viewport ----------
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      viewport.w = r.width;
+      viewport.h = r.height;
+      viewport.left = r.left;
+      viewport.top = r.top;
+      setSize({ w: r.width, h: r.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const toLocal = useCallback((clientX: number, clientY: number): Pt => {
+    const r = ref.current!.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top };
+  }, []);
+  const toWorld = useCallback(
+    (clientX: number, clientY: number): Pt => {
+      const l = toLocal(clientX, clientY);
+      return screenToWorld(useBoard.getState().camera, l.x, l.y);
+    },
+    [toLocal],
+  );
+
+  // ---------- roda / pinça ----------
+  useEffect(() => {
+    const el = ref.current!;
+    const onWheel = (e: WheelEvent) => {
+      // deixa rolar listas internas dos widgets (ex.: colunas do kanban)
+      const t = e.target as HTMLElement;
+      const scrollable = t.closest?.("[data-scroll]") as HTMLElement | null;
+      if (scrollable && !e.ctrlKey && scrollable.scrollHeight > scrollable.clientHeight) {
+        return;
+      }
+      e.preventDefault();
+      const cam = useBoard.getState().camera;
+      const l = toLocal(e.clientX, e.clientY);
+      if (e.ctrlKey || !isTouchpadWheel(e)) {
+        // zoom (pinça do touchpad chega como ctrl+roda)
+        const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+        const factor = Math.exp(-delta * (e.ctrlKey && isTouchpadWheel(e) ? 0.01 : 0.0015));
+        zoomAt(cam.zoom * factor, l.x, l.y);
+      } else {
+        useBoard.getState().setCamera({ ...cam, x: cam.x - e.deltaX, y: cam.y - e.deltaY });
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [toLocal]);
+
+  // ---------- ponteiro ----------
+  const onPointerDown = (e: React.PointerEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui")) return;
+    const st = useBoard.getState();
+    const w = toWorld(e.clientX, e.clientY);
+    const cam = st.camera;
+
+    // pan: botão do meio, espaço ou ferramenta Mão
+    if (e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"))) {
+      e.preventDefault();
+      gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
+      ref.current!.setPointerCapture(e.pointerId);
+      rerender();
+      return;
+    }
+    if (e.button !== 0) return;
+    if (st.editingId) st.setEditing(null);
+
+    const handleEl = target.closest("[data-handle]") as HTMLElement | null;
+    const endEl = target.closest("[data-arrow-end]") as HTMLElement | null;
+    const dotEl = target.closest("[data-connect]") as HTMLElement | null;
+    const bendEl = target.closest("[data-bend]") as HTMLElement | null;
+    ref.current!.setPointerCapture(e.pointerId);
+
+    if (endEl) {
+      st.begin();
+      gesture.current = { kind: "arrowEnd", id: st.selection[0], which: endEl.dataset.arrowEnd as "start" | "end" };
+      return;
+    }
+    if (bendEl) {
+      st.begin();
+      const id = st.selection[0];
+      let index = Number(bendEl.dataset.bend);
+      const a = st.elements[id];
+      if (bendEl.dataset.bendNew && a?.type === "arrow") {
+        // cria um ponto de quebra novo no meio do segmento
+        const bends = [...(a.data.bends ?? [])];
+        bends.splice(index, 0, w);
+        st.updateData(id, { bends } as never);
+      }
+      gesture.current = { kind: "bend", id, index };
+      return;
+    }
+    if (handleEl) {
+      const box = unionRects(st.selection.map((id) => st.elements[id]).filter(Boolean).map((el) => elementBounds(el, st.elements)));
+      if (!box) return;
+      st.begin();
+      gesture.current = {
+        kind: "resize",
+        handle: handleEl.dataset.handle as Handle,
+        box,
+        orig: new Map(st.selection.map((id) => [id, structuredClone(st.elements[id])])),
+        start: w,
+        keepRatio: st.selection.some((id) => st.elements[id]?.type === "image"),
+      };
+      return;
+    }
+    if (dotEl) {
+      const from = st.selection[0];
+      startArrow(w, from, dotEl.dataset.connect);
+      return;
+    }
+
+    const elNode = target.closest("[data-el-id]") as HTMLElement | null;
+    const hitId = elNode?.dataset.elId ?? null;
+
+    switch (st.tool) {
+      case "select": {
+        if (hitId && st.elements[hitId]) {
+          const hit = st.elements[hitId];
+          let sel = st.selection;
+          const groupIds = expandGroups([hitId]);
+          if (e.shiftKey) {
+            sel = sel.includes(hitId) ? sel.filter((x) => !groupIds.includes(x)) : [...sel, ...groupIds];
+          } else if (!sel.includes(hitId)) {
+            sel = groupIds;
+          }
+          st.select(sel);
+          if (hit.locked && sel.length === 1) return;
+          startMove(sel, w, e);
+        } else {
+          gesture.current = { kind: "marquee", start: w, cur: w, base: e.shiftKey ? st.selection : [] };
+          if (!e.shiftKey) st.select([]);
+          rerender();
+        }
+        return;
+      }
+      case "pen":
+        gesture.current = { kind: "draw", points: [[w.x, w.y, e.pressure || 0.5]] };
+        rerender();
+        return;
+      case "eraser":
+        st.begin();
+        gesture.current = { kind: "erase", last: w };
+        eraseAt(w, w);
+        return;
+      case "arrow": {
+        const from = hitId && st.elements[hitId] && !ATTACHABLE_EXCLUDE.has(st.elements[hitId].type) ? hitId : null;
+        startArrow(w, from);
+        return;
+      }
+      case "image":
+        pickImage(w);
+        st.setTool("select");
+        return;
+      default:
+        gesture.current = { kind: "create", start: w, cur: w };
+        rerender();
+    }
+  };
+
+  function startMove(sel: ID[], w: Pt, e: React.PointerEvent) {
+    const st = useBoard.getState();
+    const ids = new Set(sel.filter((id) => !st.elements[id]?.locked));
+    // frames levam junto o que está dentro
+    for (const id of [...ids]) {
+      const el = st.elements[id];
+      if (el?.type === "frame") frameChildren(el).forEach((c) => !st.elements[c].locked && ids.add(c));
+    }
+    st.begin();
+    gesture.current = {
+      kind: "move",
+      start: w,
+      ids: [...ids],
+      orig: new Map([...ids].map((id) => [id, structuredClone(st.elements[id])])),
+      moved: false,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      altCloned: false,
+    };
+  }
+
+  function startArrow(w: Pt, fromId: ID | null, dotSide?: string) {
+    const st = useBoard.getState();
+    const start: Endpoint = fromId ? { kind: "attached", elementId: fromId } : { kind: "free", x: w.x, y: w.y };
+    const el = makeElement("arrow", w.x, w.y, 1, 1, {
+      ...DEFAULT_ARROW,
+      ...arrowStyle(),
+      start,
+      end: { kind: "free", x: w.x, y: w.y },
+      label: "",
+      bends: [],
+    });
+    st.begin();
+    st.add([el]);
+    gesture.current = { kind: "arrow", id: el.id, start: w, fromElement: fromId, moved: false, viaDot: !!dotSide };
+    dotSideRef.current = dotSide ?? "e";
+  }
+
+  function eraseAt(a: Pt, b: Pt) {
+    const st = useBoard.getState();
+    const r = ((st.toolOptions.eraserSize as number) ?? 16) / st.camera.zoom / 2;
+    const { removed, upserts } = eraseSegment(st.elements, a, b, r);
+    if (!removed.length && !upserts.length) return;
+    st.mutate((d) => {
+      removed.forEach((id) => delete d[id]);
+      upserts.forEach((u) => (d[u.id] = u));
+    });
+  }
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const w = toWorld(e.clientX, e.clientY);
+    setLastPointerWorld(w);
+    const g = gesture.current;
+    if (!g) return;
+    const st = useBoard.getState();
+
+    switch (g.kind) {
+      case "pan":
+        st.setCamera({ ...st.camera, x: g.cx + (e.clientX - g.sx), y: g.cy + (e.clientY - g.sy) });
+        return;
+      case "marquee": {
+        g.cur = w;
+        const r = normRect(g.start, w);
+        const hits = Object.values(st.elements)
+          .filter((el) => intersects(r, elementBounds(el, st.elements)) && !(el.locked && el.type !== "arrow" && false))
+          .map((el) => el.id);
+        st.select(expandGroups([...new Set([...g.base, ...hits])]));
+        rerender();
+        return;
+      }
+      case "move": {
+        if (!g.moved && Math.hypot(e.clientX - g.clientX, e.clientY - g.clientY) < 3) return;
+        // Alt+arrastar duplica
+        if (!g.moved && e.altKey && !g.altCloned) {
+          const clones = cloneElements([...g.orig.values()], 0, 0);
+          st.add(clones);
+          g.orig = new Map(clones.map((c) => [c.id, structuredClone(c)]));
+          g.ids = clones.map((c) => c.id);
+          st.select(g.ids);
+          g.altCloned = true;
+        }
+        g.moved = true;
+        let dx = w.x - g.start.x;
+        let dy = w.y - g.start.y;
+        // guias inteligentes
+        const moving = unionRects([...g.orig.values()].filter((el) => el.type !== "arrow").map((el) => ({ x: el.x + dx, y: el.y + dy, w: el.w, h: el.h })));
+        if (moving && !e.ctrlKey) {
+          const snap = snapMove(moving, new Set(g.ids), st.elements, viewportWorld(st.camera, size.w, size.h), st.camera.zoom);
+          dx += snap.dx;
+          dy += snap.dy;
+          setGuides(snap.guides);
+        } else setGuides([]);
+        st.mutate((d) => {
+          for (const [id, o] of g.orig) {
+            const cur = d[id];
+            if (!cur) continue;
+            if (o.type === "arrow" && cur.type === "arrow") {
+              const mv = (ep: Endpoint): Endpoint => (ep.kind === "free" ? { kind: "free", x: ep.x + dx, y: ep.y + dy } : ep);
+              d[id] = {
+                ...cur,
+                x: o.x + dx,
+                y: o.y + dy,
+                data: { ...cur.data, start: mv(o.data.start), end: mv(o.data.end), bends: (o.data.bends ?? []).map((p) => ({ x: p.x + dx, y: p.y + dy })) },
+              };
+            } else d[id] = { ...cur, x: o.x + dx, y: o.y + dy } as CanvasElement;
+          }
+        });
+        return;
+      }
+      case "resize":
+        doResize(g, w, e.shiftKey);
+        return;
+      case "draw": {
+        const last = g.points[g.points.length - 1];
+        const minDist = 1.5 / st.camera.zoom;
+        if (Math.hypot(w.x - last[0], w.y - last[1]) >= minDist) {
+          g.points.push([w.x, w.y, e.pressure || 0.5]);
+          rerender();
+        }
+        return;
+      }
+      case "erase":
+        eraseAt(g.last, w);
+        g.last = w;
+        return;
+      case "create":
+        g.cur = w;
+        rerender();
+        return;
+      case "arrow":
+      case "arrowEnd": {
+        const id = g.id;
+        const which = g.kind === "arrow" ? "end" : g.which;
+        if (g.kind === "arrow") g.moved = g.moved || Math.hypot(w.x - g.start.x, w.y - g.start.y) > 4 / st.camera.zoom;
+        const a = st.elements[id];
+        if (!a || a.type !== "arrow") return;
+        const other = which === "end" ? a.data.start : a.data.end;
+        const exclude = new Set<ID>([id]);
+        if (other.kind === "attached") exclude.add(other.elementId);
+        const target = e.altKey ? null : topElementAt(w, exclude);
+        setHoverAttach(target?.id ?? null);
+        const ep: Endpoint = target ? { kind: "attached", elementId: target.id } : { kind: "free", x: w.x, y: w.y };
+        st.updateData(id, { [which]: ep } as never);
+        return;
+      }
+      case "bend": {
+        const a = st.elements[g.id];
+        if (!a || a.type !== "arrow") return;
+        const bends = [...(a.data.bends ?? [])];
+        bends[g.index] = w;
+        st.updateData(g.id, { bends } as never);
+        return;
+      }
+    }
+  };
+
+  function doResize(g: Extract<Gesture, { kind: "resize" }>, w: Pt, shift: boolean) {
+    const st = useBoard.getState();
+    const { box, handle } = g;
+    let x1 = box.x,
+      y1 = box.y,
+      x2 = box.x + box.w,
+      y2 = box.y + box.h;
+    if (handle.includes("w")) x1 = Math.min(w.x, x2 - 8);
+    if (handle.includes("e")) x2 = Math.max(w.x, x1 + 8);
+    if (handle.includes("n")) y1 = Math.min(w.y, y2 - 8);
+    if (handle.includes("s")) y2 = Math.max(w.y, y1 + 8);
+    if ((shift || g.keepRatio) && handle.length === 2) {
+      const ratio = box.w / (box.h || 1);
+      const nw = x2 - x1;
+      const nh = y2 - y1;
+      if (nw / ratio > nh) {
+        const h = nw / ratio;
+        if (handle.includes("n")) y1 = y2 - h;
+        else y2 = y1 + h;
+      } else {
+        const ww = nh * ratio;
+        if (handle.includes("w")) x1 = x2 - ww;
+        else x2 = x1 + ww;
+      }
+    }
+    const sx = (x2 - x1) / (box.w || 1);
+    const sy = (y2 - y1) / (box.h || 1);
+    const mapX = (x: number) => x1 + (x - box.x) * sx;
+    const mapY = (y: number) => y1 + (y - box.y) * sy;
+    st.mutate((d) => {
+      for (const [id, o] of g.orig) {
+        if (!d[id] || o.locked) continue;
+        if (o.type === "arrow") {
+          const mp = (ep: Endpoint): Endpoint => (ep.kind === "free" ? { kind: "free", x: mapX(ep.x), y: mapY(ep.y) } : ep);
+          d[id] = { ...o, data: { ...o.data, start: mp(o.data.start), end: mp(o.data.end), bends: (o.data.bends ?? []).map((p) => ({ x: mapX(p.x), y: mapY(p.y) })) } };
+          continue;
+        }
+        const n = { ...o, x: mapX(o.x), y: mapY(o.y), w: Math.max(8, o.w * sx), h: Math.max(8, o.h * sy) } as CanvasElement;
+        if (n.type === "ink" && o.type === "ink") {
+          n.data = { ...o.data, points: o.data.points.map(([px, py, pr]) => [px * sx, py * sy, pr]) };
+        }
+        if (n.type === "text" && o.type === "text" && g.orig.size === 1 && handle.length === 2) {
+          // canto do texto: escala a fonte
+          n.data = { ...o.data, fontSize: Math.max(6, Math.round(o.data.fontSize * Math.min(sx, sy) * 10) / 10) };
+        }
+        d[id] = n;
+      }
+    });
+  }
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    gesture.current = null;
+    setGuides([]);
+    setHoverAttach(null);
+    try {
+      ref.current?.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ok */
+    }
+    if (!g) return;
+    const st = useBoard.getState();
+    const w = toWorld(e.clientX, e.clientY);
+
+    switch (g.kind) {
+      case "move": {
+        if (!g.moved) {
+          st.cancel();
+          // clique simples em item já selecionado dentro de multi-seleção: seleciona só ele
+          const target = (e.target as HTMLElement).closest("[data-el-id]") as HTMLElement | null;
+          const id = target?.dataset.elId;
+          if (id && !e.shiftKey && st.selection.length > 1) st.select(expandGroups([id]));
+          break;
+        }
+        // cartão de tarefa solto sobre o kanban: entra no kanban
+        if (g.ids.length === 1) {
+          const el = st.elements[g.ids[0]];
+          if (el?.type === "taskCard") {
+            const col = kanbanColumnAt(e.clientX, e.clientY);
+            if (col) {
+              st.cancel();
+              useData.getState().moveTask(el.data.taskId, col.status, col.beforeId);
+              st.remove([el.id]);
+              break;
+            }
+          }
+        }
+        st.commit();
+        break;
+      }
+      case "resize":
+      case "erase":
+      case "bend":
+        st.commit();
+        break;
+      case "arrowEnd":
+        st.commit();
+        break;
+      case "arrow": {
+        const a = st.elements[g.id];
+        if (!g.moved && a?.type === "arrow") {
+          if (g.fromElement && g.viaDot) {
+            // clique na bolinha: cria uma cópia ligada ao lado
+            const src = st.elements[g.fromElement];
+            st.remove([g.id]);
+            if (src) connectDuplicate(src, dotSideRef.current);
+          } else st.remove([g.id]);
+          st.commit();
+          break;
+        }
+        st.commit();
+        st.select([g.id]);
+        if (st.tool === "arrow") st.setTool("select");
+        break;
+      }
+      case "draw": {
+        const pts = g.points;
+        if (pts.length < 2) pts.push([pts[0][0] + 0.1, pts[0][1] + 0.1, pts[0][2]]);
+        const size = (st.toolOptions.penSize as number) ?? 4;
+        let x1 = Infinity,
+          y1 = Infinity,
+          x2 = -Infinity,
+          y2 = -Infinity;
+        for (const [x, y] of pts) {
+          x1 = Math.min(x1, x);
+          y1 = Math.min(y1, y);
+          x2 = Math.max(x2, x);
+          y2 = Math.max(y2, y);
+        }
+        const ox = x1 - size;
+        const oy = y1 - size;
+        const el = makeElement("ink", ox, oy, x2 - x1 + size * 2, y2 - y1 + size * 2, {
+          points: pts.map(([x, y, p]) => [x - ox, y - oy, p]),
+          color: (st.toolOptions.penColor as string) ?? "#1f1f1f",
+          size,
+        });
+        st.add([el]);
+        rerender();
+        break;
+      }
+      case "create":
+        createAt(normRect(g.start, w), Math.hypot(w.x - g.start.x, w.y - g.start.y) * st.camera.zoom > 8);
+        break;
+      case "marquee":
+      case "pan":
+        rerender();
+        break;
+    }
+  };
+
+  function createAt(r: Rect, dragged: boolean) {
+    const st = useBoard.getState();
+    const c = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    const sized = (dw: number, dh: number): Rect => (dragged ? r : { x: c.x - dw / 2, y: c.y - dh / 2, w: dw, h: dh });
+    let el: CanvasElement | null = null;
+    switch (st.tool) {
+      case "sticky": {
+        const b = sized(200, 200);
+        el = makeElement("sticky", b.x, b.y, b.w, b.h, { text: "", color: (st.toolOptions.stickyColor as string) ?? "#ffe670" });
+        break;
+      }
+      case "text": {
+        const b = dragged ? r : { x: r.x, y: r.y - 20, w: 300, h: 48 };
+        el = makeElement("text", b.x, b.y, b.w, Math.max(b.h, 40), { text: "", color: "#1f1f1f", fontSize: 28, align: "left" });
+        break;
+      }
+      case "shape": {
+        const b = sized(220, 140);
+        el = makeElement("shape", b.x, b.y, b.w, b.h, {
+          shape: (st.toolOptions.shape as "rect" | "round" | "ellipse") ?? "rect",
+          text: "",
+          fill: "#ffffff",
+          stroke: "#2b2b2b",
+          strokeWidth: 2,
+          textColor: "#1f1f1f",
+        });
+        break;
+      }
+      case "frame": {
+        const b = sized(800, 560);
+        el = makeElement("frame", b.x, b.y, b.w, b.h, { title: "Frame", color: "rgba(255,255,255,0.6)" });
+        break;
+      }
+      case "table": {
+        const b = sized(480, 200);
+        el = makeElement("table", b.x, b.y, b.w, b.h, {
+          rows: [
+            ["", "", ""],
+            ["", "", ""],
+            ["", "", ""],
+          ],
+          colWidths: [160, 160, 160],
+        });
+        break;
+      }
+    }
+    if (!el) return;
+    st.add([el]);
+    if (el.type === "frame") {
+      // frame fica atrás do conteúdo
+      st.sendToBack([el.id]);
+    }
+    st.select([el.id]);
+    st.setTool("select");
+    if (el.type === "sticky" || el.type === "text" || el.type === "shape") st.setEditing(el.id);
+  }
+
+  function connectDuplicate(src: CanvasElement, side: string) {
+    const st = useBoard.getState();
+    const gap = 100;
+    const dx = side === "e" ? src.w + gap : side === "w" ? -(src.w + gap) : 0;
+    const dy = side === "s" ? src.h + gap : side === "n" ? -(src.h + gap) : 0;
+    const [copy] = cloneElements([src], dx, dy);
+    if ("text" in copy.data) (copy.data as { text: string }).text = "";
+    if (copy.type === "taskCard") return; // não duplica tarefas
+    const arrow = makeElement("arrow", 0, 0, 1, 1, {
+      ...DEFAULT_ARROW,
+      ...arrowStyle(),
+      start: { kind: "attached", elementId: src.id },
+      end: { kind: "attached", elementId: copy.id },
+      label: "",
+      bends: [],
+    });
+    st.add([copy, arrow]);
+    st.select([copy.id]);
+    if (copy.type === "sticky" || copy.type === "shape" || copy.type === "text") st.setEditing(copy.id);
+  }
+
+  const onDoubleClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-interactive]")) return;
+    const st = useBoard.getState();
+    const id = (target.closest("[data-el-id]") as HTMLElement | null)?.dataset.elId;
+    const el = id ? st.elements[id] : null;
+    if (el) {
+      if (el.locked) return;
+      if (["sticky", "text", "shape", "frame", "arrow"].includes(el.type)) {
+        st.select([el.id]);
+        st.setEditing(el.id);
+      } else if (el.type === "taskCard") useUi.getState().openTask(el.data.taskId);
+      else if (el.type === "portal") useUi.getState().openBoard(el.data.targetBoardId);
+      return;
+    }
+    if (st.tool === "select") {
+      const w = toWorld(e.clientX, e.clientY);
+      const s = makeElement("sticky", w.x - 100, w.y - 100, 200, 200, { text: "", color: (st.toolOptions.stickyColor as string) ?? "#ffe670" });
+      st.add([s]);
+      st.select([s.id]);
+      st.setEditing(s.id);
+    }
+  };
+
+  // ---------- arrastar arquivos (imagens) ----------
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    // ferramenta arrastada da barra
+    const toolId = e.dataTransfer.getData("application/x-np-tool");
+    if (toolId) {
+      const p = toWorld(e.clientX, e.clientY);
+      useBoard.getState().setTool(toolId as never);
+      createAt({ x: p.x, y: p.y, w: 0, h: 0 }, false);
+      return;
+    }
+    const files = Array.from(e.dataTransfer.files);
+    let p = toWorld(e.clientX, e.clientY);
+    const { insertImageFile } = await import("./ops");
+    for (const f of files) {
+      if (f.type.startsWith("image/")) {
+        await insertImageFile(f, p);
+        p = { x: p.x + 40, y: p.y + 40 };
+      }
+    }
+  };
+
+  // ---------- render ----------
+  const view = viewportWorld(camera, size.w, size.h);
+  const margin = 200 / camera.zoom;
+  const cull: Rect = { x: view.x - margin, y: view.y - margin, w: view.w + margin * 2, h: view.h + margin * 2 };
+  const sorted = sortedElements(elements);
+  const visible = sorted.filter((el) => el.type !== "arrow" && intersects(cull, el));
+  const maxZ = sorted.length ? sorted[sorted.length - 1].z : 0;
+  const selSet = new Set(selection);
+
+  const g = gesture.current;
+  const cursor =
+    g?.kind === "pan"
+      ? "grabbing"
+      : spaceDown || tool === "hand"
+        ? "grab"
+        : tool === "pen"
+          ? "crosshair"
+          : tool === "eraser"
+            ? "cell"
+            : tool === "select"
+              ? "default"
+              : "crosshair";
+
+  const gridStyle = gridBackground(grid, camera);
+
+  return (
+    <div
+      ref={ref}
+      className="np-canvas"
+      data-canvas
+      style={{ cursor, ...gridStyle }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={onDoubleClick}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+      onContextMenu={(e) => e.preventDefault()}
+      onAuxClick={(e) => e.preventDefault()}
+    >
+      <div className="np-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
+        {visible.map((el) => (
+          <ElementView key={el.id} el={el} selected={selSet.has(el.id)} editing={editingId === el.id} flash={flashId === el.id} zoom={camera.zoom} />
+        ))}
+        <ArrowLayer view={cull} zIndex={maxZ + 1} />
+        {g?.kind === "draw" && (
+          <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2 }} width={1} height={1}>
+            <path d={inkPath(g.points, (useBoard.getState().toolOptions.penSize as number) ?? 4)} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
+          </svg>
+        )}
+      </div>
+      <Overlay
+        gesture={g}
+        guides={guides}
+        hoverAttach={hoverAttach}
+        camera={camera}
+        elements={elements}
+        selection={selection}
+        tool={tool}
+        editing={!!editingId}
+      />
+    </div>
+  );
+}
+
+function gridBackground(grid: string, cam: { x: number; y: number; zoom: number }): React.CSSProperties {
+  if (grid === "none") return {};
+  let step = 32 * cam.zoom;
+  while (step < 14) step *= 4;
+  while (step > 120) step /= 4;
+  const pos = `${cam.x % step}px ${cam.y % step}px`;
+  if (grid === "dots") {
+    return {
+      backgroundImage: `radial-gradient(circle, var(--grid) ${Math.max(1, Math.min(1.6, step / 20))}px, transparent 0)`,
+      backgroundSize: `${step}px ${step}px`,
+      backgroundPosition: pos,
+    };
+  }
+  return {
+    backgroundImage: `linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px)`,
+    backgroundSize: `${step}px ${step}px`,
+    backgroundPosition: pos,
+  };
+}
+
+// ---------------- camada de seleção (coordenadas de tela) ----------------
+
+function Overlay({
+  gesture,
+  guides,
+  hoverAttach,
+  camera,
+  elements,
+  selection,
+  tool,
+  editing,
+}: {
+  gesture: Gesture | null;
+  guides: Guide[];
+  hoverAttach: ID | null;
+  camera: { x: number; y: number; zoom: number };
+  elements: Record<ID, CanvasElement>;
+  selection: ID[];
+  tool: string;
+  editing: boolean;
+}) {
+  const toS = (p: Pt) => worldToScreen(camera, p.x, p.y);
+  const sel = selection.map((id) => elements[id]).filter(Boolean);
+  const single = sel.length === 1 ? sel[0] : null;
+  const box = unionRects(sel.map((el) => elementBounds(el, elements)));
+  const moving = gesture?.kind === "move" || gesture?.kind === "draw";
+  const showHandles = box && !moving && tool === "select" && !(single?.type === "arrow") && !sel.every((el) => el.locked);
+
+  let selRect: Rect | null = null;
+  if (box) {
+    const a = toS({ x: box.x, y: box.y });
+    selRect = { x: a.x, y: a.y, w: box.w * camera.zoom, h: box.h * camera.zoom };
+  }
+
+  const items: React.ReactNode[] = [];
+
+  // contorno de cada selecionado (multi)
+  if (sel.length > 1) {
+    for (const el of sel) {
+      if (el.type === "arrow") continue;
+      const a = toS(el);
+      items.push(<div key={"o" + el.id} className="np-sel-outline" style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
+    }
+  }
+
+  if (selRect && !(single?.type === "arrow")) {
+    items.push(<div key="box" className={`np-sel-box${sel.some((e) => e.locked) ? " is-locked" : ""}`} style={{ left: selRect.x, top: selRect.y, width: selRect.w, height: selRect.h }} />);
+  }
+
+  if (showHandles && selRect) {
+    for (const h of HANDLES) {
+      const x = selRect.x + (h.includes("w") ? 0 : h.includes("e") ? selRect.w : selRect.w / 2);
+      const y = selRect.y + (h.includes("n") ? 0 : h.includes("s") ? selRect.h : selRect.h / 2);
+      items.push(<div key={h} data-handle={h} className={`np-handle np-handle-${h}`} style={{ left: x, top: y }} />);
+    }
+  }
+
+  // bolinhas de conexão
+  if (single && !moving && !editing && tool === "select" && !single.locked && !["arrow", "ink", "kanban", "weekly", "calendar", "frame"].includes(single.type) && selRect) {
+    const off = 22;
+    const dots: [string, number, number][] = [
+      ["n", selRect.x + selRect.w / 2, selRect.y - off],
+      ["e", selRect.x + selRect.w + off, selRect.y + selRect.h / 2],
+      ["s", selRect.x + selRect.w / 2, selRect.y + selRect.h + off],
+      ["w", selRect.x - off, selRect.y + selRect.h / 2],
+    ];
+    for (const [k, x, y] of dots) items.push(<div key={"c" + k} data-connect={k} className="np-connect-dot" style={{ left: x, top: y }} title="Arraste para criar seta; clique para criar um item ligado" />);
+  }
+
+  // pontas e quebras da seta selecionada
+  if (single?.type === "arrow" && !moving) {
+    const g = arrowGeometry(single, elements);
+    const s = toS(g.start);
+    const e = toS(g.end);
+    items.push(<div key="as" data-arrow-end="start" className="np-arrow-end" style={{ left: s.x, top: s.y }} />);
+    items.push(<div key="ae" data-arrow-end="end" className="np-arrow-end" style={{ left: e.x, top: e.y }} />);
+    const bends = single.data.bends ?? [];
+    bends.forEach((b, i) => {
+      const p = toS(b);
+      items.push(<div key={"b" + i} data-bend={i} className="np-bend" style={{ left: p.x, top: p.y }} />);
+    });
+    if (single.data.route !== "elbow") {
+      // alças "+" no meio de cada trecho para criar quebra
+      const pts = [g.start, ...bends, g.end];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const m = toS({ x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 });
+        items.push(<div key={"bn" + i} data-bend={i} data-bend-new="1" className="np-bend is-new" style={{ left: m.x, top: m.y }} />);
+      }
+    }
+  }
+
+  if (hoverAttach && elements[hoverAttach]) {
+    const el = elements[hoverAttach];
+    const a = toS(el);
+    items.push(<div key="ha" className="np-attach-hint" style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
+  }
+
+  if (gesture?.kind === "marquee") {
+    const r = normRect(toS(gesture.start), toS(gesture.cur));
+    items.push(<div key="mq" className="np-marquee" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />);
+  }
+  if (gesture?.kind === "create") {
+    const r = normRect(toS(gesture.start), toS(gesture.cur));
+    if (r.w > 8 || r.h > 8) items.push(<div key="cr" className="np-marquee is-create" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />);
+  }
+
+  for (const [i, gd] of guides.entries()) {
+    if (gd.axis === "x") {
+      const a = toS({ x: gd.pos, y: gd.from });
+      items.push(<div key={"g" + i} className={`np-guide v${gd.gap ? " gap" : ""}`} style={{ left: a.x, top: a.y, height: (gd.to - gd.from) * camera.zoom }} />);
+    } else {
+      const a = toS({ x: gd.from, y: gd.pos });
+      items.push(<div key={"g" + i} className={`np-guide h${gd.gap ? " gap" : ""}`} style={{ left: a.x, top: a.y, width: (gd.to - gd.from) * camera.zoom }} />);
+    }
+  }
+
+  return <div className="np-overlay">{items}</div>;
+}
+
