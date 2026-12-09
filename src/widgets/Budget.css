@@ -468,3 +468,61 @@
 .np-bd-kpi.is-good b {
   color: var(--ok);
 }
+
+/* métricas dos dias (fim do painel) */
+.np-bd-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.np-bd-stat {
+  --tone: var(--ok);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--tone);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel-2));
+}
+.np-bd-stat.is-bad {
+  --tone: var(--danger);
+}
+.np-bd-stat b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+.np-bd-stat span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.np-bd-stat em {
+  margin-top: 6px;
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+.np-bd-stat small {
+  font-size: 10px;
+  color: var(--text-2);
+}
+.np-bd-stat-bar {
+  display: flex;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+}
+.np-bd-stat-bar i.is-good {
+  background: var(--ok);
+}
+.np-bd-stat-bar i.is-bad {
+  background: var(--danger);
+}

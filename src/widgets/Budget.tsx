@@ -171,6 +171,39 @@ function Row({ label, value, tone, strong }: { label: string; value: number; ton
   );
 }
 
+/** Dias no verde/vermelho (só os que já passaram) e a média de cada lado. */
+function DayStats({ days }: { days: BudgetDay[] }) {
+  const passed = days.filter((d) => d.passed);
+  const green = passed.filter((d) => d.left >= -0.004);
+  const red = passed.filter((d) => d.left < -0.004);
+  const avg = (l: BudgetDay[]) => (l.length ? l.reduce((t, d) => t + Math.abs(d.left), 0) / l.length : 0);
+  return (
+    <section className="np-bd-stats">
+      <h4>Dias ({passed.length} passados)</h4>
+      <div className="np-bd-stat-grid">
+        <div className="np-bd-stat is-good">
+          <b>{green.length}</b>
+          <span>dias no verde</span>
+          <em>média +{num(avg(green))} €</em>
+          <small>economizado por dia</small>
+        </div>
+        <div className="np-bd-stat is-bad">
+          <b>{red.length}</b>
+          <span>dias no vermelho</span>
+          <em>média −{num(avg(red))} €</em>
+          <small>estourado por dia</small>
+        </div>
+      </div>
+      {passed.length > 0 && (
+        <div className="np-bd-stat-bar" title={`${green.length} no verde · ${red.length} no vermelho`}>
+          <i className="is-good" style={{ flex: green.length }} />
+          <i className="is-bad" style={{ flex: red.length }} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Panel({ el, period, s }: { el: BudgetEl; period: BudgetPeriod; s: ReturnType<typeof computePeriod> }) {
   const set = (patch: Partial<BudgetPeriod>) => patchPeriod(el.id, period.id, (p) => ({ ...p, ...patch }));
   return (
@@ -252,6 +285,7 @@ function Panel({ el, period, s }: { el: BudgetEl; period: BudgetPeriod; s: Retur
       <p className="np-bd-hint">
         Marque <b>Passou?</b> quando o dia terminar: o que sobrou ou faltou é redistribuído pelos dias seguintes. Nos valores dá para somar: <code>12,5+3</code>.
       </p>
+      <DayStats days={s.days} />
     </div>
   );
 }
