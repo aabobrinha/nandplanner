@@ -1,0 +1,13 @@
+/* Desempenho do canvas.
+ * Durante pan/zoom a camada do mundo vai para a GPU (will-change), deixando o
+ * movimento liso. Ao parar, a classe sai e o navegador redesenha o texto nítido. */
+.np-canvas.is-moving .np-world {
+  will-change: transform;
+}
+/* elementos fora do viewport não precisam ser pintados */
+.np-el {
+  contain: layout style;
+}
+.np-image {
+  content-visibility: auto;
+}

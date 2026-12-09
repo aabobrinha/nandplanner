@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AlarmClock, ArrowLeft, FolderKanban, Home, Menu, Moon, MoreVertical, Settings, Sun, Volume2, Check } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
+const STATUS_SHORT = { saved: "Salvo", pending: "Salvando…", saving: "Salvando…", error: "Erro" };
+const GRIDS = [
+  { id: "dots", label: "Grade de pontos" },
+  { id: "lines", label: "Grade de linhas" },
+  { id: "none", label: "Sem grade" },
+] as const;
+const IC = { size: 20, strokeWidth: 1.75 };
 
 export function TopBar() {
   const trail = useUi((s) => s.trail);
@@ -13,18 +21,32 @@ export function TopBar() {
   const boardId = useBoard((s) => s.boardId);
   const board = boardId ? boards[boardId] : null;
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const ui = useUi.getState();
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menu]);
 
   return (
     <div className="np-topbar np-overlay-ui">
       <div className="np-topbar-left">
+        <button className="np-icon-btn" title="Quadros" onClick={() => ui.setPanel("boards")}>
+          <Menu {...IC} />
+        </button>
         <span className="np-logo">nandplanner</span>
         <button className="np-icon-btn" title="Início" onClick={ui.goHome}>
-          🏠
+          <Home {...IC} />
         </button>
         {trail.length > 1 && (
           <button className="np-icon-btn" title="Voltar" onClick={ui.goBack}>
-            ←
+            <ArrowLeft {...IC} />
           </button>
         )}
         <div className="np-breadcrumb">
@@ -63,44 +85,75 @@ export function TopBar() {
             );
           })}
         </div>
+        <span className={`np-save np-save-${save}`} title={STATUS_LABEL[save]}>
+          <span className="np-save-dot" />
+          {STATUS_SHORT[save]}
+        </span>
+        <div className="np-menu-wrap" ref={menuRef}>
+          <button className="np-icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
+            <MoreVertical {...IC} />
+          </button>
+          {menu && (
+            <div className="np-menu">
+              {board &&
+                GRIDS.map((g) => (
+                  <button
+                    key={g.id}
+                    className="np-menu-item"
+                    onClick={() => {
+                      useData.getState().updateBoard(board.id, { grid: g.id });
+                      setMenu(false);
+                    }}
+                  >
+                    <span className="np-menu-check">{board.grid === g.id && <Check size={14} strokeWidth={2.5} />}</span>
+                    {g.label}
+                  </button>
+                ))}
+              <div className="np-menu-sep" />
+              <button
+                className="np-menu-item"
+                onClick={() => {
+                  setMenu(false);
+                  setEditing(true);
+                }}
+              >
+                <span className="np-menu-check" />
+                Renomear quadro
+              </button>
+              <button
+                className="np-menu-item"
+                onClick={() => {
+                  setMenu(false);
+                  ui.setPanel("settings");
+                }}
+              >
+                <span className="np-menu-check" />
+                Configurações
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       <div className="np-topbar-right">
-        <span className={`np-save np-save-${save}`} title={STATUS_LABEL[save]}>
-          <span className="np-save-dot" /> {STATUS_LABEL[save]}
-        </span>
-        {board && (
-          <select
-            className="np-grid-select"
-            value={board.grid}
-            onChange={(e) => useData.getState().updateBoard(board.id, { grid: e.target.value as typeof board.grid })}
-            title="Grade"
-          >
-            <option value="dots">Pontos</option>
-            <option value="lines">Linhas</option>
-            <option value="none">Sem grade</option>
-          </select>
-        )}
-        <button className="np-btn" onClick={() => ui.setPanel("boards")}>
-          🗂️ Quadros
-        </button>
         <button className="np-icon-btn" title="Lembretes" onClick={() => ui.setPanel("reminders")}>
-          ⏰
+          <AlarmClock {...IC} />
         </button>
         <button className="np-icon-btn" title="Sons de alarme" onClick={() => ui.setPanel("sounds")}>
-          🔊
+          <Volume2 {...IC} />
         </button>
         <button
           className="np-icon-btn"
           title={theme === "dark" ? "Tema claro" : "Tema escuro"}
           onClick={() => useData.getState().updateSettings({ theme: theme === "dark" ? "light" : "dark" })}
         >
-          {theme === "dark" ? "☀️" : "🌙"}
+          {theme === "dark" ? <Sun {...IC} /> : <Moon {...IC} />}
         </button>
         <button className="np-icon-btn" title="Configurações" onClick={() => ui.setPanel("settings")}>
-          ⚙️
+          <Settings {...IC} />
         </button>
-        <button className="np-icon-btn" title="Atalhos (?)" onClick={() => ui.setPanel("help")}>
-          ?
+        <button className="np-share-btn" onClick={() => ui.setPanel("boards")}>
+          <FolderKanban size={18} strokeWidth={2} />
+          Quadros
         </button>
       </div>
     </div>

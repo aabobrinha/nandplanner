@@ -2,7 +2,7 @@
 
 :root {
   --font: "Nunito Variable", "Segoe UI", system-ui, sans-serif;
-  --canvas-bg: #f1f1f1;
+  --canvas-bg: #f2f2f2;
   --grid: rgba(0, 0, 0, 0.13);
   --panel: #ffffff;
   --panel-2: #f6f6f8;
@@ -416,15 +416,16 @@ textarea,
   background: #ff8a3d;
 }
 
-/* ---------------- barras ---------------- */
+/* ---------------- barras (estilo Miro) ---------------- */
 
 .np-topbar {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  top: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   pointer-events: none;
   z-index: 20;
 }
@@ -433,27 +434,41 @@ textarea,
   pointer-events: all;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  height: 48px;
   background: var(--panel);
-  border-radius: var(--radius);
+  border-radius: 10px;
   box-shadow: var(--shadow);
-  padding: 6px 8px;
+  padding: 0 8px;
+}
+.np-topbar-right {
+  padding-right: 8px;
 }
 .np-logo {
   font-weight: 900;
-  letter-spacing: -0.3px;
-  padding: 0 8px 0 4px;
-  color: var(--accent);
+  font-size: 19px;
+  letter-spacing: -0.6px;
+  padding: 0 10px 0 4px;
+  color: var(--text);
 }
 .np-icon-btn,
 .np-btn {
   border: none;
   background: transparent;
-  border-radius: 7px;
-  height: 32px;
-  min-width: 32px;
+  border-radius: 8px;
+  height: 34px;
+  min-width: 34px;
   padding: 0 8px;
   font-size: 15px;
+  color: var(--text);
+}
+.np-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  color: var(--text-2);
+}
+.np-topbar .np-icon-btn:hover {
+  color: var(--text);
 }
 .np-icon-btn:hover,
 .np-btn:hover {
@@ -470,6 +485,23 @@ textarea,
 .np-btn.danger {
   color: var(--danger);
 }
+.np-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: #4262ff;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+.np-share-btn:hover {
+  background: #3651e0;
+}
 .np-breadcrumb {
   display: flex;
   align-items: center;
@@ -478,14 +510,14 @@ textarea,
 .np-crumb {
   border: none;
   background: transparent;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border-radius: 6px;
   font-weight: 600;
   color: var(--text-2);
 }
 .np-crumb.is-current {
   color: var(--text);
-  font-weight: 800;
+  font-weight: 700;
 }
 .np-crumb:hover {
   background: var(--panel-2);
@@ -497,20 +529,22 @@ textarea,
   border: 1px solid var(--accent);
   border-radius: 6px;
   padding: 4px 8px;
-  font-weight: 800;
+  font-weight: 700;
   background: var(--panel);
 }
 .np-save {
   font-size: 12px;
+  font-weight: 600;
   color: var(--text-2);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px;
+  gap: 5px;
+  padding: 0 6px;
+  opacity: 0.8;
 }
 .np-save-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--ok);
 }
@@ -523,29 +557,63 @@ textarea,
 }
 .np-save-error {
   color: var(--danger);
+  opacity: 1;
 }
-.np-grid-select {
+.np-menu-wrap {
+  position: relative;
+}
+.np-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  min-width: 200px;
+  background: var(--panel);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  z-index: 40;
+}
+.np-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
   border: none;
   background: transparent;
-  font-size: 13px;
-  color: var(--text-2);
-  padding: 4px;
+  text-align: left;
+  padding: 8px 10px 8px 6px;
   border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
 }
-.np-grid-select:hover {
+.np-menu-item:hover {
   background: var(--panel-2);
+}
+.np-menu-check {
+  width: 16px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+}
+.np-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
 }
 
 .np-toolbar {
   position: absolute;
-  left: 10px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
+  width: 52px;
   background: var(--panel);
-  border-radius: var(--radius);
+  border-radius: 12px;
   box-shadow: var(--shadow);
   padding: 6px;
   z-index: 20;
@@ -556,19 +624,47 @@ textarea,
   border: none;
   border-radius: 8px;
   background: transparent;
-  font-size: 18px;
+  color: var(--text-2);
   display: grid;
   place-items: center;
 }
-.np-tool:hover {
+.np-tool:hover:not(:disabled) {
   background: var(--panel-2);
+  color: var(--text);
 }
 .np-tool.is-active {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.np-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .np-tool-icon {
   line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.np-undoredo {
+  position: absolute;
+  left: 12px;
+  top: calc(50% + 250px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 52px;
+  gap: 2px;
+  padding: 6px;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  z-index: 20;
+}
+@media (max-height: 700px) {
+  .np-undoredo {
+    top: auto;
+    bottom: 12px;
+  }
 }
 .np-toolbar-sep {
   height: 1px;
@@ -582,21 +678,21 @@ textarea,
 }
 .np-tool-options {
   position: absolute;
-  left: 70px;
+  left: 74px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   align-items: center;
   gap: 4px;
   background: var(--panel);
-  border-radius: var(--radius);
+  border-radius: 999px;
   box-shadow: var(--shadow);
-  padding: 6px;
+  padding: 6px 10px;
   z-index: 20;
 }
 .np-swatch {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 2px solid rgba(0, 0, 0, 0.12);
   padding: 0;
@@ -609,11 +705,12 @@ textarea,
   min-width: 32px;
   height: 32px;
   border: none;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   display: grid;
   place-items: center;
   font-size: 18px;
+  color: var(--text-2);
 }
 .np-opt:hover {
   background: var(--panel-2);
@@ -621,6 +718,19 @@ textarea,
 .np-opt.is-on {
   background: var(--accent-soft);
   color: var(--accent);
+}
+.np-shape-ico {
+  display: block;
+  width: 18px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-radius: 1px;
+}
+.np-shape-ico.round {
+  border-radius: 5px;
+}
+.np-shape-ico.ellipse {
+  border-radius: 50%;
 }
 .np-dot {
   display: inline-block;
@@ -634,31 +744,43 @@ textarea,
 
 .np-zoom {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 12px;
+  bottom: 12px;
   display: flex;
+  align-items: center;
   gap: 2px;
+  height: 44px;
   background: var(--panel);
-  border-radius: var(--radius);
+  border-radius: 10px;
   box-shadow: var(--shadow);
-  padding: 4px;
+  padding: 0 6px;
   z-index: 20;
 }
 .np-zoom button {
   border: none;
   background: transparent;
-  height: 30px;
-  min-width: 30px;
-  border-radius: 6px;
-  font-size: 16px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+  color: var(--text-2);
+  display: inline-grid;
+  place-items: center;
 }
 .np-zoom button:hover {
   background: var(--panel-2);
+  color: var(--text);
+}
+.np-zoom-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 4px;
 }
 .np-zoom-value {
   font-size: 13px !important;
-  font-weight: 700;
+  font-weight: 600;
   min-width: 52px !important;
+  color: var(--text) !important;
 }
 
 .np-toast {

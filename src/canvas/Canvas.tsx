@@ -1,5 +1,7 @@
 // Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import "./canvas.css";
 import { makeElement, sortedElements, useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
@@ -26,6 +28,31 @@ type Gesture =
   | { kind: "arrow"; id: ID; start: Pt; fromElement: ID | null; moved: boolean; viaDot: boolean }
   | { kind: "arrowEnd"; id: ID; which: "start" | "end" }
   | { kind: "bend"; id: ID; index: number };
+
+/** Estado visual dos gestos: só o Overlay re-renderiza com ele. */
+interface CanvasUi {
+  gestureKind: Gesture["kind"] | null;
+  marquee: Rect | null; // mundo
+  create: Rect | null; // mundo
+  guides: Guide[];
+  hoverAttach: ID | null;
+}
+const useCanvasUi = create<CanvasUi>(() => ({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null }));
+const setGuides = (guides: Guide[]) => {
+  if (guides.length || useCanvasUi.getState().guides.length) useCanvasUi.setState({ guides });
+};
+const setHoverAttach = (hoverAttach: ID | null) => {
+  if (useCanvasUi.getState().hoverAttach !== hoverAttach) useCanvasUi.setState({ hoverAttach });
+};
+
+/**
+ * Chave de "culling": muda só quando a câmera anda meio viewport ou o zoom muda
+ * de faixa. O canvas re-renderiza só nessas horas; o resto do pan/zoom é CSS puro.
+ */
+function cullKey(cam: { x: number; y: number; zoom: number }, w: number, h: number) {
+  const zb = Math.round(Math.log2(cam.zoom) * 3);
+  return `${zb}|${Math.floor(cam.x / (w / 2))}|${Math.floor(cam.y / (h / 2))}`;
+}
 
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const ATTACHABLE_EXCLUDE = new Set(["arrow", "ink"]);
@@ -70,7 +97,6 @@ function isTouchpadWheel(e: WheelEvent): boolean {
 export function Canvas() {
   const ref = useRef<HTMLDivElement>(null);
   const elements = useBoard((s) => s.elements);
-  const camera = useBoard((s) => s.camera);
   const selection = useBoard((s) => s.selection);
   const editingId = useBoard((s) => s.editingId);
   const tool = useBoard((s) => s.tool);
@@ -79,11 +105,12 @@ export function Canvas() {
   const boardId = useBoard((s) => s.boardId);
   const grid = useData((s) => (boardId ? s.boards[boardId]?.grid : "dots") ?? "dots");
   const [size, setSize] = useState({ w: 1200, h: 800 });
+  // re-renderiza só quando a faixa de culling muda (não a cada quadro de pan/zoom)
+  useBoard((s) => cullKey(s.camera, size.w, size.h));
+  const gestureKind = useCanvasUi((s) => s.gestureKind);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const drawPathRef = useRef<SVGPathElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [, force] = useState(0);
-  const rerender = () => force((n) => n + 1);
-  const [guides, setGuides] = useState<Guide[]>([]);
-  const [hoverAttach, setHoverAttach] = useState<ID | null>(null);
   const dotSideRef = useRef("e");
 
   // ---------- tamanho do viewport ----------
@@ -101,10 +128,7 @@ export function Canvas() {
     return () => ro.disconnect();
   }, []);
 
-  const toLocal = useCallback((clientX: number, clientY: number): Pt => {
-    const r = ref.current!.getBoundingClientRect();
-    return { x: clientX - r.left, y: clientY - r.top };
-  }, []);
+  const toLocal = useCallback((clientX: number, clientY: number): Pt => ({ x: clientX - viewport.left, y: clientY - viewport.top }), []);
   const toWorld = useCallback(
     (clientX: number, clientY: number): Pt => {
       const l = toLocal(clientX, clientY);
@@ -112,6 +136,45 @@ export function Canvas() {
     },
     [toLocal],
   );
+
+  // ---------- câmera aplicada direto no DOM (sem re-render do React) ----------
+  const gridRef = useRef(grid);
+  gridRef.current = grid;
+  const applyCamera = useCallback(() => {
+    const cam = useBoard.getState().camera;
+    const world = worldRef.current;
+    const root = ref.current;
+    if (!world || !root) return;
+    world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`;
+    const bg = gridBackground(gridRef.current, cam);
+    root.style.backgroundImage = (bg.backgroundImage as string) ?? "none";
+    root.style.backgroundSize = (bg.backgroundSize as string) ?? "";
+    root.style.backgroundPosition = (bg.backgroundPosition as string) ?? "";
+  }, []);
+  useLayoutEffect(() => {
+    let idle: number | undefined;
+    let raf = 0;
+    let prev = useBoard.getState().camera;
+    const unsub = useBoard.subscribe((s) => {
+      if (s.camera === prev) return;
+      prev = s.camera;
+      // durante o movimento a camada vai para a GPU (pan liso); parado, o texto volta nítido
+      ref.current?.classList.add("is-moving");
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => ref.current?.classList.remove("is-moving"), 160);
+      if (!raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          applyCamera();
+        });
+    });
+    return () => {
+      unsub();
+      cancelAnimationFrame(raf);
+      window.clearTimeout(idle);
+    };
+  }, [applyCamera]);
+  useLayoutEffect(() => applyCamera());
 
   // ---------- roda / pinça ----------
   useEffect(() => {
@@ -152,7 +215,7 @@ export function Canvas() {
       e.preventDefault();
       gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
       ref.current!.setPointerCapture(e.pointerId);
-      rerender();
+      useCanvasUi.setState({ gestureKind: "pan" });
       return;
     }
     if (e.button !== 0) return;
@@ -223,13 +286,13 @@ export function Canvas() {
         } else {
           gesture.current = { kind: "marquee", start: w, cur: w, base: e.shiftKey ? st.selection : [] };
           if (!e.shiftKey) st.select([]);
-          rerender();
+          useCanvasUi.setState({ gestureKind: "marquee", marquee: normRect(w, w) });
         }
         return;
       }
       case "pen":
         gesture.current = { kind: "draw", points: [[w.x, w.y, e.pressure || 0.5]] };
-        rerender();
+        useCanvasUi.setState({ gestureKind: "draw" });
         return;
       case "eraser":
         st.begin();
@@ -247,7 +310,7 @@ export function Canvas() {
         return;
       default:
         gesture.current = { kind: "create", start: w, cur: w };
-        rerender();
+        useCanvasUi.setState({ gestureKind: "create", create: normRect(w, w) });
     }
   };
 
@@ -260,6 +323,7 @@ export function Canvas() {
       if (el?.type === "frame") frameChildren(el).forEach((c) => !st.elements[c].locked && ids.add(c));
     }
     st.begin();
+    useCanvasUi.setState({ gestureKind: "move" });
     gesture.current = {
       kind: "move",
       start: w,
@@ -317,8 +381,9 @@ export function Canvas() {
         const hits = Object.values(st.elements)
           .filter((el) => intersects(r, elementBounds(el, st.elements)) && !(el.locked && el.type !== "arrow" && false))
           .map((el) => el.id);
-        st.select(expandGroups([...new Set([...g.base, ...hits])]));
-        rerender();
+        const next = expandGroups([...new Set([...g.base, ...hits])]);
+        if (next.length !== st.selection.length || next.some((id, i) => id !== st.selection[i])) st.select(next);
+        useCanvasUi.setState({ marquee: r });
         return;
       }
       case "move": {
@@ -368,7 +433,7 @@ export function Canvas() {
         const minDist = 1.5 / st.camera.zoom;
         if (Math.hypot(w.x - last[0], w.y - last[1]) >= minDist) {
           g.points.push([w.x, w.y, e.pressure || 0.5]);
-          rerender();
+          drawPathRef.current?.setAttribute("d", inkPath(g.points, (st.toolOptions.penSize as number) ?? 4));
         }
         return;
       }
@@ -378,7 +443,7 @@ export function Canvas() {
         return;
       case "create":
         g.cur = w;
-        rerender();
+        useCanvasUi.setState({ create: normRect(g.start, w) });
         return;
       case "arrow":
       case "arrowEnd": {
@@ -460,8 +525,7 @@ export function Canvas() {
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
-    setGuides([]);
-    setHoverAttach(null);
+    useCanvasUi.setState({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null });
     try {
       ref.current?.releasePointerCapture(e.pointerId);
     } catch {
@@ -544,7 +608,7 @@ export function Canvas() {
           size,
         });
         st.add([el]);
-        rerender();
+        drawPathRef.current?.setAttribute("d", "");
         break;
       }
       case "create":
@@ -552,7 +616,6 @@ export function Canvas() {
         break;
       case "marquee":
       case "pan":
-        rerender();
         break;
     }
   };
@@ -682,17 +745,20 @@ export function Canvas() {
   };
 
   // ---------- render ----------
+  const camera = useBoard.getState().camera;
   const view = viewportWorld(camera, size.w, size.h);
-  const margin = 200 / camera.zoom;
+  // margem de 1 viewport: cobre o pan até a próxima mudança de faixa (cullKey)
+  const margin = Math.max(view.w, view.h);
   const cull: Rect = { x: view.x - margin, y: view.y - margin, w: view.w + margin * 2, h: view.h + margin * 2 };
   const sorted = sortedElements(elements);
   const visible = sorted.filter((el) => el.type !== "arrow" && intersects(cull, el));
   const maxZ = sorted.length ? sorted[sorted.length - 1].z : 0;
+  // zoom por faixa (para widgets que queiram simplificar em zoom baixo)
+  const zoomLevel = Math.pow(2, Math.round(Math.log2(camera.zoom) * 3) / 3);
   const selSet = new Set(selection);
 
-  const g = gesture.current;
   const cursor =
-    g?.kind === "pan"
+    gestureKind === "pan"
       ? "grabbing"
       : spaceDown || tool === "hand"
         ? "grab"
@@ -704,14 +770,13 @@ export function Canvas() {
               ? "default"
               : "crosshair";
 
-  const gridStyle = gridBackground(grid, camera);
 
   return (
     <div
       ref={ref}
       className="np-canvas"
       data-canvas
-      style={{ cursor, ...gridStyle }}
+      style={{ cursor }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -722,27 +787,16 @@ export function Canvas() {
       onContextMenu={(e) => e.preventDefault()}
       onAuxClick={(e) => e.preventDefault()}
     >
-      <div className="np-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
+      <div className="np-world" ref={worldRef}>
         {visible.map((el) => (
-          <ElementView key={el.id} el={el} selected={selSet.has(el.id)} editing={editingId === el.id} flash={flashId === el.id} zoom={camera.zoom} />
+          <ElementView key={el.id} el={el} selected={selSet.has(el.id)} editing={editingId === el.id} flash={flashId === el.id} zoom={zoomLevel} />
         ))}
         <ArrowLayer view={cull} zIndex={maxZ + 1} />
-        {g?.kind === "draw" && (
-          <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2 }} width={1} height={1}>
-            <path d={inkPath(g.points, (useBoard.getState().toolOptions.penSize as number) ?? 4)} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
-          </svg>
-        )}
+        <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2, display: gestureKind === "draw" ? undefined : "none" }} width={1} height={1}>
+          <path ref={drawPathRef} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
+        </svg>
       </div>
-      <Overlay
-        gesture={g}
-        guides={guides}
-        hoverAttach={hoverAttach}
-        camera={camera}
-        elements={elements}
-        selection={selection}
-        tool={tool}
-        editing={!!editingId}
-      />
+      <Overlay arrowGesture={gesture.current?.kind === "arrow" || gesture.current?.kind === "arrowEnd"} />
     </div>
   );
 }
@@ -769,30 +823,19 @@ function gridBackground(grid: string, cam: { x: number; y: number; zoom: number 
 
 // ---------------- camada de seleção (coordenadas de tela) ----------------
 
-function Overlay({
-  gesture,
-  guides,
-  hoverAttach,
-  camera,
-  elements,
-  selection,
-  tool,
-  editing,
-}: {
-  gesture: Gesture | null;
-  guides: Guide[];
-  hoverAttach: ID | null;
-  camera: { x: number; y: number; zoom: number };
-  elements: Record<ID, CanvasElement>;
-  selection: ID[];
-  tool: string;
-  editing: boolean;
-}) {
+function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
+  const camera = useBoard((s) => s.camera);
+  const elements = useBoard((s) => s.elements);
+  const selection = useBoard((s) => s.selection);
+  const tool = useBoard((s) => s.tool);
+  const editing = useBoard((s) => !!s.editingId);
+  const { gestureKind, marquee, create: createRect, guides, hoverAttach } = useCanvasUi();
+  void arrowGesture;
   const toS = (p: Pt) => worldToScreen(camera, p.x, p.y);
   const sel = selection.map((id) => elements[id]).filter(Boolean);
   const single = sel.length === 1 ? sel[0] : null;
   const box = unionRects(sel.map((el) => elementBounds(el, elements)));
-  const moving = gesture?.kind === "move" || gesture?.kind === "draw";
+  const moving = gestureKind === "move" || gestureKind === "draw";
   const showHandles = box && !moving && tool === "select" && !(single?.type === "arrow") && !sel.every((el) => el.locked);
 
   let selRect: Rect | null = null;
@@ -864,12 +907,12 @@ function Overlay({
     items.push(<div key="ha" className="np-attach-hint" style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
   }
 
-  if (gesture?.kind === "marquee") {
-    const r = normRect(toS(gesture.start), toS(gesture.cur));
+  if (marquee) {
+    const r = normRect(toS(marquee), toS({ x: marquee.x + marquee.w, y: marquee.y + marquee.h }));
     items.push(<div key="mq" className="np-marquee" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />);
   }
-  if (gesture?.kind === "create") {
-    const r = normRect(toS(gesture.start), toS(gesture.cur));
+  if (createRect) {
+    const r = normRect(toS(createRect), toS({ x: createRect.x + createRect.w, y: createRect.y + createRect.h }));
     if (r.w > 8 || r.h > 8) items.push(<div key="cr" className="np-marquee is-create" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />);
   }
 

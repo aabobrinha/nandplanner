@@ -10,6 +10,7 @@ import { weekLabel } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
 import type { ElementProps } from "../canvas/ElementView";
+import "./kanban.css";
 
 const DUE_OPTIONS: { id: DueFilter; label: string }[] = [
   { id: "all", label: "Qualquer prazo" },
@@ -38,7 +39,7 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
   return (
     <div className={`np-kb-section${over ? " is-over" : ""}${big ? " is-big" : ""}`} data-drop-status={status} data-interactive>
       <div className="np-kb-section-title">
-        {label} <span className="np-count">{tasks.length}</span>
+        {label}
       </div>
       <div className="np-kb-cards" data-scroll>
         {tasks.map((t) => (
@@ -48,7 +49,7 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
             className="np-kb-card"
             onPointerDown={(e) => beginTaskDrag(e, t.id, { onClick: () => useUi.getState().openTask(t.id) })}
           >
-            <TaskCardView task={t} size="sm" />
+            <TaskCardView task={t} size="sm" variant="sticky" />
           </div>
         ))}
         {adding ? (
@@ -69,8 +70,8 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
             }}
           />
         ) : (
-          <button className="np-kb-add" onClick={() => setAdding(true)}>
-            + tarefa
+          <button className="np-kb-add" title="Nova tarefa" onClick={() => setAdding(true)}>
+            +
           </button>
         )}
       </div>
@@ -116,7 +117,7 @@ function FilterBar({ el }: { el: ElementOf<"kanban"> }) {
         </>
       )}
       <select value={f.deliveryWeek ?? ""} onChange={(e) => set({ deliveryWeek: e.target.value || null })}>
-        <option value="">Qualquer semana de entrega</option>
+        <option value="">Qualquer entrega</option>
         {weeks.map((w) => (
           <option key={w} value={w}>
             Entrega: {weekLabel(w)}
@@ -144,7 +145,7 @@ export const Kanban = memo(function Kanban({ el }: ElementProps<ElementOf<"kanba
   }, [allTasks, f]);
 
   return (
-    <div className="np-kanban">
+    <div className="np-kanban np-kb-miro">
       <div className="np-widget-header">
         <span className="np-widget-title">{el.data.title || "Kanban"}</span>
         <FilterBar el={el} />
