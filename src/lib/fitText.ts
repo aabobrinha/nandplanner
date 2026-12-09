@@ -2,6 +2,43 @@
 const ctx = document.createElement("canvas").getContext("2d")!;
 const cache = new Map<string, number>();
 
+/** Mesma fonte usada na interface (Nunito empacotada). */
+export const UI_FONT = "'Nunito Variable', 'Segoe UI', sans-serif";
+
+/** Limpa o cache (ex.: quando a fonte termina de carregar). */
+export function clearFitCache() {
+  cache.clear();
+}
+
+/** Quantas linhas o texto ocupa com esse tamanho (quebra por palavra, como o CSS). */
+export function countLines(text: string, w: number, size: number, family = UI_FONT): number {
+  ctx.font = `${size}px ${family}`;
+  let count = 0;
+  for (const line of (text || " ").split("\n")) {
+    if (!line) {
+      count++;
+      continue;
+    }
+    let cur = "";
+    for (const word of line.split(/\s+/)) {
+      const test = cur ? cur + " " + word : word;
+      if (cur && ctx.measureText(test).width > w) {
+        count++;
+        cur = word;
+      } else cur = test;
+      // palavra maior que a linha quebra no meio (word-break)
+      while (ctx.measureText(cur).width > w && cur.length > 1) {
+        let cut = cur.length - 1;
+        while (cut > 1 && ctx.measureText(cur.slice(0, cut)).width > w) cut--;
+        count++;
+        cur = cur.slice(cut);
+      }
+    }
+    count++;
+  }
+  return count;
+}
+
 function fits(text: string, w: number, h: number, size: number, family: string, lineHeight: number): boolean {
   ctx.font = `${size}px ${family}`;
   const lines = text.split("\n");
@@ -30,7 +67,7 @@ export function fitFontSize(
   text: string,
   w: number,
   h: number,
-  { min = 8, max = 64, family = "Nunito, 'Segoe UI', sans-serif", lineHeight = 1.25 } = {},
+  { min = 8, max = 64, family = UI_FONT, lineHeight = 1.25 } = {},
 ): number {
   const t = text || " ";
   const key = `${t}|${Math.round(w)}|${Math.round(h)}|${min}|${max}`;

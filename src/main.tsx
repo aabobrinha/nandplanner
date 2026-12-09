@@ -16,8 +16,20 @@ console.error = (...args: unknown[]) => {
   send("console", args.map((a) => (a instanceof Error ? a.stack : typeof a === "object" ? JSON.stringify(a) : String(a))).join(" "));
 };
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+import { clearFitCache } from "./lib/fitText";
+
+// Espera a fonte carregar antes de desenhar: o ajuste automático do texto dos
+// post-its mede com ela (medir com a fonte reserva faz o texto estourar).
+Promise.all([
+  document.fonts.load("400 16px 'Nunito Variable'"),
+  document.fonts.load("800 16px 'Nunito Variable'"),
+])
+  .catch(() => {})
+  .finally(() => {
+    clearFitCache();
+    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+  });

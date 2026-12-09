@@ -120,13 +120,7 @@ export function FloatingBar() {
     if (r && (Math.abs(r.width - size.w) > 1 || Math.abs(r.height - size.h) > 1)) setSize({ w: r.width, h: r.height });
   });
 
-  // um passo de desfazer por popover de cor aberto
-  useEffect(() => {
-    if (open && open.startsWith("c:")) {
-      st().begin();
-      return () => st().commit();
-    }
-  }, [open]);
+  // (mudanças seguidas de cor viram um passo só pelo histórico — ver MERGE_MS em store/board.ts)
 
   useEffect(() => {
     if (!open) return;

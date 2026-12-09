@@ -172,7 +172,6 @@ textarea,
   overflow: hidden;
   font-family: var(--font);
 }
-.np-sticky .np-edit-text,
 .np-shape .np-edit-text {
   display: flex;
   padding-top: 30%;
