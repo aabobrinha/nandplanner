@@ -1,0 +1,344 @@
+/* Widget "Gastos do mês" */
+.np-budget {
+  overflow: hidden;
+  font-size: 13px;
+}
+.np-budget .np-widget-header {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.np-bd-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+.np-bd-period {
+  font-weight: 800;
+  font-size: 16px;
+  min-width: 190px;
+  text-align: center;
+}
+.np-bd-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  cursor: default;
+}
+.np-bd-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  border-top: 1px solid var(--border);
+}
+.np-bd-cal-wrap {
+  overflow: auto;
+  padding: 12px 16px 16px;
+}
+.np-bd-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.np-bd-wd {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  text-align: center;
+  padding-bottom: 2px;
+}
+
+/* dia */
+.np-bd-day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 150px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  cursor: default;
+}
+.np-bd-day.is-out {
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.45;
+}
+.np-bd-day.is-today {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.np-bd-day.is-passed {
+  background: var(--panel-2);
+}
+.np-bd-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.np-bd-date {
+  font-size: 12px;
+  color: var(--text-2);
+  text-transform: capitalize;
+}
+.np-bd-date b {
+  font-size: 17px;
+  color: var(--text);
+  margin-right: 2px;
+}
+.np-bd-pass {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.np-bd-pass:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.np-bd-pass.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.np-bd-max {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--danger);
+}
+.np-bd-left {
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ok);
+  text-align: right;
+}
+.np-bd-left.is-over {
+  color: var(--danger);
+}
+
+/* linhas (nome + valor) */
+.np-bd-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.np-bd-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 16px;
+  align-items: center;
+  gap: 4px;
+}
+.np-bd-lines.is-compact .np-bd-line {
+  grid-template-columns: minmax(0, 1fr) 52px 12px;
+  gap: 2px;
+}
+.np-bd-label::placeholder,
+.np-bd-money::placeholder {
+  color: var(--text-2);
+  opacity: 0.45;
+}
+.np-bd-label,
+.np-bd-money {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.np-bd-money {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 214, 0, 0.14); /* amarelo = para preencher */
+}
+.np-bd-label:hover,
+.np-bd-money:hover {
+  border-color: var(--border);
+}
+.np-bd-label:focus,
+.np-bd-money:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--panel);
+}
+.np-bd-x {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+}
+.np-bd-line:hover .np-bd-x,
+.np-bd-history tr:hover .np-bd-x {
+  opacity: 1;
+}
+.np-bd-x:hover {
+  color: var(--danger);
+  background: var(--panel-2);
+}
+.np-bd-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 2px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.np-bd-add:hover {
+  color: var(--accent);
+}
+
+/* painel */
+.np-bd-panel {
+  overflow: auto;
+  border-left: 1px solid var(--border);
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  cursor: default;
+}
+.np-bd-panel section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.np-bd-panel h4 {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+.np-bd-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 4px;
+}
+.np-bd-field {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  align-items: center;
+  gap: 8px;
+}
+.np-bd-field input[type="date"],
+.np-bd-field input[type="number"] {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 4px;
+}
+.np-bd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+.np-bd-row b {
+  font-variant-numeric: tabular-nums;
+}
+.np-bd-row.is-strong {
+  border-top: 1px solid var(--border);
+  padding-top: 5px;
+  font-weight: 800;
+}
+.np-bd-row.is-good b {
+  color: var(--ok);
+}
+.np-bd-row.is-bad b,
+.np-bd-row.is-max b {
+  color: var(--danger);
+}
+.np-bd-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+/* histórico */
+.np-bd-history {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+  cursor: default;
+}
+.np-bd-history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.np-bd-history th {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.np-bd-history td {
+  text-align: right;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.np-bd-history th:first-child,
+.np-bd-history td:first-child {
+  text-align: left;
+}
+.np-bd-history tbody tr {
+  cursor: pointer;
+}
+.np-bd-history tbody tr:hover {
+  background: var(--panel-2);
+}
+.np-bd-history tr.is-current td:first-child {
+  font-weight: 800;
+  color: var(--accent);
+}
+.np-bd-history tfoot td {
+  font-weight: 800;
+  border-bottom: 0;
+}
+.np-bd-history .is-good {
+  color: var(--ok);
+}
+.np-bd-history .is-bad {
+  color: var(--danger);
+}

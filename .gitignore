@@ -26,3 +26,6 @@ dist-ssr
 # builds copiados para a raiz (acesso fácil, não versionar)
 /nandplanner.exe
 /nandplanner-setup.exe
+
+# dados pessoais (não versionar)
+*.xlsx

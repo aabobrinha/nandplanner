@@ -87,6 +87,27 @@ export interface ElementDataMap {
   /** árvore de tarefas: tags no topo, subtags como ramos, tarefas por prazo */
   taskTree: { title?: string; tagIds: ID[]; showDone?: boolean };
   embed: { kind: "video" | "pdf" | "youtube" | "vimeo" | "link"; src: string; title?: string };
+  /** planejamento de gastos: períodos (ex.: 15 → 14) com orçamento diário */
+  budget: { title?: string; currency: string; periods: BudgetPeriod[]; currentId: ID | null; view?: "month" | "history" };
+}
+
+/** Linha de valor (gasto do dia, adição ao budget, despesa fixa). */
+export interface BudgetLine {
+  id: ID;
+  label: string;
+  amount: number | null;
+}
+
+export interface BudgetPeriod {
+  id: ID;
+  start: string; // "YYYY-MM-DD"
+  days: number;
+  account: number; // budget na conta
+  additions: BudgetLine[];
+  fixed: BudgetLine[];
+  previousSavings: number;
+  entries: Record<string, BudgetLine[]>; // gastos por dia; ausente = Almoço/Jantar em branco
+  passedUntil: number; // quantos dias (desde o início) já "passaram"
 }
 
 export type ElementType = keyof ElementDataMap;

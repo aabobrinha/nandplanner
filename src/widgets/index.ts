@@ -8,6 +8,7 @@ import { Calendar } from "./Calendar";
 import { Table } from "./Table";
 import { Embed } from "./Embed";
 import { TaskTree } from "./TaskTree";
+import { Budget } from "./Budget";
 
 registerElement("kanban", Kanban);
 registerElement("taskCard", TaskCard);
@@ -17,3 +18,4 @@ registerElement("calendar", Calendar);
 registerElement("table", Table);
 registerElement("embed", Embed);
 registerElement("taskTree", TaskTree);
+registerElement("budget", Budget);
