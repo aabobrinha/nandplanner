@@ -91,6 +91,9 @@ export interface ResolvedEnd {
   side: "left" | "right" | "top" | "bottom" | null;
 }
 
+const sideVec = (s: ResolvedEnd["side"]): Pt =>
+  s === "left" ? { x: -1, y: 0 } : s === "right" ? { x: 1, y: 0 } : s === "top" ? { x: 0, y: -1 } : s === "bottom" ? { x: 0, y: 1 } : { x: 0, y: 0 };
+
 function endpointRough(ep: Endpoint, els: Record<ID, CanvasElement>): Pt {
   if (ep.kind === "free") return { x: ep.x, y: ep.y };
   const el = els[ep.elementId];
@@ -105,7 +108,14 @@ export function resolveEndpoint(ep: Endpoint, other: Endpoint, els: Record<ID, C
   if (!el) return { p: { x: 0, y: 0 }, side: null };
   if (ep.ax !== undefined && ep.ay !== undefined) {
     const p = { x: el.x + ep.ax * el.w, y: el.y + ep.ay * el.h };
-    return { p, side: sideOf(el, p) };
+    const side = sideOf(el, p);
+    // âncora na borda: afasta 4px para fora (igual às pontas automáticas)
+    const onBorder = ep.ax === 0 || ep.ax === 1 || ep.ay === 0 || ep.ay === 1;
+    if (onBorder) {
+      const v = sideVec(side);
+      return { p: { x: p.x + v.x * 4, y: p.y + v.y * 4 }, side };
+    }
+    return { p, side };
   }
   const toward = via ?? endpointRough(other, els);
   const ellipse = el.type === "shape" && el.data.shape === "ellipse";
@@ -113,8 +123,6 @@ export function resolveEndpoint(ep: Endpoint, other: Endpoint, els: Record<ID, C
   return { p, side: sideOf(el, p) };
 }
 
-const sideVec = (s: ResolvedEnd["side"]): Pt =>
-  s === "left" ? { x: -1, y: 0 } : s === "right" ? { x: 1, y: 0 } : s === "top" ? { x: 0, y: -1 } : s === "bottom" ? { x: 0, y: 1 } : { x: 0, y: 0 };
 
 export interface ArrowGeom {
   d: string; // caminho SVG

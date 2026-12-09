@@ -11,3 +11,24 @@
 .np-image {
   content-visibility: auto;
 }
+
+/* ---- setas: alvo e âncoras ---- */
+.np-attach-hint.is-auto {
+  background: transparent;
+  border-style: dashed;
+}
+.np-anchor-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  transition: transform 0.08s;
+}
+.np-anchor-dot.is-on {
+  background: var(--accent);
+  transform: scale(1.5);
+}

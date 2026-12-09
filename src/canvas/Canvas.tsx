@@ -35,14 +35,16 @@ interface CanvasUi {
   marquee: Rect | null; // mundo
   create: Rect | null; // mundo
   guides: Guide[];
-  hoverAttach: ID | null;
+  hoverAttach: AttachHit | null;
 }
 const useCanvasUi = create<CanvasUi>(() => ({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null }));
 const setGuides = (guides: Guide[]) => {
   if (guides.length || useCanvasUi.getState().guides.length) useCanvasUi.setState({ guides });
 };
-const setHoverAttach = (hoverAttach: ID | null) => {
-  if (useCanvasUi.getState().hoverAttach !== hoverAttach) useCanvasUi.setState({ hoverAttach });
+const setHoverAttach = (h: AttachHit | null) => {
+  const cur = useCanvasUi.getState().hoverAttach;
+  const same = cur === h || (cur && h && cur.id === h.id && cur.anchor?.[0] === h.anchor?.[0] && cur.anchor?.[1] === h.anchor?.[1] && !h.exact && !cur.exact);
+  if (!same) useCanvasUi.setState({ hoverAttach: h });
 };
 
 /**
@@ -73,15 +75,88 @@ function arrowStyle(): Partial<ElementOf<"arrow">["data"]> {
   return useData.getState().settings.lastArrowStyle ?? {};
 }
 
-/** Elemento mais acima que contém o ponto (para prender setas). */
-function topElementAt(p: Pt, exclude: Set<ID>): CanvasElement | null {
-  const els = sortedElements(useBoard.getState().elements);
+/** Pontos de ancoragem (relativos 0..1): meio de cada lado. */
+const ANCHORS: [number, number][] = [
+  [0.5, 0],
+  [1, 0.5],
+  [0.5, 1],
+  [0, 0.5],
+];
+/** Elementos grandes que "contêm" outros: só recebem seta se não houver nada menor ali. */
+const CONTAINER_TYPES = new Set(["frame", "kanban", "weekly", "calendar"]);
+
+/** Onde a ponta da seta vai prender. anchor = lado fixo; exact = ponto exato (Ctrl). */
+interface AttachHit {
+  id: ID;
+  anchor: [number, number] | null;
+  exact?: boolean;
+}
+
+/**
+ * Escolhe o elemento para prender a seta:
+ * 1) o item visível (mais acima) sob o ponteiro, ignorando frames/widgets grandes;
+ * 2) um item com a borda perto do ponteiro (tolerância em pixels de tela);
+ * 3) só então um frame/widget sob o ponteiro.
+ * Perto do meio de um lado, a ponta gruda nesse lado (âncora).
+ */
+function attachTargetAt(p: Pt, exclude: Set<ID>, precise = false): AttachHit | null {
+  const st = useBoard.getState();
+  const zoom = st.camera.zoom;
+  const tol = 14 / zoom;
+  const els = sortedElements(st.elements);
+  let inside: CanvasElement | null = null;
+  let near: CanvasElement | null = null;
+  let nearD = Infinity;
+  let container: CanvasElement | null = null;
   for (let i = els.length - 1; i >= 0; i--) {
     const el = els[i];
     if (exclude.has(el.id) || ATTACHABLE_EXCLUDE.has(el.type)) continue;
-    if (p.x >= el.x && p.x <= el.x + el.w && p.y >= el.y && p.y <= el.y + el.h) return el;
+    const dx = Math.max(el.x - p.x, 0, p.x - (el.x + el.w));
+    const dy = Math.max(el.y - p.y, 0, p.y - (el.y + el.h));
+    const d = Math.hypot(dx, dy);
+    if (CONTAINER_TYPES.has(el.type)) {
+      if (d === 0 && !container) container = el;
+      continue;
+    }
+    if (d === 0) {
+      inside = el;
+      break;
+    }
+    if (d <= tol && d < nearD) {
+      near = el;
+      nearD = d;
+    }
   }
-  return null;
+  const el = inside ?? near ?? container;
+  if (!el) return null;
+  if (precise && inside) {
+    const ax = Math.min(1, Math.max(0, (p.x - el.x) / (el.w || 1)));
+    const ay = Math.min(1, Math.max(0, (p.y - el.y) / (el.h || 1)));
+    return { id: el.id, anchor: [ax, ay], exact: true };
+  }
+  // âncora: perto do meio de um lado (raio cresce um pouco com o tamanho do item)
+  const snapR = Math.max(18 / zoom, Math.min(el.w, el.h) * 0.18);
+  let anchor: [number, number] | null = null;
+  let best = snapR;
+  for (const a of ANCHORS) {
+    const d = Math.hypot(el.x + a[0] * el.w - p.x, el.y + a[1] * el.h - p.y);
+    if (d < best) {
+      best = d;
+      anchor = a;
+    }
+  }
+  return { id: el.id, anchor };
+}
+
+function hitToEndpoint(h: AttachHit | null, p: Pt): Endpoint {
+  if (!h) return { kind: "free", x: p.x, y: p.y };
+  return h.anchor ? { kind: "attached", elementId: h.id, ax: h.anchor[0], ay: h.anchor[1] } : { kind: "attached", elementId: h.id };
+}
+
+const DOT_ANCHOR: Record<string, [number, number]> = { n: [0.5, 0], e: [1, 0.5], s: [0.5, 1], w: [0, 0.5] };
+
+function isInside(p: Pt, el: CanvasElement | undefined): boolean {
+  return !!el && p.x >= el.x && p.x <= el.x + el.w && p.y >= el.y && p.y <= el.y + el.h;
 }
 
 function isTouchpadWheel(e: WheelEvent): boolean {
@@ -209,6 +284,19 @@ export function Canvas() {
    */
   const onPointerDownCapture = (e: React.PointerEvent) => {
     const st = useBoard.getState();
+    // ferramenta Seta: começa a seta em qualquer lugar (inclusive sobre kanban, planner, imagens)
+    if (e.button === 0 && st.tool === "arrow" && !st.spaceDown) {
+      const target = e.target as HTMLElement;
+      if (target.closest(".np-overlay-ui") || target.closest("[data-arrow-end], [data-bend]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (st.editingId) st.setEditing(null);
+      ref.current!.setPointerCapture(e.pointerId);
+      const w = toWorld(e.clientX, e.clientY);
+      const hit = attachTargetAt(w, new Set(), e.ctrlKey);
+      startArrow(w, hitToEndpoint(hit, w), hit?.id ?? null);
+      return;
+    }
     const isPan = e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"));
     if (!isPan) return;
     const target = e.target as HTMLElement;
@@ -239,6 +327,7 @@ export function Canvas() {
     if (endEl) {
       st.begin();
       gesture.current = { kind: "arrowEnd", id: st.selection[0], which: endEl.dataset.arrowEnd as "start" | "end" };
+      useCanvasUi.setState({ gestureKind: "arrowEnd" });
       return;
     }
     if (bendEl) {
@@ -270,8 +359,11 @@ export function Canvas() {
       return;
     }
     if (dotEl) {
+      // arrastar a bolinha: a seta sai fixa daquele lado
       const from = st.selection[0];
-      startArrow(w, from, dotEl.dataset.connect);
+      const side = dotEl.dataset.connect ?? "e";
+      const a = DOT_ANCHOR[side];
+      startArrow(w, { kind: "attached", elementId: from, ax: a[0], ay: a[1] }, from, side);
       return;
     }
 
@@ -308,11 +400,6 @@ export function Canvas() {
         gesture.current = { kind: "erase", last: w };
         eraseAt(w, w);
         return;
-      case "arrow": {
-        const from = hitId && st.elements[hitId] && !ATTACHABLE_EXCLUDE.has(st.elements[hitId].type) ? hitId : null;
-        startArrow(w, from);
-        return;
-      }
       case "image":
         pickImage(w);
         st.setTool("select");
@@ -345,9 +432,8 @@ export function Canvas() {
     };
   }
 
-  function startArrow(w: Pt, fromId: ID | null, dotSide?: string) {
+  function startArrow(w: Pt, start: Endpoint, fromId: ID | null, dotSide?: string) {
     const st = useBoard.getState();
-    const start: Endpoint = fromId ? { kind: "attached", elementId: fromId } : { kind: "free", x: w.x, y: w.y };
     const el = makeElement("arrow", w.x, w.y, 1, 1, {
       ...DEFAULT_ARROW,
       ...arrowStyle(),
@@ -360,6 +446,7 @@ export function Canvas() {
     st.add([el]);
     gesture.current = { kind: "arrow", id: el.id, start: w, fromElement: fromId, moved: false, viaDot: !!dotSide };
     dotSideRef.current = dotSide ?? "e";
+    useCanvasUi.setState({ gestureKind: "arrow", hoverAttach: null });
   }
 
   function eraseAt(a: Pt, b: Pt) {
@@ -377,7 +464,11 @@ export function Canvas() {
     const w = toWorld(e.clientX, e.clientY);
     setLastPointerWorld(w);
     const g = gesture.current;
-    if (!g) return;
+    if (!g) {
+      // ferramenta Seta parada: mostra onde a seta vai começar
+      if (useBoard.getState().tool === "arrow") setHoverAttach(attachTargetAt(w, new Set(), e.ctrlKey));
+      return;
+    }
     const st = useBoard.getState();
 
     switch (g.kind) {
@@ -461,13 +552,26 @@ export function Canvas() {
         if (g.kind === "arrow") g.moved = g.moved || Math.hypot(w.x - g.start.x, w.y - g.start.y) > 4 / st.camera.zoom;
         const a = st.elements[id];
         if (!a || a.type !== "arrow") return;
+        // não deixa a seta nascer e morrer no mesmo item enquanto ainda está saindo dele
         const other = which === "end" ? a.data.start : a.data.end;
         const exclude = new Set<ID>([id]);
-        if (other.kind === "attached") exclude.add(other.elementId);
-        const target = e.altKey ? null : topElementAt(w, exclude);
-        setHoverAttach(target?.id ?? null);
-        const ep: Endpoint = target ? { kind: "attached", elementId: target.id } : { kind: "free", x: w.x, y: w.y };
-        st.updateData(id, { [which]: ep } as never);
+        if (other.kind === "attached" && (g.kind === "arrow" ? !g.moved || isInside(w, st.elements[other.elementId]) : false)) exclude.add(other.elementId);
+        // Alt: ponta solta; Ctrl: ponto exato dentro do item
+        const hit = e.altKey ? null : attachTargetAt(w, exclude, e.ctrlKey);
+        if (hit && !hit.anchor && other.kind === "attached" && other.elementId === hit.id) {
+          // seta do item para ele mesmo: precisa de lado fixo, senão vira um ponto
+          const el = st.elements[hit.id];
+          let best = Infinity;
+          for (const an of ANCHORS) {
+            const d = Math.hypot(el.x + an[0] * el.w - w.x, el.y + an[1] * el.h - w.y);
+            if (d < best) {
+              best = d;
+              hit.anchor = an;
+            }
+          }
+        }
+        setHoverAttach(hit);
+        st.updateData(id, { [which]: hitToEndpoint(hit, w) } as never);
         return;
       }
       case "bend": {
@@ -913,10 +1017,21 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
     }
   }
 
-  if (hoverAttach && elements[hoverAttach]) {
-    const el = elements[hoverAttach];
+  const aiming = gestureKind === "arrow" || gestureKind === "arrowEnd" || (tool === "arrow" && !gestureKind);
+  if (aiming && hoverAttach && elements[hoverAttach.id]) {
+    const el = elements[hoverAttach.id];
     const a = toS(el);
-    items.push(<div key="ha" className="np-attach-hint" style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
+    const auto = !hoverAttach.anchor;
+    items.push(<div key="ha" className={`np-attach-hint${auto ? " is-auto" : ""}`} style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
+    for (const [ax, ay] of ANCHORS) {
+      const p = toS({ x: el.x + ax * el.w, y: el.y + ay * el.h });
+      const on = hoverAttach.anchor?.[0] === ax && hoverAttach.anchor?.[1] === ay;
+      items.push(<div key={`an${ax}${ay}`} className={`np-anchor-dot${on ? " is-on" : ""}`} style={{ left: p.x, top: p.y }} />);
+    }
+    if (hoverAttach.exact && hoverAttach.anchor) {
+      const p = toS({ x: el.x + hoverAttach.anchor[0] * el.w, y: el.y + hoverAttach.anchor[1] * el.h });
+      items.push(<div key="anx" className="np-anchor-dot is-on" style={{ left: p.x, top: p.y }} />);
+    }
   }
 
   if (marquee) {

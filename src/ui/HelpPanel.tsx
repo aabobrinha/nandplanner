@@ -76,7 +76,7 @@ export function HelpPanel() {
           <ul className="np-help-tips">
             <li>Dê duplo clique no vazio do quadro para criar um post-it.</li>
             <li>
-              Arraste as bolinhas azuis de um item para criar setas; clique nelas para criar um item ligado.
+              Arraste as bolinhas azuis de um item para criar setas; clique nelas para criar um item ligado. Ao soltar a ponta, perto do meio de um lado ela gruda naquele lado; no resto do item ela segue a borda. Segure Ctrl para prender num ponto exato e Alt para deixar a ponta solta.
             </li>
             <li>Arraste cartões do kanban para o quadro, para o planner ou para o calendário.</li>
             <li>Fechar a janela deixa o app na bandeja; os alarmes continuam funcionando.</li>
