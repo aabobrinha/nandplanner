@@ -74,7 +74,7 @@ function MainApp() {
   }, [theme]);
 
   if (error) return <div className="np-fatal">Erro ao iniciar: {error}</div>;
-  if (!ready) return <div className="np-loading">NandPlanner</div>;
+  if (!ready) return <div className="np-loading">nandplanner</div>;
 
   return (
     <div className="np-app">

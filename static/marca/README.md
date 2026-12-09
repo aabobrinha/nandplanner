@@ -1,4 +1,4 @@
-# NandPlanner — kit de marca
+# nandplanner — kit de marca
 
 Versão 1.1 / proposta. Extraia o ZIP na raiz do projeto. Abra `static/marca/manual.html` no navegador (funciona offline).
 
@@ -15,7 +15,7 @@ Versão 1.1 / proposta. Extraia o ZIP na raiz do projeto. Abra `static/marca/man
 <link rel="icon" href="/static/marca/icones/favicon.ico">
 <link rel="apple-touch-icon" href="/static/marca/icones/app-grafite-180.png">
 <link rel="stylesheet" href="/static/marca/tokens/marca.css">
-<img src="/static/marca/logos/logo-grafite.svg" alt="NandPlanner">
+<img src="/static/marca/logos/logo-grafite.svg" alt="nandplanner">
 ```
 
 As fontes Arimo e Cousine são indicadas por nome; arquivos de fonte não acompanham o kit. Configure-as separadamente se necessário. A identidade é proposta para aprovação, não um padrão oficial já validado.

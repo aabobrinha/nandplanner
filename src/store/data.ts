@@ -524,5 +524,5 @@ async function seedIfEmpty() {
   await db.put("elements", els);
   // tarefa de exemplo
   const icad = Object.values(useData.getState().tags).find((t) => t.name === "ICAD");
-  s.createTask({ title: "Bem-vindo ao NandPlanner! Arraste-me para Fazendo", status: "hoje", tagIds: icad ? [icad.id] : [], due: today() }, []);
+  s.createTask({ title: "Bem-vindo ao nandplanner! Arraste-me para Fazendo", status: "hoje", tagIds: icad ? [icad.id] : [], due: today() }, []);
 }

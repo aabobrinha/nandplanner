@@ -43,7 +43,7 @@ export function TopBar() {
         </button>
         <span className="np-logo">
           <BrandSymbol size={22} />
-          NandPlanner
+          nandplanner
         </span>
         {trail.length > 1 && (
           <button className="np-icon-btn" title="Voltar" onClick={ui.goBack}>

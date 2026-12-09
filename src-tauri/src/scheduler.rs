@@ -25,7 +25,7 @@ pub fn register_app_id(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>
     std::fs::write(&icon, include_bytes!("../icons/128x128.png"))?;
     let key = windows_registry::CURRENT_USER
         .create(format!(r"Software\Classes\AppUserModelId\{}", app.config().identifier))?;
-    key.set_string("DisplayName", "NandPlanner")?;
+    key.set_string("DisplayName", "nandplanner")?;
     key.set_string("IconUri", icon.to_string_lossy())?;
     Ok(())
 }
@@ -344,7 +344,7 @@ pub fn show_alarm_window(app: &AppHandle) {
         return;
     }
     let _ = WebviewWindowBuilder::new(app, "alarm", WebviewUrl::App("index.html#alarm".into()))
-        .title("NandPlanner — alarme")
+        .title("nandplanner — alarme")
         .fullscreen(true)
         .always_on_top(true)
         .decorations(false)
@@ -463,7 +463,7 @@ fn fire(app: &AppHandle, db: &Db, mut rem: Value, occ: NaiveDateTime, snooze: bo
     }
 
     if notify_on {
-        notify(app, &title, if body.is_empty() { "NandPlanner" } else { &body }, focus, sound);
+        notify(app, &title, if body.is_empty() { "nandplanner" } else { &body }, focus, sound);
     }
     if sound {
         let path = sound_path(app, db, &rem);

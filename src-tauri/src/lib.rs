@@ -244,13 +244,13 @@ pub fn run() {
             }
 
             // Bandeja
-            let open = MenuItem::with_id(app, "open", "Abrir NandPlanner", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Abrir nandplanner", true, None::<&str>)?;
             let stop = MenuItem::with_id(app, "stop", "Parar alarmes", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &stop, &quit])?;
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("NandPlanner")
+                .tooltip("nandplanner")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id.as_ref() {

@@ -107,7 +107,7 @@ function SettingsBody() {
 
   const test = (fullscreen: boolean) =>
     invoke("alarm_test", {
-      title: "Teste do NandPlanner",
+      title: "Teste do nandplanner",
       fullscreen,
       sound: true,
       notify: true,
@@ -247,7 +247,7 @@ function SettingsBody() {
         <section className="sp-section">
           <h3>Sobre</h3>
           <div className="sp-about">
-            <BrandSymbol size={20} /> <b>NandPlanner</b>
+            <BrandSymbol size={20} /> <b>nandplanner</b>
           </div>
           <div className="sp-note">Seu trabalho, no seu espaço. Um produto da Nand Interactive.</div>
           <div className="sp-note">

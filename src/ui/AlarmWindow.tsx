@@ -69,7 +69,7 @@ export function AlarmWindow() {
                   Adiar {m} min
                 </button>
               ))}
-              <button onClick={() => open(a)}>Abrir no NandPlanner</button>
+              <button onClick={() => open(a)}>Abrir no nandplanner</button>
             </div>
           </div>
         ))}
