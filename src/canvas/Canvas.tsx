@@ -10,10 +10,11 @@ import { ElementView } from "./ElementView";
 import { ArrowLayer } from "./ArrowLayer";
 import { inkPath } from "./elements/basic";
 import { eraseSegment } from "./eraser";
-import { arrowGeometry, elementBounds, intersects, normRect, Pt, Rect, screenToWorld, unionRects, viewportWorld, worldToScreen } from "./geometry";
+import { arrowGeometry, elementBounds, endpointBox, intersects, normRect, Pt, Rect, screenToWorld, unionRects, viewportWorld, worldToScreen } from "./geometry";
 import { cloneElements, expandGroups, frameChildren, pickImage, setLastPointerWorld, viewport, zoomAt } from "./ops";
 import { Guide, snapMove } from "./snap";
 import { kanbanColumnAt } from "./dnd";
+import { taskRectsOf, useTaskRects } from "./taskRects";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -43,7 +44,7 @@ const setGuides = (guides: Guide[]) => {
 };
 const setHoverAttach = (h: AttachHit | null) => {
   const cur = useCanvasUi.getState().hoverAttach;
-  const same = cur === h || (cur && h && cur.id === h.id && cur.anchor?.[0] === h.anchor?.[0] && cur.anchor?.[1] === h.anchor?.[1] && !h.exact && !cur.exact);
+  const same = cur === h || (cur && h && cur.id === h.id && cur.taskId === h.taskId && cur.anchor?.[0] === h.anchor?.[0] && cur.anchor?.[1] === h.anchor?.[1] && !h.exact && !cur.exact);
   if (!same) useCanvasUi.setState({ hoverAttach: h });
 };
 
@@ -90,6 +91,32 @@ interface AttachHit {
   id: ID;
   anchor: [number, number] | null;
   exact?: boolean;
+  taskId?: ID; // cartão de tarefa dentro do widget (kanban)
+}
+
+/** Caixa (mundo) do alvo: o elemento ou o cartão de tarefa. */
+function hitBox(h: AttachHit, els: Record<ID, CanvasElement>): Rect | null {
+  const el = els[h.id];
+  if (!el) return null;
+  if (h.taskId) {
+    const r = taskRectsOf(el.id)?.[h.taskId];
+    if (r) return { x: el.x + r.x, y: el.y + r.y, w: r.w, h: r.h };
+  }
+  return el;
+}
+
+/** Cartão de tarefa do widget sob o ponto (com tolerância). */
+function taskAt(el: CanvasElement, p: Pt, tol: number): { taskId: ID; d: number } | null {
+  const rects = taskRectsOf(el.id);
+  if (!rects) return null;
+  let best: { taskId: ID; d: number } | null = null;
+  for (const [taskId, r] of Object.entries(rects)) {
+    const x = el.x + r.x,
+      y = el.y + r.y;
+    const d = Math.hypot(Math.max(x - p.x, 0, p.x - (x + r.w)), Math.max(y - p.y, 0, p.y - (y + r.h)));
+    if (d <= tol && (!best || d < best.d)) best = { taskId, d };
+  }
+  return best;
 }
 
 /**
@@ -99,7 +126,7 @@ interface AttachHit {
  * 3) só então um frame/widget sob o ponteiro.
  * Perto do meio de um lado, a ponta gruda nesse lado (âncora).
  */
-function attachTargetAt(p: Pt, exclude: Set<ID>, precise = false): AttachHit | null {
+function attachTargetAt(p: Pt, exclude: Set<string>, precise = false): AttachHit | null {
   const st = useBoard.getState();
   const zoom = st.camera.zoom;
   const tol = 14 / zoom;
@@ -108,12 +135,22 @@ function attachTargetAt(p: Pt, exclude: Set<ID>, precise = false): AttachHit | n
   let near: CanvasElement | null = null;
   let nearD = Infinity;
   let container: CanvasElement | null = null;
+  let task: ID | undefined;
   for (let i = els.length - 1; i >= 0; i--) {
     const el = els[i];
     if (exclude.has(el.id) || ATTACHABLE_EXCLUDE.has(el.type)) continue;
     const dx = Math.max(el.x - p.x, 0, p.x - (el.x + el.w));
     const dy = Math.max(el.y - p.y, 0, p.y - (el.y + el.h));
     const d = Math.hypot(dx, dy);
+    // kanban: prende no cartão de tarefa sob o ponteiro
+    if (el.type === "kanban" && d === 0) {
+      const t = taskAt(el, p, tol);
+      if (t && !exclude.has(`${el.id}:${t.taskId}`)) {
+        inside = el;
+        task = t.taskId;
+        break;
+      }
+    }
     if (CONTAINER_TYPES.has(el.type)) {
       if (d === 0 && !container) container = el;
       continue;
@@ -127,12 +164,13 @@ function attachTargetAt(p: Pt, exclude: Set<ID>, precise = false): AttachHit | n
       nearD = d;
     }
   }
-  const el = inside ?? near ?? container;
-  if (!el) return null;
+  const found = inside ?? near ?? container;
+  if (!found) return null;
+  const el = hitBox({ id: found.id, anchor: null, taskId: task }, st.elements) ?? found;
   if (precise && inside) {
     const ax = Math.min(1, Math.max(0, (p.x - el.x) / (el.w || 1)));
     const ay = Math.min(1, Math.max(0, (p.y - el.y) / (el.h || 1)));
-    return { id: el.id, anchor: [ax, ay], exact: true };
+    return { id: found.id, anchor: [ax, ay], exact: true, taskId: task };
   }
   // âncora: perto do meio de um lado (raio cresce um pouco com o tamanho do item)
   const snapR = Math.max(18 / zoom, Math.min(el.w, el.h) * 0.18);
@@ -145,17 +183,19 @@ function attachTargetAt(p: Pt, exclude: Set<ID>, precise = false): AttachHit | n
       anchor = a;
     }
   }
-  return { id: el.id, anchor };
+  return { id: found.id, anchor, taskId: task };
 }
 
 function hitToEndpoint(h: AttachHit | null, p: Pt): Endpoint {
   if (!h) return { kind: "free", x: p.x, y: p.y };
-  return h.anchor ? { kind: "attached", elementId: h.id, ax: h.anchor[0], ay: h.anchor[1] } : { kind: "attached", elementId: h.id };
+  const ep: Endpoint = h.anchor ? { kind: "attached", elementId: h.id, ax: h.anchor[0], ay: h.anchor[1] } : { kind: "attached", elementId: h.id };
+  if (h.taskId) ep.taskId = h.taskId;
+  return ep;
 }
 
 const DOT_ANCHOR: Record<string, [number, number]> = { n: [0.5, 0], e: [1, 0.5], s: [0.5, 1], w: [0, 0.5] };
 
-function isInside(p: Pt, el: CanvasElement | undefined): boolean {
+function isInside(p: Pt, el: Rect | undefined): boolean {
   return !!el && p.x >= el.x && p.x <= el.x + el.w && p.y >= el.y && p.y <= el.y + el.h;
 }
 
@@ -554,13 +594,16 @@ export function Canvas() {
         if (!a || a.type !== "arrow") return;
         // não deixa a seta nascer e morrer no mesmo item enquanto ainda está saindo dele
         const other = which === "end" ? a.data.start : a.data.end;
-        const exclude = new Set<ID>([id]);
-        if (other.kind === "attached" && (g.kind === "arrow" ? !g.moved || isInside(w, st.elements[other.elementId]) : false)) exclude.add(other.elementId);
+        const exclude = new Set<string>([id]);
+        if (other.kind === "attached" && g.kind === "arrow") {
+          const box = endpointBox(other, st.elements);
+          if (!g.moved || (box && isInside(w, box))) exclude.add(other.taskId ? `${other.elementId}:${other.taskId}` : other.elementId);
+        }
         // Alt: ponta solta; Ctrl: ponto exato dentro do item
         const hit = e.altKey ? null : attachTargetAt(w, exclude, e.ctrlKey);
-        if (hit && !hit.anchor && other.kind === "attached" && other.elementId === hit.id) {
+        if (hit && !hit.anchor && other.kind === "attached" && other.elementId === hit.id && other.taskId === hit.taskId) {
           // seta do item para ele mesmo: precisa de lado fixo, senão vira um ponto
-          const el = st.elements[hit.id];
+          const el = hitBox(hit, st.elements)!;
           let best = Infinity;
           for (const an of ANCHORS) {
             const d = Math.hypot(el.x + an[0] * el.w - w.x, el.y + an[1] * el.h - w.y);
@@ -946,6 +989,7 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
   const tool = useBoard((s) => s.tool);
   const editing = useBoard((s) => !!s.editingId);
   const { gestureKind, marquee, create: createRect, guides, hoverAttach } = useCanvasUi();
+  useTaskRects((s) => s.version); // pontas presas a cartões acompanham rolagem/reordenação
   void arrowGesture;
   const toS = (p: Pt) => worldToScreen(camera, p.x, p.y);
   const sel = selection.map((id) => elements[id]).filter(Boolean);
@@ -1018,8 +1062,9 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
   }
 
   const aiming = gestureKind === "arrow" || gestureKind === "arrowEnd" || (tool === "arrow" && !gestureKind);
-  if (aiming && hoverAttach && elements[hoverAttach.id]) {
-    const el = elements[hoverAttach.id];
+  const box2 = aiming && hoverAttach ? hitBox(hoverAttach, elements) : null;
+  if (aiming && hoverAttach && box2) {
+    const el = box2;
     const a = toS(el);
     const auto = !hoverAttach.anchor;
     items.push(<div key="ha" className={`np-attach-hint${auto ? " is-auto" : ""}`} style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);

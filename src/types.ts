@@ -44,7 +44,8 @@ export type Dash = "solid" | "dashed" | "dotted";
 export type Endpoint =
   | { kind: "free"; x: number; y: number }
   // ax/ay: posição relativa dentro do elemento (0..1); se ausente, gruda na borda mais próxima do centro
-  | { kind: "attached"; elementId: ID; ax?: number; ay?: number };
+  // taskId: preso num cartão de tarefa dentro do widget (kanban); ax/ay são relativos ao cartão
+  | { kind: "attached"; elementId: ID; ax?: number; ay?: number; taskId?: ID };
 
 export interface ElementDataMap {
   sticky: { text: string; color: string; fontSize?: number | null; textColor?: string };

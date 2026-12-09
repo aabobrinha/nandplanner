@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import { useBoard } from "../store/board";
 import { ArrowHead, CanvasElement, ElementOf, ID } from "../types";
 import { arrowGeometry, intersects, Pt, Rect, unionRects } from "./geometry";
+import { useTaskRects } from "./taskRects";
 
 function Head({ p, angle, type, color, width }: { p: Pt; angle: number; type: ArrowHead; color: string; width: number }) {
   if (type === "none") return null;
@@ -31,6 +32,7 @@ const ArrowView = memo(function ArrowView({
   els: Record<ID, CanvasElement>;
   selected: boolean;
   editing: boolean;
+  rectsVersion: number;
 }) {
   const g = arrowGeometry(el, els);
   const d = el.data;
@@ -86,6 +88,7 @@ export function ArrowLayer({ view, zIndex }: { view: Rect; zIndex: number }) {
   const elements = useBoard((s) => s.elements);
   const selection = useBoard((s) => s.selection);
   const editingId = useBoard((s) => s.editingId);
+  const rectsVersion = useTaskRects((s) => s.version);
   const arrows = Object.values(elements).filter((e): e is ElementOf<"arrow"> => e.type === "arrow");
   const sel = new Set(selection);
   return (
@@ -94,7 +97,7 @@ export function ArrowLayer({ view, zIndex }: { view: Rect; zIndex: number }) {
         const g = arrowGeometry(a, elements);
         const r = unionRects(g.points.map((p) => ({ x: p.x - 20, y: p.y - 20, w: 40, h: 40 })));
         if (r && !intersects(r, view)) return null;
-        return <ArrowView key={a.id} el={a} els={elements} selected={sel.has(a.id)} editing={editingId === a.id} />;
+        return <ArrowView key={a.id} el={a} els={elements} selected={sel.has(a.id)} editing={editingId === a.id} rectsVersion={rectsVersion} />;
       })}
     </svg>
   );

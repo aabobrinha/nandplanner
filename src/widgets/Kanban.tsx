@@ -1,6 +1,6 @@
 // Widget Kanban no canvas: Fazer (Hoje + Backlog) · Fazendo · Feito.
 // O cabeçalho arrasta o widget; colunas e cartões são interativos (data-interactive).
-import { memo, useMemo, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
@@ -9,6 +9,7 @@ import { activeFilterCount, filterTasks } from "../lib/filters";
 import { weekLabel } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
+import { measureTaskRects } from "../canvas/taskRects";
 import type { ElementProps } from "../canvas/ElementView";
 import "./kanban.css";
 
@@ -144,8 +145,35 @@ export const Kanban = memo(function Kanban({ el }: ElementProps<ElementOf<"kanba
     return out;
   }, [allTasks, f]);
 
+  // mede a posição de cada cartão (setas podem prender num cartão específico)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const elW = el.w;
+  useLayoutEffect(() => {
+    const node = rootRef.current;
+    const wrap = (node?.closest("[data-el-id]") as HTMLElement | null) ?? node;
+    if (!node || !wrap) return;
+    let raf = 0;
+    const measure = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        measureTaskRects(el.id, wrap, elW);
+      });
+    };
+    measure();
+    node.addEventListener("scroll", measure, true);
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    node.querySelectorAll("[data-scroll]").forEach((n) => ro.observe(n));
+    return () => {
+      cancelAnimationFrame(raf);
+      node.removeEventListener("scroll", measure, true);
+      ro.disconnect();
+    };
+  });
+
   return (
-    <div className="np-kanban np-kb-miro">
+    <div className="np-kanban np-kb-miro" ref={rootRef}>
       <div className="np-widget-header">
         <span className="np-widget-title">{el.data.title || "Kanban"}</span>
         <FilterBar el={el} />
