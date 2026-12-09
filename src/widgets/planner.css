@@ -62,9 +62,9 @@
   display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--radius-sm); cursor: grab; user-select: none;
   border: 1.5px dashed var(--line); color: var(--text); font-size: 12px; font-weight: 700; background: var(--panel);
 }
-.np-wk-due .np-ico { color: var(--text-2); }
+.np-wk-due .lucide { color: var(--text-2); }
 .np-wk-due.is-overdue { border-color: var(--danger); color: var(--danger); }
-.np-wk-due.is-overdue .np-ico { color: var(--danger); }
+.np-wk-due.is-overdue .lucide { color: var(--danger); }
 .np-wk-due.is-done { opacity: 0.55; text-decoration: line-through; }
 .np-wk-due span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-wk-add {

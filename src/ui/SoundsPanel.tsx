@@ -8,7 +8,7 @@ import { ALLOWED_SOUND, deleteAsset, importAsset } from "../lib/db";
 import { uid } from "../lib/ids";
 import { nowSeconds } from "../lib/dates";
 import "./reminders.css";
-import { Icon } from "./Icon";
+import { Pencil, Play, Square, Trash2, X } from "lucide-react";
 
 export function SoundsPanel() {
   const panel = useUi((s) => s.panel);
@@ -66,7 +66,7 @@ export function SoundsPanel() {
       <div className="np-panel-header">
         <span>Sons de alarme</span>
         <button className="np-icon-btn" onClick={() => useUi.getState().setPanel(null)} title="Fechar">
-          ✕
+          <X size={18} />
         </button>
       </div>
       <div className="np-panel-body">
@@ -90,11 +90,11 @@ export function SoundsPanel() {
               </button>
             )}
             <button className="np-icon-btn" title="Ouvir" onClick={() => play("builtin", null)}>
-              ▶
+              <Play size={14} />
             </button>
             {playing === "builtin" && (
               <button className="np-icon-btn" title="Parar" onClick={stop}>
-                ■
+                <Square size={14} />
               </button>
             )}
           </div>
@@ -136,11 +136,11 @@ export function SoundsPanel() {
                 </button>
               )}
               <button className="np-icon-btn" title="Ouvir" onClick={() => play(s.id, s.file)}>
-                ▶
+                <Play size={14} />
               </button>
               {playing === s.id && (
                 <button className="np-icon-btn" title="Parar" onClick={stop}>
-                  ■
+                  <Square size={14} />
                 </button>
               )}
               <button
@@ -151,7 +151,7 @@ export function SoundsPanel() {
                   setName(s.name);
                 }}
               >
-                ✎
+                <Pencil size={16} />
               </button>
               <button
                 className="np-icon-btn"
@@ -162,7 +162,7 @@ export function SoundsPanel() {
                   deleteAsset(s.file).catch(console.error);
                 }}
               >
-                <Icon name="trash" />
+                <Trash2 size={18} />
               </button>
             </div>
           ))}

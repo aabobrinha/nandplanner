@@ -8,7 +8,8 @@ import { useBoard } from "../store/board";
 import { tagTree } from "../lib/tags";
 import { DEFAULT_TASK_REMINDERS, Settings, Tag } from "../types";
 import "./SettingsPanel.css";
-import { BrandSymbol, Icon } from "./Icon";
+import { ChevronDown, ChevronUp, Moon, Plus, Sun, Trash2, X } from "lucide-react";
+import { BrandSymbol } from "./BrandSymbol";
 import { ReminderPresetsEditor } from "./TaskPanel";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
@@ -41,18 +42,18 @@ function TagRow({ t, siblings, i, onAddSub }: { t: Tag; siblings: Tag[]; i: numb
       />
       <input className="sp-tag-name" value={t.name} onChange={(e) => upsertTag({ id: t.id, name: e.target.value })} onKeyDown={stop} />
       <button className="np-icon-btn" disabled={i === 0} onClick={() => move(-1)} title="Subir">
-        ▲
+        <ChevronUp size={16} />
       </button>
       <button className="np-icon-btn" disabled={i === siblings.length - 1} onClick={() => move(1)} title="Descer">
-        ▼
+        <ChevronDown size={16} />
       </button>
       {onAddSub && (
         <button className="np-icon-btn" onClick={onAddSub} title="Nova subtag">
-          +
+          <Plus size={16} />
         </button>
       )}
       <button className="np-icon-btn" onClick={remove} title={t.parentId ? "Excluir subtag" : "Excluir tag"}>
-        <Icon name="trash" />
+        <Trash2 size={18} />
       </button>
       {!t.parentId && (
         <div className="sp-swatches">
@@ -122,7 +123,7 @@ function SettingsBody() {
       <div className="np-panel-header">
         <span>Configurações</span>
         <button className="np-icon-btn" onClick={close} title="Fechar">
-          ✕
+          <X size={18} />
         </button>
       </div>
       <div className="np-panel-body">
@@ -130,10 +131,10 @@ function SettingsBody() {
           <h3>Aparência</h3>
           <div className="sp-seg">
             <button className={settings.theme === "light" ? "active" : ""} onClick={() => set({ theme: "light" })}>
-              <Icon name="sun" /> Claro
+              <Sun size={18} /> Claro
             </button>
             <button className={settings.theme === "dark" ? "active" : ""} onClick={() => set({ theme: "dark" })}>
-              <Icon name="moon" /> Escuro
+              <Moon size={18} /> Escuro
             </button>
           </div>
         </section>

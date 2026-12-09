@@ -9,7 +9,7 @@ import { focusElement } from "../canvas/ops";
 import { parseDay, parseDateTime, toDay, today, weekKey, weekLabel, fmt } from "../lib/dates";
 import { TagChips } from "./TagChips";
 import { ID, Reminder, ReminderPreset, TASK_STATUSES, Task } from "../types";
-import { Icon } from "./Icon";
+import { Bell, MapPin, Monitor, Plus, Trash2, Volume2, X } from "lucide-react";
 import "./TaskPanel.css";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
@@ -156,13 +156,13 @@ export function ReminderPresetsEditor({ value, onChange }: { value: ReminderPres
       {value.length === 0 && <div className="tp-hint">Sem lembretes.</div>}
       {value.map((p, i) => (
         <div key={i} className="tp-rem">
-          <Icon name="bell" size={16} />
+          <Bell size={16} />
           <input className="tp-input tp-num" type="number" min={0} max={365} value={p.days} onChange={(e) => set(i, { days: Math.max(0, Number(e.target.value) || 0) })} onKeyDown={stop} />
           <span className="tp-rem-desc">{p.days === 0 ? "no dia do prazo, às" : p.days === 1 ? "dia antes, às" : "dias antes, às"}</span>
           <input className="tp-input" type="time" value={p.time} onChange={(e) => set(i, { time: e.target.value || "09:00" })} onKeyDown={stop} />
           <span className="tp-grow" />
           <button type="button" className="np-icon-btn" title="Remover" onClick={() => onChange(value.filter((_, k) => k !== i))}>
-            ✕
+            <X size={18} />
           </button>
         </div>
       ))}
@@ -173,7 +173,7 @@ export function ReminderPresetsEditor({ value, onChange }: { value: ReminderPres
           </button>
         ))}
         <button type="button" onClick={() => add({ days: 2, time: "09:00" })}>
-          + Outro
+          <Plus size={14} /> Outro
         </button>
       </div>
     </div>
@@ -246,7 +246,7 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
       <div className="np-panel-header">
         <span>Tarefa</span>
         <button className="np-icon-btn" onClick={onClose} title="Fechar (Esc)">
-          ✕
+          <X size={18} />
         </button>
       </div>
       <div className="np-panel-body">
@@ -268,9 +268,9 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   </div>
                 </div>
                 <span className="tp-icons">
-                  {r.notify && <Icon name="bell" size={14} />}
-                  {r.fullscreen && <Icon name="monitor" size={14} />}
-                  {r.sound && <Icon name="volume" size={14} />}
+                  {r.notify && <Bell size={14} />}
+                  {r.fullscreen && <Monitor size={14} />}
+                  {r.sound && <Volume2 size={14} />}
                 </span>
                 <input
                   type="checkbox"
@@ -279,7 +279,7 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   onChange={(e) => useData.getState().upsertReminder({ id: r.id, title: r.title, enabled: e.target.checked })}
                 />
                 <button className="np-icon-btn" title="Excluir lembrete" onClick={() => useData.getState().deleteReminder(r.id)}>
-                  <Icon name="trash" size={16} />
+                  <Trash2 size={16} />
                 </button>
               </div>
             );
@@ -295,7 +295,7 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
 
         {cardEl && (
           <button className="tp-small tp-wide" onClick={() => focusElement(cardEl.id)}>
-            <Icon name="pin" size={16} /> Mostrar no quadro
+            <MapPin size={16} /> Mostrar no quadro
           </button>
         )}
 

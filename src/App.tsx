@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { listen } from "@tauri-apps/api/event";
 import { useData } from "./store/data";
 import { useBoard } from "./store/board";
@@ -77,7 +78,9 @@ function MainApp() {
 
   return (
     <div className="np-app">
-      <Canvas />
+      <ErrorBoundary name="o quadro">
+        <Canvas />
+      </ErrorBoundary>
       <TopBar />
       <Toolbar />
       <FloatingBar />

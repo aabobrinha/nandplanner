@@ -1,0 +1,34 @@
+/* Desempenho do canvas.
+ * Durante pan/zoom a camada do mundo vai para a GPU (will-change), deixando o
+ * movimento liso. Ao parar, a classe sai e o navegador redesenha o texto nítido. */
+.np-canvas.is-moving .np-world {
+  will-change: transform;
+}
+/* elementos fora do viewport não precisam ser pintados */
+.np-el {
+  contain: layout style;
+}
+.np-image {
+  content-visibility: auto;
+}
+
+/* ---- setas: alvo e âncoras ---- */
+.np-attach-hint.is-auto {
+  background: transparent;
+  border-style: dashed;
+}
+.np-anchor-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  transition: transform 0.08s;
+}
+.np-anchor-dot.is-on {
+  background: var(--accent);
+  transform: scale(1.5);
+}

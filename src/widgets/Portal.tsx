@@ -5,7 +5,7 @@ import { useUi } from "../store/ui";
 import { assetUrl } from "../lib/db";
 import { ElementOf } from "../types";
 import type { ElementProps } from "../canvas/ElementView";
-import { Icon } from "../ui/Icon";
+import { ArrowRight, FolderKanban } from "lucide-react";
 
 export const Portal = memo(function Portal({ el }: ElementProps<ElementOf<"portal">>) {
   const board = useData((s) => s.boards[el.data.targetBoardId]);
@@ -13,12 +13,12 @@ export const Portal = memo(function Portal({ el }: ElementProps<ElementOf<"porta
   return (
     <div className="np-portal" style={{ borderColor: board.color ?? undefined }}>
       <div className="np-portal-thumb">
-        {board.thumbnail ? <img src={assetUrl(board.thumbnail)} alt="" draggable={false} /> : <Icon name="boards" size={48} />}
+        {board.thumbnail ? <img src={assetUrl(board.thumbnail)} alt="" draggable={false} /> : <FolderKanban size={48} />}
       </div>
       <div className="np-portal-info">
         <div className="np-portal-name">{board.name}</div>
         <button data-interactive onPointerDown={(e) => e.stopPropagation()} onClick={() => useUi.getState().openBoard(board.id)}>
-          Abrir quadro →
+          Abrir quadro <ArrowRight size={14} />
         </button>
       </div>
     </div>

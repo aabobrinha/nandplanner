@@ -1,4 +1,5 @@
 import { Fragment, useEffect } from "react";
+import { X } from "lucide-react";
 import { useUi } from "../store/ui";
 import { SHORTCUTS } from "./shortcuts";
 import "./HelpPanel.css";
@@ -59,7 +60,7 @@ export function HelpPanel() {
         <div className="np-panel-header">
           <span id="np-help-title">Atalhos de teclado</span>
           <button className="np-icon-btn" onClick={close} aria-label="Fechar" title="Fechar (Esc)">
-            ✕
+            <X size={18} />
           </button>
         </div>
         <div className="np-panel-body np-help-body">
@@ -76,7 +77,7 @@ export function HelpPanel() {
           <ul className="np-help-tips">
             <li>Dê duplo clique no vazio do quadro para criar um post-it.</li>
             <li>
-              Arraste as bolinhas azuis de um item para criar setas; clique nelas para criar um item ligado.
+              Arraste as bolinhas azuis de um item para criar setas; clique nelas para criar um item ligado. Ao soltar a ponta, perto do meio de um lado ela gruda naquele lado; no resto do item ela segue a borda. Segure Ctrl para prender num ponto exato e Alt para deixar a ponta solta.
             </li>
             <li>Arraste cartões do kanban para o quadro, para o planner ou para o calendário.</li>
             <li>Fechar a janela deixa o app na bandeja; os alarmes continuam funcionando.</li>

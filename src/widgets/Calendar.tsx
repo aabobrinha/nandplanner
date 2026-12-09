@@ -9,7 +9,7 @@ import { useUi } from "../store/ui";
 import { beginTaskDrag, DayField, useTaskDrag } from "../canvas/dnd";
 import { fmt, parseDay, today, toDay, weekStart } from "../lib/dates";
 import { eventOnDay, isRecurring } from "../lib/events";
-import { Icon } from "../ui/Icon";
+import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, X } from "lucide-react";
 import { taskColor } from "./TaskCardView";
 import type { ElementProps } from "../canvas/ElementView";
 import type { CalEvent, ElementOf, Task } from "../types";
@@ -35,7 +35,7 @@ function Item({ entry, day }: { entry: Entry; day: string }) {
           useUi.getState().openEvent({ id: ev.id, date: day });
         }}
       >
-        {isRecurring(ev) && <Icon name="repeat" size={11} />}
+        {isRecurring(ev) && <Repeat size={11} />}
         <span>
           {!ev.allDay && ev.start ? `${ev.start} ` : ""}
           {ev.title}
@@ -55,7 +55,7 @@ function Item({ entry, day }: { entry: Entry; day: string }) {
       data-task-id={task.id}
       onPointerDown={(e) => beginTaskDrag(e, task.id, { field, onClick: () => useUi.getState().openTask(task.id) })}
     >
-      {planned ? done && "✓" : <Icon name="clock" size={11} />}
+      {planned ? done && <Check size={11} /> : <Clock size={11} />}
       <span>{task.title || "Sem título"}</span>
     </div>
   );
@@ -77,7 +77,7 @@ function DayCell({ day, inMonth, isToday, entries, onOpenDay }: { day: string; i
           {Number(day.slice(8))}
         </button>
         <button className="np-cal-plus" onClick={() => useUi.getState().openEvent({ date: day })} title="Novo evento neste dia">
-          +
+          <Plus size={16} />
         </button>
       </div>
       <div className="np-cal-items">
@@ -112,7 +112,7 @@ function DayPanel({ day, entries, onClose }: { day: string; entries: Entry[]; on
       <div className="np-cal-panel-head">
         <strong>{fmt(parseDay(day), "EEEE, d 'de' MMMM")}</strong>
         <button className="np-pl-btn" onClick={onClose} title="Fechar">
-          ×
+          <X size={16} />
         </button>
       </div>
       <div className="np-cal-panel-body" data-scroll>
@@ -122,10 +122,10 @@ function DayPanel({ day, entries, onClose }: { day: string; entries: Entry[]; on
       </div>
       <div className="np-cal-panel-actions">
         <button className="np-pl-btn" onClick={() => useUi.getState().newTask({ status: "hoje", plannedDay: day })}>
-          + Tarefa
+          <Plus size={14} /> Tarefa
         </button>
         <button className="np-pl-btn is-primary" onClick={() => useUi.getState().openEvent({ date: day })}>
-          + Evento
+          <Plus size={14} /> Evento
         </button>
       </div>
     </div>
@@ -170,10 +170,10 @@ export const Calendar = memo(function Calendar({ el }: ElementProps<ElementOf<"c
             + Novo evento
           </button>
           <button className="np-pl-btn" onClick={() => setOffset(offset - 1)} title="Mês anterior">
-            ◀
+            <ChevronLeft size={16} />
           </button>
           <button className="np-pl-btn" onClick={() => setOffset(offset + 1)} title="Próximo mês">
-            ▶
+            <ChevronRight size={16} />
           </button>
           <button className="np-pl-btn is-primary" onClick={() => setOffset(0)}>
             Hoje

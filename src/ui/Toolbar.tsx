@@ -3,28 +3,30 @@ import { ReactNode, useState } from "react";
 import { makeElement, Tool, useBoard } from "../store/board";
 import { useUi } from "../store/ui";
 import { fitAll, zoomBy, zoomAt, viewport, viewportCenterWorld } from "../canvas/ops";
+import { CalendarDays, CalendarRange, Eraser, Frame, Hand, HelpCircle, Image, LayoutGrid, Maximize, MousePointer2, Minus, Network, PenLine, Plus, Shapes, SquareKanban, StickyNote, Table, Type, MoveUpRight } from "lucide-react";
 import { CanvasElement, EMPTY_FILTERS } from "../types";
-import { Icon, IconName } from "./Icon";
+import { UndoRedo } from "./UndoRedo";
 
+const IC = { size: 22, strokeWidth: 1.75 };
 const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
-  { id: "select", icon: "⬉", label: "Selecionar", key: "V" },
-  { id: "hand", icon: <Icon name="hand" size={20} />, label: "Mão", key: "H" },
-  { id: "sticky", icon: <Icon name="sticky" size={20} />, label: "Post-it", key: "N" },
-  { id: "text", icon: "T", label: "Texto", key: "T" },
-  { id: "shape", icon: "◻", label: "Forma", key: "S" },
-  { id: "arrow", icon: "↗", label: "Seta", key: "L" },
-  { id: "pen", icon: "✎", label: "Caneta", key: "P" },
-  { id: "eraser", icon: "⌫", label: "Borracha", key: "E" },
-  { id: "frame", icon: "⬚", label: "Frame", key: "F" },
-  { id: "table", icon: "▦", label: "Tabela", key: "" },
-  { id: "image", icon: <Icon name="image" size={20} />, label: "Imagem", key: "I" },
+  { id: "select", icon: <MousePointer2 {...IC} />, label: "Selecionar", key: "V" },
+  { id: "hand", icon: <Hand {...IC} />, label: "Mão", key: "H" },
+  { id: "sticky", icon: <StickyNote {...IC} />, label: "Post-it", key: "N" },
+  { id: "text", icon: <Type {...IC} />, label: "Texto", key: "T" },
+  { id: "shape", icon: <Shapes {...IC} />, label: "Forma", key: "S" },
+  { id: "arrow", icon: <MoveUpRight {...IC} />, label: "Seta", key: "L" },
+  { id: "pen", icon: <PenLine {...IC} />, label: "Caneta", key: "P" },
+  { id: "eraser", icon: <Eraser {...IC} />, label: "Borracha", key: "E" },
+  { id: "frame", icon: <Frame {...IC} />, label: "Frame", key: "F" },
+  { id: "table", icon: <Table {...IC} />, label: "Tabela", key: "" },
+  { id: "image", icon: <Image {...IC} />, label: "Imagem", key: "I" },
 ];
 
-const WIDGETS: { icon: IconName; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" }[] = [
-  { type: "kanban", icon: "kanban", label: "Kanban", make: () => [1400, 820, { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true }] },
-  { type: "weekly", icon: "week", label: "Planner semanal", make: () => [1400, 560, { weekOffset: 0, title: "Planner semanal" }] },
-  { type: "calendar", icon: "calendar", label: "Calendário", make: () => [900, 820, { monthOffset: 0, title: "Calendário" }] },
-  { type: "taskTree", icon: "tree", label: "Árvore de tarefas", make: () => [1600, 900, { title: "Árvore de tarefas", tagIds: [], showDone: false }] },
+const WIDGETS: { icon: ReactNode; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" }[] = [
+  { type: "kanban", icon: <SquareKanban size={18} />, label: "Kanban", make: () => [1400, 820, { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true }] },
+  { type: "weekly", icon: <CalendarRange size={18} />, label: "Planner semanal", make: () => [1400, 560, { weekOffset: 0, title: "Planner semanal" }] },
+  { type: "calendar", icon: <CalendarDays size={18} />, label: "Calendário", make: () => [900, 820, { monthOffset: 0, title: "Calendário" }] },
+  { type: "taskTree", icon: <Network size={18} />, label: "Árvore de tarefas", make: () => [1600, 900, { title: "Árvore de tarefas", tagIds: [], showDone: false }] },
 ];
 
 function insertWidget(w: (typeof WIDGETS)[number]) {
@@ -68,12 +70,10 @@ export function Toolbar() {
         ))}
         <div className="np-toolbar-sep" />
         <button className={`np-tool${widgetsOpen ? " is-active" : ""}`} title="Inserir widget" onClick={() => setWidgetsOpen(!widgetsOpen)}>
-          <Icon name="widgets" size={20} />
-        </button>
-        <button className="np-tool" title="Lembretes" onClick={() => useUi.getState().setPanel("reminders")}>
-          <Icon name="alarm" size={20} />
+          <span className="np-tool-icon"><LayoutGrid {...IC} /></span>
         </button>
       </div>
+      <UndoRedo />
 
       {widgetsOpen && (
         <div className="np-tool-options np-widget-menu np-overlay-ui">
@@ -86,7 +86,7 @@ export function Toolbar() {
                 setWidgetsOpen(false);
               }}
             >
-              <Icon name={w.icon} /> {w.label}
+              {w.icon} {w.label}
             </button>
           ))}
         </div>
@@ -104,7 +104,7 @@ export function Toolbar() {
         <div className="np-tool-options np-overlay-ui">
           {(["rect", "round", "ellipse"] as const).map((s) => (
             <button key={s} className={`np-opt${opts.shape === s ? " is-on" : ""}`} onClick={() => setOpt("shape", s)}>
-              {s === "rect" ? "▭" : s === "round" ? "▢" : "◯"}
+              <span className={`np-shape-ico ${s}`} />
             </button>
           ))}
         </div>
@@ -133,17 +133,22 @@ export function Toolbar() {
       )}
 
       <div className="np-zoom np-overlay-ui">
+        <button onClick={fitAll} title="Enquadrar tudo (Shift 1)">
+          <Maximize size={18} strokeWidth={1.75} />
+        </button>
+        <span className="np-zoom-sep" />
         <button onClick={() => zoomBy(1 / 1.2)} title="Menos zoom (Ctrl -)">
-          −
+          <Minus size={18} strokeWidth={2} />
         </button>
         <button className="np-zoom-value" onClick={() => zoomAt(1, viewport.w / 2, viewport.h / 2)} title="Zoom 100% (Ctrl 0)">
           {Math.round(zoom * 100)}%
         </button>
         <button onClick={() => zoomBy(1.2)} title="Mais zoom (Ctrl +)">
-          +
+          <Plus size={18} strokeWidth={2} />
         </button>
-        <button onClick={fitAll} title="Enquadrar tudo (Shift 1)">
-          ⛶
+        <span className="np-zoom-sep" />
+        <button onClick={() => useUi.getState().setPanel("help")} title="Ajuda e atalhos (?)">
+          <HelpCircle size={18} strokeWidth={1.75} />
         </button>
       </div>
     </>

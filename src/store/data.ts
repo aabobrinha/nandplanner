@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db } from "../lib/db";
+import { recordTasks } from "./board";
 import { uid } from "../lib/ids";
 import { nowSeconds, today } from "../lib/dates";
 import {
@@ -55,6 +56,8 @@ interface DataState {
   updateTask(id: ID, patch: Partial<Task>): void;
   deleteTask(id: ID): void;
   moveTask(id: ID, status: TaskStatus, beforeId?: ID | null): void;
+  /** aplica um estado salvo de tarefas (desfazer/refazer) sem registrar histórico */
+  applyTaskSnapshot(snap: Map<ID, Task | null>): void;
 
   // tags
   upsertTag(tag: Partial<Tag> & { name: string }): Tag;
@@ -171,6 +174,7 @@ export const useData = create<DataState>((set, get) => ({
       .then(() => db.put("reminders", rems))
       .then(() => (rems.length ? get().reloadReminders() : undefined))
       .catch(logErr);
+    recordTasks(new Map([[t.id, null]]));
     return t;
   },
   updateTask(id, patch) {
@@ -182,13 +186,16 @@ export const useData = create<DataState>((set, get) => ({
     }
     set((s) => ({ tasks: { ...s.tasks, [id]: t } }));
     db.put("tasks", [t]).catch(logErr);
+    recordTasks(new Map([[id, cur]]));
     // prazo mudou: lembretes relativos mudam de horário
     if ("due" in patch || "status" in patch) get().reloadReminders();
   },
   deleteTask(id) {
     const tasks = { ...get().tasks };
+    const cur = tasks[id];
     delete tasks[id];
     set({ tasks });
+    if (cur) recordTasks(new Map([[id, cur]]));
     db.delete("tasks", [id]).catch(logErr);
     // remove lembretes ligados
     const rems = Object.values(get().reminders).filter((r) => r.target.kind === "task" && r.target.id === id);
@@ -224,8 +231,28 @@ export const useData = create<DataState>((set, get) => ({
         changed.push(tasks[t.id]);
       }
     });
+    const prev = get().tasks;
     set({ tasks });
     db.put("tasks", changed).catch(logErr);
+    recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
+    get().reloadReminders();
+  },
+  applyTaskSnapshot(snap) {
+    const tasks = { ...get().tasks };
+    const puts: Task[] = [];
+    const dels: ID[] = [];
+    for (const [id, t] of snap) {
+      if (t) {
+        tasks[id] = structuredClone(t);
+        puts.push(tasks[id]);
+      } else {
+        delete tasks[id];
+        dels.push(id);
+      }
+    }
+    set({ tasks });
+    db.put("tasks", puts).catch(logErr);
+    db.delete("tasks", dels).catch(logErr);
     get().reloadReminders();
   },
 

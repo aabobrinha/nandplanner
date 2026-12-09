@@ -7,7 +7,7 @@
 import { create } from "zustand";
 import { db } from "../lib/db";
 import { uid } from "../lib/ids";
-import { Camera, CanvasElement, ElementType, ID } from "../types";
+import { Camera, CanvasElement, ElementType, ID, Task } from "../types";
 import { useData } from "./data";
 
 export type Tool =
@@ -27,9 +27,16 @@ export type SaveStatus = "saved" | "pending" | "saving" | "error";
 
 type Snapshot = Map<ID, CanvasElement | null>;
 
+type TaskSnap = Map<ID, Task | null>;
+
+/** Um passo de desfazer: elementos do quadro e/ou tarefas. */
 interface HistoryEntry {
   before: Snapshot;
   after: Snapshot;
+  tasksBefore?: TaskSnap;
+  tasksAfter?: TaskSnap;
+  boardId: ID | null;
+  at: number;
 }
 
 interface BoardState {
@@ -82,7 +89,46 @@ let dirty = new Set<ID>();
 let deleted = new Set<ID>();
 let saveTimer: number | undefined;
 let txBefore: Snapshot | null = null;
+let txTasksBefore: TaskSnap | null = null;
 let txDepth = 0;
+
+/** Mudanças seguidas nos mesmos itens em menos de MERGE_MS viram um passo só
+ *  (arrastar no seletor de cor, digitar no título da tarefa, setas do teclado). */
+const MERGE_MS = 900;
+
+const sameKeys = (a: Map<ID, unknown>, b: Map<ID, unknown>) => a.size === b.size && [...a.keys()].every((k) => b.has(k));
+
+function snapTasks(ids: Iterable<ID>): TaskSnap {
+  const tasks = useData.getState().tasks;
+  const m: TaskSnap = new Map();
+  for (const id of ids) m.set(id, tasks[id] ? structuredClone(tasks[id]) : null);
+  return m;
+}
+
+/**
+ * Registra uma mudança em tarefas (chamado pelo store de dados depois de alterar).
+ * `before`: estado anterior de cada tarefa alterada (null = não existia).
+ */
+export function recordTasks(before: TaskSnap) {
+  if (txDepth > 0 && txTasksBefore) {
+    for (const [id, t] of before) if (!txTasksBefore.has(id)) txTasksBefore.set(id, t);
+    return;
+  }
+  const st = useBoard.getState();
+  const after = snapTasks(before.keys());
+  const last = st.undoStack[st.undoStack.length - 1];
+  const now = Date.now();
+  if (last && last.tasksBefore && last.before.size === 0 && now - last.at < MERGE_MS && sameKeys(last.tasksBefore, before)) {
+    last.tasksAfter = after;
+    last.at = now;
+    useBoard.setState({ redoStack: [] });
+    return;
+  }
+  useBoard.setState((s) => ({
+    undoStack: [...s.undoStack, { before: new Map(), after: new Map(), tasksBefore: before, tasksAfter: after, boardId: s.boardId, at: now }].slice(-MAX_HISTORY),
+    redoStack: [],
+  }));
+}
 
 function scheduleSave() {
   useBoard.setState({ saveStatus: "pending" });
@@ -125,8 +171,6 @@ export const useBoard = create<BoardState>((set, get) => ({
       camera: board?.camera ?? { x: 0, y: 0, zoom: 1 },
       selection: [],
       editingId: null,
-      undoStack: [],
-      redoStack: [],
       saveStatus: "saved",
     });
   },
@@ -229,26 +273,42 @@ export const useBoard = create<BoardState>((set, get) => ({
 
   begin() {
     txDepth++;
-    if (txDepth === 1) txBefore = new Map();
+    if (txDepth === 1) {
+      txBefore = new Map();
+      txTasksBefore = new Map();
+    }
   },
 
   commit() {
     if (txDepth > 0) txDepth--;
     if (txDepth > 0 || !txBefore) return;
     const before = txBefore;
+    const tasksBefore = txTasksBefore && txTasksBefore.size ? txTasksBefore : undefined;
     txBefore = null;
-    if (before.size === 0) return;
+    txTasksBefore = null;
+    if (before.size === 0 && !tasksBefore) return;
     const els = get().elements;
     const after: Snapshot = new Map();
-    let changed = false;
+    let changed = !!tasksBefore;
     for (const [id, b] of before) {
       const a = clone(els[id]);
       after.set(id, a);
       if (JSON.stringify(a) !== JSON.stringify(b)) changed = true;
     }
     if (!changed) return;
+    const now = Date.now();
+    const last = get().undoStack[get().undoStack.length - 1];
+    // edição seguida dos mesmos elementos (sem criar/apagar): junta no passo anterior
+    const pureEdit = [...before.values()].every(Boolean) && [...after.values()].every(Boolean);
+    if (!tasksBefore && last && !last.tasksBefore && pureEdit && now - last.at < MERGE_MS && last.boardId === get().boardId && sameKeys(last.before, before)) {
+      last.after = after;
+      last.at = now;
+      set({ redoStack: [] });
+      return;
+    }
+    const tasksAfter = tasksBefore ? snapTasks(tasksBefore.keys()) : undefined;
     set((s) => ({
-      undoStack: [...s.undoStack, { before, after }].slice(-MAX_HISTORY),
+      undoStack: [...s.undoStack, { before, after, tasksBefore, tasksAfter, boardId: s.boardId, at: now }].slice(-MAX_HISTORY),
       redoStack: [],
     }));
   },
@@ -258,23 +318,26 @@ export const useBoard = create<BoardState>((set, get) => ({
     if (!txBefore) return;
     const before = txBefore;
     txBefore = null;
+    txTasksBefore = null;
     txDepth = 0;
     applySnapshot(before);
   },
 
   undo() {
+    if (txDepth > 0) return; // gesto em andamento
     const st = get().undoStack;
     const entry = st[st.length - 1];
     if (!entry) return;
-    applySnapshot(entry.before);
+    applyEntry(entry, "before");
     set((s) => ({ undoStack: s.undoStack.slice(0, -1), redoStack: [...s.redoStack, entry] }));
   },
 
   redo() {
+    if (txDepth > 0) return;
     const st = get().redoStack;
     const entry = st[st.length - 1];
     if (!entry) return;
-    applySnapshot(entry.after);
+    applyEntry(entry, "after");
     set((s) => ({ redoStack: s.redoStack.slice(0, -1), undoStack: [...s.undoStack, entry] }));
   },
 
@@ -326,6 +389,14 @@ export const useBoard = create<BoardState>((set, get) => ({
     }
   },
 }));
+
+function applyEntry(entry: HistoryEntry, side: "before" | "after") {
+  const snap = side === "before" ? entry.before : entry.after;
+  // passos de outro quadro: só aplica elementos se o quadro ainda for o mesmo
+  if (snap.size && entry.boardId === useBoard.getState().boardId) applySnapshot(snap);
+  const tasks = side === "before" ? entry.tasksBefore : entry.tasksAfter;
+  if (tasks) useData.getState().applyTaskSnapshot(tasks);
+}
 
 function applySnapshot(snap: Snapshot) {
   const els = { ...useBoard.getState().elements };

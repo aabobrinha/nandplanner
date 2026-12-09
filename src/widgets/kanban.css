@@ -1,0 +1,183 @@
+/* Kanban: caixa branca como a do calendário, colunas separadas por linhas, post-its quadrados */
+.np-kanban.np-kb-miro {
+  background: var(--widget-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.np-kb-miro .np-widget-header {
+  padding: 12px 16px 8px;
+  gap: 10px;
+  border-bottom: none;
+  flex-wrap: nowrap;
+  min-height: 26px;
+}
+.np-kb-miro .np-widget-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text-2);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.np-kb-miro .np-kb-filters {
+  gap: 4px;
+  font-size: 11px;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.np-kb-miro:hover .np-kb-filters,
+.np-kb-miro .np-kb-filters:focus-within {
+  opacity: 1;
+}
+.np-kb-miro .np-kb-filters select,
+.np-kb-miro .np-kb-filters input {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  height: 22px;
+  max-width: 130px;
+}
+.np-kb-miro .np-kb-search {
+  width: 90px;
+}
+.np-kb-miro .np-filter-tag {
+  border-width: 1.5px;
+  border-radius: 999px;
+  padding: 0 8px;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+.np-kb-miro .np-filter-tag.is-on {
+  color: #252927;
+}
+.np-kb-miro .np-filter-clear {
+  border-radius: 999px;
+  padding: 0 8px;
+  height: 22px;
+  font-size: 11px;
+}
+.np-kb-miro .np-kb-columns {
+  padding: 0 10px 10px;
+  gap: 0;
+}
+.np-kb-miro .np-kb-col {
+  gap: 10px;
+  padding: 0 6px;
+}
+.np-kb-miro .np-kb-divider {
+  width: 2px;
+  background: var(--text);
+  opacity: 1;
+  margin: 0;
+  flex: none;
+}
+.np-kb-miro .np-kb-col-title {
+  font-weight: 900;
+  font-size: 30px;
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+  padding-top: 2px;
+}
+.np-kb-miro .np-kb-section {
+  min-height: 0;
+  padding: 4px;
+  border-radius: 6px;
+}
+.np-kb-miro .np-kb-section-title {
+  font-weight: 800;
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+.np-kb-miro .np-kb-cards {
+  gap: 10px;
+  padding: 2px 2px 10px;
+}
+.np-kb-miro .np-kb-card {
+  width: 132px;
+  height: 132px;
+  flex: none;
+}
+.np-kb-miro .np-kb-card:hover .np-sticky-task {
+  outline: 2px solid var(--accent);
+}
+.np-kb-miro .np-kb-add {
+  width: 132px;
+  height: 132px;
+  flex: none;
+  border: 2px dashed var(--border);
+  border-radius: 2px;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.np-kb-miro .np-kb-section:hover .np-kb-add,
+.np-kb-miro .np-kb-add:focus {
+  opacity: 0.8;
+}
+.np-kb-miro .np-kb-add-input {
+  width: 132px;
+  height: 36px;
+  align-self: center;
+}
+
+/* post-it da tarefa */
+.np-sticky-task {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  padding: 14px 14px 20px;
+  color: #252927;
+  box-shadow: 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.np-sticky-task-title {
+  width: 100%;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.18;
+  overflow-wrap: break-word;
+}
+.np-sticky-task.is-done .np-sticky-task-title {
+  opacity: 0.75;
+}
+.np-sticky-task-due {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  font-size: 9px;
+  line-height: 1;
+}
+.np-sticky-task-due .np-due {
+  padding: 2px 5px;
+  font-size: 9px;
+  border-radius: 3px;
+}
+.np-sticky-task-bell {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  opacity: 0.6;
+}
+.np-sticky-task-check {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--ok);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+}

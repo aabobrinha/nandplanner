@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ActiveAlarm } from "../types";
 import "./AlarmWindow.css";
-import { Icon } from "./Icon";
+import { AlarmClock, Check } from "lucide-react";
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
@@ -53,7 +53,7 @@ export function AlarmWindow() {
 
   return (
     <div className="alarmwin">
-      <div className="aw-bell"><Icon name="alarm" size={96} /></div>
+      <div className="aw-bell"><AlarmClock size={96} /></div>
       <div className="aw-clock">{hhmm(now)}</div>
       <div className="aw-list">
         {alarms.map((a) => (
@@ -62,7 +62,7 @@ export function AlarmWindow() {
             {a.body && <div className="aw-body">{a.body}</div>}
             <div className="aw-actions">
               <button className="aw-main" onClick={() => dismiss(a)}>
-                ✓ Concluir
+                <Check size={20} /> Concluir
               </button>
               {[5, 10, 30].map((m) => (
                 <button key={m} onClick={() => snooze(a, m)}>

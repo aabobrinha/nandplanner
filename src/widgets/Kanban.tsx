@@ -1,6 +1,7 @@
 // Widget Kanban no canvas: Fazer (Hoje + Backlog) · Fazendo · Feito.
 // O cabeçalho arrasta o widget; colunas e cartões são interativos (data-interactive).
-import { memo, useMemo } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
+import { Plus } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
@@ -9,8 +10,10 @@ import { activeFilterCount, filterTasks } from "../lib/filters";
 import { weekLabel } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
+import { measureTaskRects } from "../canvas/taskRects";
 import type { ElementProps } from "../canvas/ElementView";
 import { TagChips } from "../ui/TagChips";
+import "./kanban.css";
 
 const DUE_OPTIONS: { id: DueFilter; label: string }[] = [
   { id: "all", label: "Qualquer prazo" },
@@ -35,7 +38,7 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
   return (
     <div className={`np-kb-section${over ? " is-over" : ""}${big ? " is-big" : ""}`} data-drop-status={status} data-interactive>
       <div className="np-kb-section-title">
-        {label} <span className="np-count">{tasks.length}</span>
+        {label}
       </div>
       <div className="np-kb-cards" data-scroll>
         {tasks.map((t) => (
@@ -45,11 +48,11 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
             className="np-kb-card"
             onPointerDown={(e) => beginTaskDrag(e, t.id, { onClick: () => useUi.getState().openTask(t.id) })}
           >
-            <TaskCardView task={t} size="sm" />
+            <TaskCardView task={t} size="sm" variant="sticky" />
           </div>
         ))}
-        <button className="np-kb-add" onClick={add}>
-          + tarefa
+        <button className="np-kb-add" title="Nova tarefa" onClick={add}>
+          <Plus size={16} />
         </button>
       </div>
     </div>
@@ -80,7 +83,7 @@ function FilterBar({ el }: { el: ElementOf<"kanban"> }) {
         </>
       )}
       <select value={f.deliveryWeek ?? ""} onChange={(e) => set({ deliveryWeek: e.target.value || null })}>
-        <option value="">Qualquer semana de entrega</option>
+        <option value="">Qualquer entrega</option>
         {weeks.map((w) => (
           <option key={w} value={w}>
             Entrega: {weekLabel(w)}
@@ -108,8 +111,35 @@ export const Kanban = memo(function Kanban({ el }: ElementProps<ElementOf<"kanba
     return out;
   }, [allTasks, f, tags]);
 
+  // mede a posição de cada cartão (setas podem prender num cartão específico)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const elW = el.w;
+  useLayoutEffect(() => {
+    const node = rootRef.current;
+    const wrap = (node?.closest("[data-el-id]") as HTMLElement | null) ?? node;
+    if (!node || !wrap) return;
+    let raf = 0;
+    const measure = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        measureTaskRects(el.id, wrap, elW);
+      });
+    };
+    measure();
+    node.addEventListener("scroll", measure, true);
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    node.querySelectorAll("[data-scroll]").forEach((n) => ro.observe(n));
+    return () => {
+      cancelAnimationFrame(raf);
+      node.removeEventListener("scroll", measure, true);
+      ro.disconnect();
+    };
+  });
+
   return (
-    <div className="np-kanban">
+    <div className="np-kanban np-kb-miro" ref={rootRef}>
       <div className="np-widget-header">
         <span className="np-widget-title">{el.data.title || "Kanban"}</span>
         <FilterBar el={el} />

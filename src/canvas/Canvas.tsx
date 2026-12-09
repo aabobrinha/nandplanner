@@ -1,5 +1,8 @@
 // Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { create } from "zustand";
+import "./canvas.css";
 import { makeElement, sortedElements, useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
@@ -8,10 +11,11 @@ import { ElementView } from "./ElementView";
 import { ArrowLayer } from "./ArrowLayer";
 import { inkPath } from "./elements/basic";
 import { eraseSegment } from "./eraser";
-import { arrowGeometry, elementBounds, intersects, normRect, Pt, Rect, screenToWorld, unionRects, viewportWorld, worldToScreen } from "./geometry";
+import { arrowGeometry, elementBounds, endpointBox, intersects, normRect, Pt, Rect, screenToWorld, unionRects, viewportWorld, worldToScreen } from "./geometry";
 import { cloneElements, expandGroups, frameChildren, pickImage, setLastPointerWorld, viewport, zoomAt } from "./ops";
 import { Guide, snapMove } from "./snap";
 import { kanbanColumnAt } from "./dnd";
+import { taskRectsOf, useTaskRects } from "./taskRects";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
@@ -26,6 +30,33 @@ type Gesture =
   | { kind: "arrow"; id: ID; start: Pt; fromElement: ID | null; moved: boolean; viaDot: boolean }
   | { kind: "arrowEnd"; id: ID; which: "start" | "end" }
   | { kind: "bend"; id: ID; index: number };
+
+/** Estado visual dos gestos: só o Overlay re-renderiza com ele. */
+interface CanvasUi {
+  gestureKind: Gesture["kind"] | null;
+  marquee: Rect | null; // mundo
+  create: Rect | null; // mundo
+  guides: Guide[];
+  hoverAttach: AttachHit | null;
+}
+const useCanvasUi = create<CanvasUi>(() => ({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null }));
+const setGuides = (guides: Guide[]) => {
+  if (guides.length || useCanvasUi.getState().guides.length) useCanvasUi.setState({ guides });
+};
+const setHoverAttach = (h: AttachHit | null) => {
+  const cur = useCanvasUi.getState().hoverAttach;
+  const same = cur === h || (cur && h && cur.id === h.id && cur.taskId === h.taskId && cur.anchor?.[0] === h.anchor?.[0] && cur.anchor?.[1] === h.anchor?.[1] && !h.exact && !cur.exact);
+  if (!same) useCanvasUi.setState({ hoverAttach: h });
+};
+
+/**
+ * Chave de "culling": muda só quando a câmera anda meio viewport ou o zoom muda
+ * de faixa. O canvas re-renderiza só nessas horas; o resto do pan/zoom é CSS puro.
+ */
+function cullKey(cam: { x: number; y: number; zoom: number }, w: number, h: number) {
+  const zb = Math.round(Math.log2(cam.zoom) * 3);
+  return `${zb}|${Math.floor(cam.x / (w / 2))}|${Math.floor(cam.y / (h / 2))}`;
+}
 
 const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const ATTACHABLE_EXCLUDE = new Set(["arrow", "ink"]);
@@ -46,15 +77,127 @@ function arrowStyle(): Partial<ElementOf<"arrow">["data"]> {
   return useData.getState().settings.lastArrowStyle ?? {};
 }
 
-/** Elemento mais acima que contém o ponto (para prender setas). */
-function topElementAt(p: Pt, exclude: Set<ID>): CanvasElement | null {
-  const els = sortedElements(useBoard.getState().elements);
+/** Pontos de ancoragem (relativos 0..1): meio de cada lado. */
+const ANCHORS: [number, number][] = [
+  [0.5, 0],
+  [1, 0.5],
+  [0.5, 1],
+  [0, 0.5],
+];
+/** Elementos grandes que "contêm" outros: só recebem seta se não houver nada menor ali. */
+const CONTAINER_TYPES = new Set(["frame", "kanban", "weekly", "calendar", "taskTree"]);
+
+/** Onde a ponta da seta vai prender. anchor = lado fixo; exact = ponto exato (Ctrl). */
+interface AttachHit {
+  id: ID;
+  anchor: [number, number] | null;
+  exact?: boolean;
+  taskId?: ID; // cartão de tarefa dentro do widget (kanban)
+}
+
+/** Caixa (mundo) do alvo: o elemento ou o cartão de tarefa. */
+function hitBox(h: AttachHit, els: Record<ID, CanvasElement>): Rect | null {
+  const el = els[h.id];
+  if (!el) return null;
+  if (h.taskId) {
+    const r = taskRectsOf(el.id)?.[h.taskId];
+    if (r) return { x: el.x + r.x, y: el.y + r.y, w: r.w, h: r.h };
+  }
+  return el;
+}
+
+/** Cartão de tarefa do widget sob o ponto (com tolerância). */
+function taskAt(el: CanvasElement, p: Pt, tol: number): { taskId: ID; d: number } | null {
+  const rects = taskRectsOf(el.id);
+  if (!rects) return null;
+  let best: { taskId: ID; d: number } | null = null;
+  for (const [taskId, r] of Object.entries(rects)) {
+    const x = el.x + r.x,
+      y = el.y + r.y;
+    const d = Math.hypot(Math.max(x - p.x, 0, p.x - (x + r.w)), Math.max(y - p.y, 0, p.y - (y + r.h)));
+    if (d <= tol && (!best || d < best.d)) best = { taskId, d };
+  }
+  return best;
+}
+
+/**
+ * Escolhe o elemento para prender a seta:
+ * 1) o item visível (mais acima) sob o ponteiro, ignorando frames/widgets grandes;
+ * 2) um item com a borda perto do ponteiro (tolerância em pixels de tela);
+ * 3) só então um frame/widget sob o ponteiro.
+ * Perto do meio de um lado, a ponta gruda nesse lado (âncora).
+ */
+function attachTargetAt(p: Pt, exclude: Set<string>, precise = false): AttachHit | null {
+  const st = useBoard.getState();
+  const zoom = st.camera.zoom;
+  const tol = 14 / zoom;
+  const els = sortedElements(st.elements);
+  let inside: CanvasElement | null = null;
+  let near: CanvasElement | null = null;
+  let nearD = Infinity;
+  let container: CanvasElement | null = null;
+  let task: ID | undefined;
   for (let i = els.length - 1; i >= 0; i--) {
     const el = els[i];
     if (exclude.has(el.id) || ATTACHABLE_EXCLUDE.has(el.type)) continue;
-    if (p.x >= el.x && p.x <= el.x + el.w && p.y >= el.y && p.y <= el.y + el.h) return el;
+    const dx = Math.max(el.x - p.x, 0, p.x - (el.x + el.w));
+    const dy = Math.max(el.y - p.y, 0, p.y - (el.y + el.h));
+    const d = Math.hypot(dx, dy);
+    // kanban: prende no cartão de tarefa sob o ponteiro
+    if (el.type === "kanban" && d === 0) {
+      const t = taskAt(el, p, tol);
+      if (t && !exclude.has(`${el.id}:${t.taskId}`)) {
+        inside = el;
+        task = t.taskId;
+        break;
+      }
+    }
+    if (CONTAINER_TYPES.has(el.type)) {
+      if (d === 0 && !container) container = el;
+      continue;
+    }
+    if (d === 0) {
+      inside = el;
+      break;
+    }
+    if (d <= tol && d < nearD) {
+      near = el;
+      nearD = d;
+    }
   }
-  return null;
+  const found = inside ?? near ?? container;
+  if (!found) return null;
+  const el = hitBox({ id: found.id, anchor: null, taskId: task }, st.elements) ?? found;
+  if (precise && inside) {
+    const ax = Math.min(1, Math.max(0, (p.x - el.x) / (el.w || 1)));
+    const ay = Math.min(1, Math.max(0, (p.y - el.y) / (el.h || 1)));
+    return { id: found.id, anchor: [ax, ay], exact: true, taskId: task };
+  }
+  // âncora: perto do meio de um lado (raio cresce um pouco com o tamanho do item)
+  const snapR = Math.max(18 / zoom, Math.min(el.w, el.h) * 0.18);
+  let anchor: [number, number] | null = null;
+  let best = snapR;
+  for (const a of ANCHORS) {
+    const d = Math.hypot(el.x + a[0] * el.w - p.x, el.y + a[1] * el.h - p.y);
+    if (d < best) {
+      best = d;
+      anchor = a;
+    }
+  }
+  return { id: found.id, anchor, taskId: task };
+}
+
+function hitToEndpoint(h: AttachHit | null, p: Pt): Endpoint {
+  if (!h) return { kind: "free", x: p.x, y: p.y };
+  const ep: Endpoint = h.anchor ? { kind: "attached", elementId: h.id, ax: h.anchor[0], ay: h.anchor[1] } : { kind: "attached", elementId: h.id };
+  if (h.taskId) ep.taskId = h.taskId;
+  return ep;
+}
+
+const DOT_ANCHOR: Record<string, [number, number]> = { n: [0.5, 0], e: [1, 0.5], s: [0.5, 1], w: [0, 0.5] };
+
+function isInside(p: Pt, el: Rect | undefined): boolean {
+  return !!el && p.x >= el.x && p.x <= el.x + el.w && p.y >= el.y && p.y <= el.y + el.h;
 }
 
 function isTouchpadWheel(e: WheelEvent): boolean {
@@ -70,7 +213,6 @@ function isTouchpadWheel(e: WheelEvent): boolean {
 export function Canvas() {
   const ref = useRef<HTMLDivElement>(null);
   const elements = useBoard((s) => s.elements);
-  const camera = useBoard((s) => s.camera);
   const selection = useBoard((s) => s.selection);
   const editingId = useBoard((s) => s.editingId);
   const tool = useBoard((s) => s.tool);
@@ -79,11 +221,12 @@ export function Canvas() {
   const boardId = useBoard((s) => s.boardId);
   const grid = useData((s) => (boardId ? s.boards[boardId]?.grid : "dots") ?? "dots");
   const [size, setSize] = useState({ w: 1200, h: 800 });
+  // re-renderiza só quando a faixa de culling muda (não a cada quadro de pan/zoom)
+  useBoard((s) => cullKey(s.camera, size.w, size.h));
+  const gestureKind = useCanvasUi((s) => s.gestureKind);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const drawPathRef = useRef<SVGPathElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [, force] = useState(0);
-  const rerender = () => force((n) => n + 1);
-  const [guides, setGuides] = useState<Guide[]>([]);
-  const [hoverAttach, setHoverAttach] = useState<ID | null>(null);
   const dotSideRef = useRef("e");
 
   // ---------- tamanho do viewport ----------
@@ -101,10 +244,7 @@ export function Canvas() {
     return () => ro.disconnect();
   }, []);
 
-  const toLocal = useCallback((clientX: number, clientY: number): Pt => {
-    const r = ref.current!.getBoundingClientRect();
-    return { x: clientX - r.left, y: clientY - r.top };
-  }, []);
+  const toLocal = useCallback((clientX: number, clientY: number): Pt => ({ x: clientX - viewport.left, y: clientY - viewport.top }), []);
   const toWorld = useCallback(
     (clientX: number, clientY: number): Pt => {
       const l = toLocal(clientX, clientY);
@@ -112,6 +252,45 @@ export function Canvas() {
     },
     [toLocal],
   );
+
+  // ---------- câmera aplicada direto no DOM (sem re-render do React) ----------
+  const gridRef = useRef(grid);
+  gridRef.current = grid;
+  const applyCamera = useCallback(() => {
+    const cam = useBoard.getState().camera;
+    const world = worldRef.current;
+    const root = ref.current;
+    if (!world || !root) return;
+    world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`;
+    const bg = gridBackground(gridRef.current, cam);
+    root.style.backgroundImage = (bg.backgroundImage as string) ?? "none";
+    root.style.backgroundSize = (bg.backgroundSize as string) ?? "";
+    root.style.backgroundPosition = (bg.backgroundPosition as string) ?? "";
+  }, []);
+  useLayoutEffect(() => {
+    let idle: number | undefined;
+    let raf = 0;
+    let prev = useBoard.getState().camera;
+    const unsub = useBoard.subscribe((s) => {
+      if (s.camera === prev) return;
+      prev = s.camera;
+      // durante o movimento a camada vai para a GPU (pan liso); parado, o texto volta nítido
+      ref.current?.classList.add("is-moving");
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => ref.current?.classList.remove("is-moving"), 160);
+      if (!raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          applyCamera();
+        });
+    });
+    return () => {
+      unsub();
+      cancelAnimationFrame(raf);
+      window.clearTimeout(idle);
+    };
+  }, [applyCamera]);
+  useLayoutEffect(() => applyCamera());
 
   // ---------- roda / pinça ----------
   useEffect(() => {
@@ -140,27 +319,43 @@ export function Canvas() {
   }, [toLocal]);
 
   // ---------- ponteiro ----------
-  const startPan = (e: React.PointerEvent) => {
-    const cam = useBoard.getState().camera;
+  /**
+   * Pan (botão do meio, espaço ou ferramenta Mão) é tratado na fase de captura,
+   * antes de qualquer widget: funciona até em cima do kanban, planner e calendário.
+   */
+  const onPointerDownCapture = (e: React.PointerEvent) => {
+    const st = useBoard.getState();
+    // ferramenta Seta: começa a seta em qualquer lugar (inclusive sobre kanban, planner, imagens)
+    if (e.button === 0 && st.tool === "arrow" && !st.spaceDown) {
+      const target = e.target as HTMLElement;
+      if (target.closest(".np-overlay-ui") || target.closest("[data-arrow-end], [data-bend]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (st.editingId) st.setEditing(null);
+      ref.current!.setPointerCapture(e.pointerId);
+      const w = toWorld(e.clientX, e.clientY);
+      const hit = attachTargetAt(w, new Set(), e.ctrlKey);
+      startArrow(w, hitToEndpoint(hit, w), hit?.id ?? null);
+      return;
+    }
+    const isPan = e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"));
+    if (!isPan) return;
+    const target = e.target as HTMLElement;
+    // com a Mão, campos de texto continuam clicáveis
+    if (e.button === 0 && st.tool === "hand" && !st.spaceDown && target.closest("input, textarea, select")) return;
     e.preventDefault();
+    e.stopPropagation();
+    const cam = st.camera;
     gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
     ref.current!.setPointerCapture(e.pointerId);
-    rerender();
+    useCanvasUi.setState({ gestureKind: "pan" });
   };
-  // botão do meio arrasta o quadro mesmo por cima de widgets (fase de captura, antes deles)
-  const onPointerDownCapture = (e: React.PointerEvent) => {
-    if (e.button !== 1 || (e.target as HTMLElement).closest(".np-overlay-ui")) return;
-    e.stopPropagation();
-    startPan(e);
-  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui")) return;
     const st = useBoard.getState();
     const w = toWorld(e.clientX, e.clientY);
-
-    // pan: espaço ou ferramenta Mão (botão do meio: onPointerDownCapture)
-    if (e.button === 0 && (st.spaceDown || st.tool === "hand")) return startPan(e);
     if (e.button !== 0) return;
     if (st.editingId) st.setEditing(null);
 
@@ -173,6 +368,7 @@ export function Canvas() {
     if (endEl) {
       st.begin();
       gesture.current = { kind: "arrowEnd", id: st.selection[0], which: endEl.dataset.arrowEnd as "start" | "end" };
+      useCanvasUi.setState({ gestureKind: "arrowEnd" });
       return;
     }
     if (bendEl) {
@@ -204,8 +400,11 @@ export function Canvas() {
       return;
     }
     if (dotEl) {
+      // arrastar a bolinha: a seta sai fixa daquele lado
       const from = st.selection[0];
-      startArrow(w, from, dotEl.dataset.connect);
+      const side = dotEl.dataset.connect ?? "e";
+      const a = DOT_ANCHOR[side];
+      startArrow(w, { kind: "attached", elementId: from, ax: a[0], ay: a[1] }, from, side);
       return;
     }
 
@@ -229,31 +428,26 @@ export function Canvas() {
         } else {
           gesture.current = { kind: "marquee", start: w, cur: w, base: e.shiftKey ? st.selection : [] };
           if (!e.shiftKey) st.select([]);
-          rerender();
+          useCanvasUi.setState({ gestureKind: "marquee", marquee: normRect(w, w) });
         }
         return;
       }
       case "pen":
         gesture.current = { kind: "draw", points: [[w.x, w.y, e.pressure || 0.5]] };
-        rerender();
+        useCanvasUi.setState({ gestureKind: "draw" });
         return;
       case "eraser":
         st.begin();
         gesture.current = { kind: "erase", last: w };
         eraseAt(w, w);
         return;
-      case "arrow": {
-        const from = hitId && st.elements[hitId] && !ATTACHABLE_EXCLUDE.has(st.elements[hitId].type) ? hitId : null;
-        startArrow(w, from);
-        return;
-      }
       case "image":
         pickImage(w);
         st.setTool("select");
         return;
       default:
         gesture.current = { kind: "create", start: w, cur: w };
-        rerender();
+        useCanvasUi.setState({ gestureKind: "create", create: normRect(w, w) });
     }
   };
 
@@ -266,6 +460,7 @@ export function Canvas() {
       if (el?.type === "frame") frameChildren(el).forEach((c) => !st.elements[c].locked && ids.add(c));
     }
     st.begin();
+    useCanvasUi.setState({ gestureKind: "move" });
     gesture.current = {
       kind: "move",
       start: w,
@@ -278,9 +473,8 @@ export function Canvas() {
     };
   }
 
-  function startArrow(w: Pt, fromId: ID | null, dotSide?: string) {
+  function startArrow(w: Pt, start: Endpoint, fromId: ID | null, dotSide?: string) {
     const st = useBoard.getState();
-    const start: Endpoint = fromId ? { kind: "attached", elementId: fromId } : { kind: "free", x: w.x, y: w.y };
     const el = makeElement("arrow", w.x, w.y, 1, 1, {
       ...DEFAULT_ARROW,
       ...arrowStyle(),
@@ -293,6 +487,7 @@ export function Canvas() {
     st.add([el]);
     gesture.current = { kind: "arrow", id: el.id, start: w, fromElement: fromId, moved: false, viaDot: !!dotSide };
     dotSideRef.current = dotSide ?? "e";
+    useCanvasUi.setState({ gestureKind: "arrow", hoverAttach: null });
   }
 
   function eraseAt(a: Pt, b: Pt) {
@@ -310,7 +505,11 @@ export function Canvas() {
     const w = toWorld(e.clientX, e.clientY);
     setLastPointerWorld(w);
     const g = gesture.current;
-    if (!g) return;
+    if (!g) {
+      // ferramenta Seta parada: mostra onde a seta vai começar
+      if (useBoard.getState().tool === "arrow") setHoverAttach(attachTargetAt(w, new Set(), e.ctrlKey));
+      return;
+    }
     const st = useBoard.getState();
 
     switch (g.kind) {
@@ -323,8 +522,9 @@ export function Canvas() {
         const hits = Object.values(st.elements)
           .filter((el) => intersects(r, elementBounds(el, st.elements)) && !(el.locked && el.type !== "arrow" && false))
           .map((el) => el.id);
-        st.select(expandGroups([...new Set([...g.base, ...hits])]));
-        rerender();
+        const next = expandGroups([...new Set([...g.base, ...hits])]);
+        if (next.length !== st.selection.length || next.some((id, i) => id !== st.selection[i])) st.select(next);
+        useCanvasUi.setState({ marquee: r });
         return;
       }
       case "move": {
@@ -374,7 +574,7 @@ export function Canvas() {
         const minDist = 1.5 / st.camera.zoom;
         if (Math.hypot(w.x - last[0], w.y - last[1]) >= minDist) {
           g.points.push([w.x, w.y, e.pressure || 0.5]);
-          rerender();
+          drawPathRef.current?.setAttribute("d", inkPath(g.points, (st.toolOptions.penSize as number) ?? 4));
         }
         return;
       }
@@ -384,7 +584,7 @@ export function Canvas() {
         return;
       case "create":
         g.cur = w;
-        rerender();
+        useCanvasUi.setState({ create: normRect(g.start, w) });
         return;
       case "arrow":
       case "arrowEnd": {
@@ -393,13 +593,29 @@ export function Canvas() {
         if (g.kind === "arrow") g.moved = g.moved || Math.hypot(w.x - g.start.x, w.y - g.start.y) > 4 / st.camera.zoom;
         const a = st.elements[id];
         if (!a || a.type !== "arrow") return;
+        // não deixa a seta nascer e morrer no mesmo item enquanto ainda está saindo dele
         const other = which === "end" ? a.data.start : a.data.end;
-        const exclude = new Set<ID>([id]);
-        if (other.kind === "attached") exclude.add(other.elementId);
-        const target = e.altKey ? null : topElementAt(w, exclude);
-        setHoverAttach(target?.id ?? null);
-        const ep: Endpoint = target ? { kind: "attached", elementId: target.id } : { kind: "free", x: w.x, y: w.y };
-        st.updateData(id, { [which]: ep } as never);
+        const exclude = new Set<string>([id]);
+        if (other.kind === "attached" && g.kind === "arrow") {
+          const box = endpointBox(other, st.elements);
+          if (!g.moved || (box && isInside(w, box))) exclude.add(other.taskId ? `${other.elementId}:${other.taskId}` : other.elementId);
+        }
+        // Alt: ponta solta; Ctrl: ponto exato dentro do item
+        const hit = e.altKey ? null : attachTargetAt(w, exclude, e.ctrlKey);
+        if (hit && !hit.anchor && other.kind === "attached" && other.elementId === hit.id && other.taskId === hit.taskId) {
+          // seta do item para ele mesmo: precisa de lado fixo, senão vira um ponto
+          const el = hitBox(hit, st.elements)!;
+          let best = Infinity;
+          for (const an of ANCHORS) {
+            const d = Math.hypot(el.x + an[0] * el.w - w.x, el.y + an[1] * el.h - w.y);
+            if (d < best) {
+              best = d;
+              hit.anchor = an;
+            }
+          }
+        }
+        setHoverAttach(hit);
+        st.updateData(id, { [which]: hitToEndpoint(hit, w) } as never);
         return;
       }
       case "bend": {
@@ -466,8 +682,7 @@ export function Canvas() {
   const onPointerUp = (e: React.PointerEvent) => {
     const g = gesture.current;
     gesture.current = null;
-    setGuides([]);
-    setHoverAttach(null);
+    useCanvasUi.setState({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null });
     try {
       ref.current?.releasePointerCapture(e.pointerId);
     } catch {
@@ -550,7 +765,7 @@ export function Canvas() {
           size,
         });
         st.add([el]);
-        rerender();
+        drawPathRef.current?.setAttribute("d", "");
         break;
       }
       case "create":
@@ -558,7 +773,6 @@ export function Canvas() {
         break;
       case "marquee":
       case "pan":
-        rerender();
         break;
     }
   };
@@ -688,17 +902,20 @@ export function Canvas() {
   };
 
   // ---------- render ----------
+  const camera = useBoard.getState().camera;
   const view = viewportWorld(camera, size.w, size.h);
-  const margin = 200 / camera.zoom;
+  // margem de 1 viewport: cobre o pan até a próxima mudança de faixa (cullKey)
+  const margin = Math.max(view.w, view.h);
   const cull: Rect = { x: view.x - margin, y: view.y - margin, w: view.w + margin * 2, h: view.h + margin * 2 };
   const sorted = sortedElements(elements);
   const visible = sorted.filter((el) => el.type !== "arrow" && intersects(cull, el));
   const maxZ = sorted.length ? sorted[sorted.length - 1].z : 0;
+  // zoom por faixa (para widgets que queiram simplificar em zoom baixo)
+  const zoomLevel = Math.pow(2, Math.round(Math.log2(camera.zoom) * 3) / 3);
   const selSet = new Set(selection);
 
-  const g = gesture.current;
   const cursor =
-    g?.kind === "pan"
+    gestureKind === "pan"
       ? "grabbing"
       : spaceDown || tool === "hand"
         ? "grab"
@@ -710,16 +927,17 @@ export function Canvas() {
               ? "default"
               : "crosshair";
 
-  const gridStyle = gridBackground(grid, camera);
 
   return (
     <div
       ref={ref}
       className="np-canvas"
       data-canvas
-      style={{ cursor, ...gridStyle }}
+      style={{ cursor }}
       onPointerDownCapture={onPointerDownCapture}
       onPointerDown={onPointerDown}
+      // botão do meio: impede o "autoscroll" do navegador (rouba o mouse)
+      onMouseDownCapture={(e) => e.button === 1 && e.preventDefault()}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
@@ -729,27 +947,18 @@ export function Canvas() {
       onContextMenu={(e) => e.preventDefault()}
       onAuxClick={(e) => e.preventDefault()}
     >
-      <div className="np-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
+      <div className="np-world" ref={worldRef}>
         {visible.map((el) => (
-          <ElementView key={el.id} el={el} selected={selSet.has(el.id)} editing={editingId === el.id} flash={flashId === el.id} zoom={camera.zoom} />
+          <ElementView key={el.id} el={el} selected={selSet.has(el.id)} editing={editingId === el.id} flash={flashId === el.id} zoom={zoomLevel} />
         ))}
-        <ArrowLayer view={cull} zIndex={maxZ + 1} />
-        {g?.kind === "draw" && (
-          <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2 }} width={1} height={1}>
-            <path d={inkPath(g.points, (useBoard.getState().toolOptions.penSize as number) ?? 4)} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
-          </svg>
-        )}
+        <ErrorBoundary name="setas" silent>
+          <ArrowLayer view={cull} zIndex={maxZ + 1} />
+        </ErrorBoundary>
+        <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2, display: gestureKind === "draw" ? undefined : "none" }} width={1} height={1}>
+          <path ref={drawPathRef} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
+        </svg>
       </div>
-      <Overlay
-        gesture={g}
-        guides={guides}
-        hoverAttach={hoverAttach}
-        camera={camera}
-        elements={elements}
-        selection={selection}
-        tool={tool}
-        editing={!!editingId}
-      />
+      <Overlay arrowGesture={gesture.current?.kind === "arrow" || gesture.current?.kind === "arrowEnd"} />
     </div>
   );
 }
@@ -776,30 +985,20 @@ function gridBackground(grid: string, cam: { x: number; y: number; zoom: number 
 
 // ---------------- camada de seleção (coordenadas de tela) ----------------
 
-function Overlay({
-  gesture,
-  guides,
-  hoverAttach,
-  camera,
-  elements,
-  selection,
-  tool,
-  editing,
-}: {
-  gesture: Gesture | null;
-  guides: Guide[];
-  hoverAttach: ID | null;
-  camera: { x: number; y: number; zoom: number };
-  elements: Record<ID, CanvasElement>;
-  selection: ID[];
-  tool: string;
-  editing: boolean;
-}) {
+function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
+  const camera = useBoard((s) => s.camera);
+  const elements = useBoard((s) => s.elements);
+  const selection = useBoard((s) => s.selection);
+  const tool = useBoard((s) => s.tool);
+  const editing = useBoard((s) => !!s.editingId);
+  const { gestureKind, marquee, create: createRect, guides, hoverAttach } = useCanvasUi();
+  useTaskRects((s) => s.version); // pontas presas a cartões acompanham rolagem/reordenação
+  void arrowGesture;
   const toS = (p: Pt) => worldToScreen(camera, p.x, p.y);
   const sel = selection.map((id) => elements[id]).filter(Boolean);
   const single = sel.length === 1 ? sel[0] : null;
   const box = unionRects(sel.map((el) => elementBounds(el, elements)));
-  const moving = gesture?.kind === "move" || gesture?.kind === "draw";
+  const moving = gestureKind === "move" || gestureKind === "draw";
   const showHandles = box && !moving && tool === "select" && !(single?.type === "arrow") && !sel.every((el) => el.locked);
 
   let selRect: Rect | null = null;
@@ -865,18 +1064,30 @@ function Overlay({
     }
   }
 
-  if (hoverAttach && elements[hoverAttach]) {
-    const el = elements[hoverAttach];
+  const aiming = gestureKind === "arrow" || gestureKind === "arrowEnd" || (tool === "arrow" && !gestureKind);
+  const box2 = aiming && hoverAttach ? hitBox(hoverAttach, elements) : null;
+  if (aiming && hoverAttach && box2) {
+    const el = box2;
     const a = toS(el);
-    items.push(<div key="ha" className="np-attach-hint" style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
+    const auto = !hoverAttach.anchor;
+    items.push(<div key="ha" className={`np-attach-hint${auto ? " is-auto" : ""}`} style={{ left: a.x, top: a.y, width: el.w * camera.zoom, height: el.h * camera.zoom }} />);
+    for (const [ax, ay] of ANCHORS) {
+      const p = toS({ x: el.x + ax * el.w, y: el.y + ay * el.h });
+      const on = hoverAttach.anchor?.[0] === ax && hoverAttach.anchor?.[1] === ay;
+      items.push(<div key={`an${ax}${ay}`} className={`np-anchor-dot${on ? " is-on" : ""}`} style={{ left: p.x, top: p.y }} />);
+    }
+    if (hoverAttach.exact && hoverAttach.anchor) {
+      const p = toS({ x: el.x + hoverAttach.anchor[0] * el.w, y: el.y + hoverAttach.anchor[1] * el.h });
+      items.push(<div key="anx" className="np-anchor-dot is-on" style={{ left: p.x, top: p.y }} />);
+    }
   }
 
-  if (gesture?.kind === "marquee") {
-    const r = normRect(toS(gesture.start), toS(gesture.cur));
+  if (marquee) {
+    const r = normRect(toS(marquee), toS({ x: marquee.x + marquee.w, y: marquee.y + marquee.h }));
     items.push(<div key="mq" className="np-marquee" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />);
   }
-  if (gesture?.kind === "create") {
-    const r = normRect(toS(gesture.start), toS(gesture.cur));
+  if (createRect) {
+    const r = normRect(toS(createRect), toS({ x: createRect.x + createRect.w, y: createRect.y + createRect.h }));
     if (r.w > 8 || r.h > 8) items.push(<div key="cr" className="np-marquee is-create" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />);
   }
 

@@ -9,7 +9,7 @@ import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginTaskDrag, useTaskDrag } from "../canvas/dnd";
 import { fmt, parseDay, today, toDay, weekStart } from "../lib/dates";
-import { Icon } from "../ui/Icon";
+import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, X } from "lucide-react";
 import { taskColor } from "./TaskCardView";
 import type { ElementProps } from "../canvas/ElementView";
 import type { CalEvent, ElementOf, Task } from "../types";
@@ -30,7 +30,7 @@ function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; ta
           return (
             <button key={ev.id} className="np-wk-event" style={{ borderLeftColor: color }} onClick={() => useUi.getState().openEvent({ id: ev.id, date: day })}>
               <span className="np-wk-event-time">
-                {isRecurring(ev) && <Icon name="repeat" size={11} />}
+                {isRecurring(ev) && <Repeat size={11} />}
                 {ev.allDay || !ev.start ? "Dia todo" : `${ev.start}${ev.end ? `–${ev.end}` : ""}`}
               </span>
               <span className="np-wk-event-title">{ev.title}</span>
@@ -47,7 +47,7 @@ function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; ta
               title={`Prazo: ${t.title}`}
               onPointerDown={(e) => beginTaskDrag(e, t.id, { field: "due", onClick: () => useUi.getState().openTask(t.id) })}
             >
-              <Icon name="clock" size={13} />
+              <Clock size={13} />
               <span>{t.title || "Sem título"}</span>
               {t.dueTime && <small>{t.dueTime}</small>}
             </div>
@@ -69,23 +69,23 @@ function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; ta
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => useData.getState().moveTask(t.id, done ? "hoje" : "feito")}
               >
-                {done && "✓"}
+                {done && <Check size={12} />}
               </button>
               <span className="np-wk-task-title">{t.title || "Sem título"}</span>
-              {t.due === day && <Icon name="clock" size={13} />}
+              {t.due === day && <Clock size={13} />}
               <button
                 className="np-wk-remove"
                 title="Tirar do planner"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => useData.getState().updateTask(t.id, { plannedDay: null })}
               >
-                ×
+                <X size={16} />
               </button>
             </div>
           );
         })}
         <button className="np-wk-add" title="Nova tarefa neste dia" onClick={() => useUi.getState().newTask({ status: "hoje", plannedDay: day })}>
-          +
+          <Plus size={16} />
         </button>
       </div>
     </div>
@@ -128,14 +128,14 @@ export const Weekly = memo(function Weekly({ el }: ElementProps<ElementOf<"weekl
         <span className="np-wk-title">{el.data.title || "Planner semanal"}</span>
         <div className="np-pl-nav" data-interactive>
           <button className="np-pl-btn" onClick={() => useUi.getState().openEvent({ date: days.includes(todayStr) ? todayStr : days[0] })} title="Novo evento">
-            + Evento
+            <Plus size={14} /> Evento
           </button>
           <button className="np-pl-btn" onClick={() => setOffset(offset - 1)} title="Semana anterior">
-            ◀
+            <ChevronLeft size={16} />
           </button>
           <span className="np-pl-range">{range}</span>
           <button className="np-pl-btn" onClick={() => setOffset(offset + 1)} title="Próxima semana">
-            ▶
+            <ChevronRight size={16} />
           </button>
           <button className="np-pl-btn is-primary" onClick={() => setOffset(0)}>
             Hoje

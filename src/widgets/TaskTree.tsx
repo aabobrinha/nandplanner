@@ -10,7 +10,7 @@ import { beginTaskDrag } from "../canvas/dnd";
 import { daysUntil, fmt, parseDay } from "../lib/dates";
 import { tagTree } from "../lib/tags";
 import { TagChips } from "../ui/TagChips";
-import { Icon } from "../ui/Icon";
+import { Check, Clock, Plus } from "lucide-react";
 import type { ElementProps } from "../canvas/ElementView";
 import type { ElementOf, ID, Tag, Task } from "../types";
 
@@ -30,12 +30,12 @@ function Node({ task }: { task: Task }) {
     >
       {done && (
         <span className="tt-done" title="Feita">
-          ✓
+          <Check size={12} />
         </span>
       )}
       <div className="tt-node-title">{task.title || "Sem título"}</div>
       <div className="tt-node-due">
-        <Icon name="clock" size={12} />
+        <Clock size={12} />
         {task.due ? fmt(parseDay(task.due), "EEE dd/MM") + (task.dueTime ? ` ${task.dueTime}` : "") : "sem prazo"}
       </div>
     </div>
@@ -54,7 +54,7 @@ function Branch({ label, tasks, color, tagIds }: { label?: string; tasks: Task[]
         ))}
         <div className="tt-link">
           <button className="tt-add" title="Nova tarefa neste ramo" onClick={() => useUi.getState().newTask({ tagIds })}>
-            +
+            <Plus size={16} />
           </button>
         </div>
       </div>

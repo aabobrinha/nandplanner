@@ -1,3 +1,4 @@
+import { taskRectWorld } from "./taskRects";
 import { Camera, CanvasElement, Endpoint, ID } from "../types";
 
 export interface Rect {
@@ -91,9 +92,21 @@ export interface ResolvedEnd {
   side: "left" | "right" | "top" | "bottom" | null;
 }
 
+const sideVec = (s: ResolvedEnd["side"]): Pt =>
+  s === "left" ? { x: -1, y: 0 } : s === "right" ? { x: 1, y: 0 } : s === "top" ? { x: 0, y: -1 } : s === "bottom" ? { x: 0, y: 1 } : { x: 0, y: 0 };
+
+/** Caixa onde a ponta presa se apoia: o elemento ou, se tiver taskId, o cartão dentro dele. */
+export function endpointBox(ep: Endpoint, els: Record<ID, CanvasElement>): Rect | null {
+  if (ep.kind === "free") return null;
+  const el = els[ep.elementId];
+  if (!el) return null;
+  if (ep.taskId) return taskRectWorld(el, ep.taskId) ?? el;
+  return el;
+}
+
 function endpointRough(ep: Endpoint, els: Record<ID, CanvasElement>): Pt {
   if (ep.kind === "free") return { x: ep.x, y: ep.y };
-  const el = els[ep.elementId];
+  const el = endpointBox(ep, els);
   if (!el) return { x: 0, y: 0 };
   if (ep.ax !== undefined && ep.ay !== undefined) return { x: el.x + ep.ax * el.w, y: el.y + ep.ay * el.h };
   return center(el);
@@ -101,20 +114,26 @@ function endpointRough(ep: Endpoint, els: Record<ID, CanvasElement>): Pt {
 
 export function resolveEndpoint(ep: Endpoint, other: Endpoint, els: Record<ID, CanvasElement>, via?: Pt): ResolvedEnd {
   if (ep.kind === "free") return { p: { x: ep.x, y: ep.y }, side: null };
-  const el = els[ep.elementId];
-  if (!el) return { p: { x: 0, y: 0 }, side: null };
+  const real = els[ep.elementId];
+  const el = endpointBox(ep, els);
+  if (!el || !real) return { p: { x: 0, y: 0 }, side: null };
   if (ep.ax !== undefined && ep.ay !== undefined) {
     const p = { x: el.x + ep.ax * el.w, y: el.y + ep.ay * el.h };
-    return { p, side: sideOf(el, p) };
+    const side = sideOf(el, p);
+    // âncora na borda: afasta 4px para fora (igual às pontas automáticas)
+    const onBorder = ep.ax === 0 || ep.ax === 1 || ep.ay === 0 || ep.ay === 1;
+    if (onBorder) {
+      const v = sideVec(side);
+      return { p: { x: p.x + v.x * 4, y: p.y + v.y * 4 }, side };
+    }
+    return { p, side };
   }
   const toward = via ?? endpointRough(other, els);
-  const ellipse = el.type === "shape" && el.data.shape === "ellipse";
+  const ellipse = !ep.taskId && real.type === "shape" && real.data.shape === "ellipse";
   const p = borderPoint(el, toward, ellipse, 4);
   return { p, side: sideOf(el, p) };
 }
 
-const sideVec = (s: ResolvedEnd["side"]): Pt =>
-  s === "left" ? { x: -1, y: 0 } : s === "right" ? { x: 1, y: 0 } : s === "top" ? { x: 0, y: -1 } : s === "bottom" ? { x: 0, y: 1 } : { x: 0, y: 0 };
 
 export interface ArrowGeom {
   d: string; // caminho SVG
@@ -135,6 +154,8 @@ export function arrowGeometry(el: Extract<CanvasElement, { type: "arrow" }>, els
   const E = e.p;
   let pts: Pt[];
   let d: string;
+  let tanS: Pt | null = null;
+  let tanE: Pt | null = null;
 
   if (data.route === "elbow") {
     pts = elbowPoints(S, s.side, E, e.side, bends);
@@ -151,14 +172,19 @@ export function arrowGeometry(el: Extract<CanvasElement, { type: "arrow" }>, els
       const c2 = e.side ? { x: E.x + v2.x * len, y: E.y + v2.y * len } : lerp(S, E, 0.66);
       pts = [S, cubicAt(S, c1, c2, E, 0.25), cubicAt(S, c1, c2, E, 0.5), cubicAt(S, c1, c2, E, 0.75), E];
       d = `M ${S.x} ${S.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${E.x} ${E.y}`;
+      if (Math.hypot(c1.x - S.x, c1.y - S.y) > 0.01) tanS = c1;
+      if (Math.hypot(c2.x - E.x, c2.y - E.y) > 0.01) tanE = c2;
     }
   } else {
     pts = [S, ...bends, E];
     d = "M " + pts.map((p) => `${p.x} ${p.y}`).join(" L ");
   }
 
-  const a = pts[1] ?? E;
-  const b = pts[pts.length - 2] ?? S;
+  // direção das pontas = tangente da linha na ponta
+  let a = pts[1] ?? E;
+  let b = pts[pts.length - 2] ?? S;
+  if (tanS) a = tanS;
+  if (tanE) b = tanE;
   return {
     d,
     points: pts,

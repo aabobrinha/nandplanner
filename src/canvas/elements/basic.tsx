@@ -3,7 +3,7 @@ import { memo, useState } from "react";
 import { getStroke } from "perfect-freehand";
 import { useBoard } from "../../store/board";
 import { assetUrl } from "../../lib/db";
-import { fitFontSize } from "../../lib/fitText";
+import { countLines, fitFontSize } from "../../lib/fitText";
 import { EditableText } from "../EditableText";
 import { ElementOf } from "../../types";
 
@@ -32,16 +32,22 @@ export const Sticky = memo(function Sticky({ el, editing }: { el: ElementOf<"sti
   const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
   const pad = Math.max(8, Math.min(el.w, el.h) * 0.08);
   const text = editing ? draft : el.data.text;
-  const size = el.data.fontSize ?? fitFontSize(text, el.w - pad * 2, el.h - pad * 2, { max: Math.max(12, el.h / 3) });
+  const innerW = el.w - pad * 2;
+  const innerH = el.h - pad * 2;
+  // tamanho automático: começa grande (texto curto) e diminui conforme o texto cresce
+  const size = el.data.fontSize ?? fitFontSize(text, innerW, innerH, { min: 6, max: Math.max(14, Math.min(el.h / 3.2, 72)) });
   const style = {
     fontSize: size,
     color: el.data.textColor ?? "#1f1f1f",
     padding: pad,
   };
+  // centraliza o texto na vertical também durante a edição (textarea não centraliza sozinho)
+  const textH = countLines(text, innerW, size) * size * 1.25;
+  const padTop = Math.max(pad, (el.h - textH) / 2);
   return (
     <div className="np-sticky" style={{ background: el.data.color }}>
       {editing ? (
-        <EditableText value={draft} onChange={setDraft} onDone={done} style={{ ...style, textAlign: "center" }} />
+        <EditableText value={draft} onChange={setDraft} onDone={done} style={{ ...style, paddingTop: padTop, paddingBottom: 0, textAlign: "center" }} />
       ) : (
         <div className="np-sticky-text" style={style}>
           {el.data.text}
