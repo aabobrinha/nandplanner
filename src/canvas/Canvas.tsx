@@ -203,21 +203,30 @@ export function Canvas() {
   }, [toLocal]);
 
   // ---------- ponteiro ----------
+  /**
+   * Pan (botão do meio, espaço ou ferramenta Mão) é tratado na fase de captura,
+   * antes de qualquer widget: funciona até em cima do kanban, planner e calendário.
+   */
+  const onPointerDownCapture = (e: React.PointerEvent) => {
+    const st = useBoard.getState();
+    const isPan = e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"));
+    if (!isPan) return;
+    const target = e.target as HTMLElement;
+    // com a Mão, campos de texto continuam clicáveis
+    if (e.button === 0 && st.tool === "hand" && !st.spaceDown && target.closest("input, textarea, select")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cam = st.camera;
+    gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
+    ref.current!.setPointerCapture(e.pointerId);
+    useCanvasUi.setState({ gestureKind: "pan" });
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui")) return;
     const st = useBoard.getState();
     const w = toWorld(e.clientX, e.clientY);
-    const cam = st.camera;
-
-    // pan: botão do meio, espaço ou ferramenta Mão
-    if (e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"))) {
-      e.preventDefault();
-      gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
-      ref.current!.setPointerCapture(e.pointerId);
-      useCanvasUi.setState({ gestureKind: "pan" });
-      return;
-    }
     if (e.button !== 0) return;
     if (st.editingId) st.setEditing(null);
 
@@ -777,7 +786,10 @@ export function Canvas() {
       className="np-canvas"
       data-canvas
       style={{ cursor }}
+      onPointerDownCapture={onPointerDownCapture}
       onPointerDown={onPointerDown}
+      // botão do meio: impede o "autoscroll" do navegador (rouba o mouse)
+      onMouseDownCapture={(e) => e.button === 1 && e.preventDefault()}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
