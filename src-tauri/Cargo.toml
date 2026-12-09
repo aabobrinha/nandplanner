@@ -31,6 +31,11 @@ chrono = "0.4"
 rodio = { version = "0.20", default-features = false, features = ["symphonia-mp3", "symphonia-wav", "symphonia-vorbis", "symphonia-flac"] }
 uuid = { version = "1", features = ["v4"] }
 
+# Notificação com nome/ícone do app também fora do instalador (já vêm com tauri-plugin-notification).
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.8"
+windows-registry = "0.6"
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

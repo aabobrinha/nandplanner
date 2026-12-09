@@ -1,0 +1,65 @@
+/* Árvore de tarefas: tag → ramos (subtags) → tarefas por prazo, ligadas por conexões (linguagem do símbolo da marca). */
+.np-tree { --tt-line: var(--line); }
+.tt-toggle { font-size: 13px; margin-left: 8px; }
+.tt-body {
+  flex: 1; min-height: 0; overflow: auto; display: flex; align-items: flex-start; gap: 48px;
+  padding: 32px; cursor: default;
+}
+.tt-empty { color: var(--text-2); font-size: 14px; margin: auto; }
+.tt-col { display: flex; flex-direction: column; align-items: center; flex: none; }
+/* todas as tags do mesmo tamanho; o texto encolhe para caber (useShrinkToFit) */
+.tt-tag {
+  width: 220px; height: 120px; padding: 16px 20px; border-radius: var(--radius); overflow: hidden;
+  color: #252927; font-size: 28px; font-weight: 900; line-height: 1.15; letter-spacing: 0.02em;
+  text-transform: uppercase; box-shadow: var(--sticky-shadow);
+}
+.tt-tag > span { display: block; }
+.tt-stem { width: 2px; height: 32px; background: var(--tt-line); }
+
+/* ramos: barra horizontal ligando o centro do primeiro ao do último ramo (::before)
+   e uma descida centralizada em cada ramo (::after), alinhada com o tronco e as setas */
+.tt-branches { display: flex; justify-content: center; }
+.tt-branch { position: relative; display: flex; flex-direction: column; align-items: center; padding: 28px 12px 0; }
+.tt-branch::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--tt-line); }
+.tt-branch:first-child::before { left: calc(50% - 1px); }
+.tt-branch:last-child::before { right: calc(50% - 1px); }
+.tt-branch:only-child::before { display: none; }
+.tt-branch::after { content: ""; position: absolute; top: 0; left: calc(50% - 1px); width: 2px; height: 28px; background: var(--tt-line); }
+.tt-label {
+  position: relative; z-index: 1; margin-bottom: 4px; padding: 2px 8px; border-radius: 4px;
+  background: var(--widget-bg); color: var(--text-2); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.tt-chain { display: flex; flex-direction: column; align-items: center; }
+/* cada tarefa recebe uma conexão com seta vinda de cima */
+.tt-link { display: flex; flex-direction: column; align-items: center; }
+.tt-link::before { content: ""; width: 2px; height: 20px; background: var(--tt-line); }
+.tt-link::after {
+  content: ""; width: 0; height: 0; margin-bottom: 2px;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--tt-line);
+}
+.tt-link > * { order: 2; }
+
+.tt-node {
+  position: relative; width: 168px; min-height: 96px; padding: 10px; border-radius: var(--radius-sm);
+  background: var(--tt-color); color: #252927; box-shadow: var(--sticky-shadow); cursor: grab; user-select: none;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+}
+.tt-node:hover { outline: 2px solid var(--accent); }
+.tt-node-title { font-size: 13px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.tt-node-due {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 11px; font-weight: 700;
+  padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.65);
+}
+.tt-node.is-soon .tt-node-due { background: #fff3bf; }
+.tt-node.is-overdue .tt-node-due { background: #b3261e; color: #fff; }
+.tt-node.is-done { opacity: 0.65; }
+.tt-node.is-done .tt-node-title { text-decoration: line-through; }
+.tt-done {
+  position: absolute; right: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ok); color: var(--on-accent); box-shadow: var(--shadow-sm);
+}
+.tt-add {
+  display: grid; place-items: center; width: 36px; height: 28px; border: 1.5px dashed var(--border); border-radius: var(--radius-sm);
+  background: var(--widget-bg); color: var(--text-2); cursor: pointer; opacity: 0.7;
+}
+.tt-add:hover { opacity: 1; color: var(--accent); border-color: var(--accent); }

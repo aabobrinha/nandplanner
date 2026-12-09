@@ -13,6 +13,7 @@ function startsOn(ev: CalEvent, day: string): boolean {
   if (day < ev.date) return false;
   if (ev.repeatUntil && day > ev.repeatUntil) return false;
   if (ev.exceptions?.includes(day)) return false;
+  if (inPause(ev, day)) return false;
   const repeat = ev.repeat ?? "none";
   if (repeat === "none") return day === ev.date;
   const d = parseDay(day);
@@ -32,6 +33,11 @@ function startsOn(ev: CalEvent, day: string): boolean {
     }
   }
   return false;
+}
+
+/** Dia dentro de umas férias/pausa do evento (igual a `skipped` no agendador em Rust). */
+export function inPause(ev: CalEvent, day: string): boolean {
+  return !!ev.pauses?.some((p) => day >= p.from && day <= p.to);
 }
 
 /** O evento acontece neste dia? (considera repetição e eventos de vários dias) */

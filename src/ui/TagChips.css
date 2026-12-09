@@ -1,0 +1,15 @@
+/* uma tag e, embaixo dela (quando marcada), as subtags */
+.np-tagsel {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.np-tagsel-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+}

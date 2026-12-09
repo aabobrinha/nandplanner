@@ -1,12 +1,15 @@
 // Barra de ferramentas lateral. As ferramentas podem ser arrastadas direto pro quadro.
-import { Tool, useBoard } from "../store/board";
+import { ReactNode, useState } from "react";
+import { makeElement, Tool, useBoard } from "../store/board";
 import { useUi } from "../store/ui";
-import { fitAll, zoomBy, zoomAt, viewport } from "../canvas/ops";
+import { fitAll, zoomBy, zoomAt, viewport, viewportCenterWorld } from "../canvas/ops";
+import { CanvasElement, EMPTY_FILTERS } from "../types";
+import { Icon, IconName } from "./Icon";
 
-const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
+const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
   { id: "select", icon: "⬉", label: "Selecionar", key: "V" },
-  { id: "hand", icon: "✋", label: "Mão", key: "H" },
-  { id: "sticky", icon: "🟨", label: "Post-it", key: "N" },
+  { id: "hand", icon: <Icon name="hand" size={20} />, label: "Mão", key: "H" },
+  { id: "sticky", icon: <Icon name="sticky" size={20} />, label: "Post-it", key: "N" },
   { id: "text", icon: "T", label: "Texto", key: "T" },
   { id: "shape", icon: "◻", label: "Forma", key: "S" },
   { id: "arrow", icon: "↗", label: "Seta", key: "L" },
@@ -14,11 +17,28 @@ const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
   { id: "eraser", icon: "⌫", label: "Borracha", key: "E" },
   { id: "frame", icon: "⬚", label: "Frame", key: "F" },
   { id: "table", icon: "▦", label: "Tabela", key: "" },
-  { id: "image", icon: "🖼", label: "Imagem", key: "I" },
+  { id: "image", icon: <Icon name="image" size={20} />, label: "Imagem", key: "I" },
 ];
 
-export const STICKY_COLORS = ["#ffe670", "#ff9f9f", "#79e08f", "#c2b5ff", "#8fd3ff", "#ffc078", "#f5f5f5"];
-export const PEN_COLORS = ["#1f1f1f", "#e03131", "#2f9e44", "#1971c2", "#9c36b5", "#f08c00", "#ffffff"];
+const WIDGETS: { icon: IconName; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" }[] = [
+  { type: "kanban", icon: "kanban", label: "Kanban", make: () => [1400, 820, { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true }] },
+  { type: "weekly", icon: "week", label: "Planner semanal", make: () => [1400, 560, { weekOffset: 0, title: "Planner semanal" }] },
+  { type: "calendar", icon: "calendar", label: "Calendário", make: () => [900, 820, { monthOffset: 0, title: "Calendário" }] },
+  { type: "taskTree", icon: "tree", label: "Árvore de tarefas", make: () => [1600, 900, { title: "Árvore de tarefas", tagIds: [], showDone: false }] },
+];
+
+function insertWidget(w: (typeof WIDGETS)[number]) {
+  const b = useBoard.getState();
+  if (!b.boardId) return;
+  const [width, height, data] = w.make();
+  const c = viewportCenterWorld();
+  const el = makeElement(w.type, c.x - width / 2, c.y - height / 2, width, height, data as never);
+  b.add([el]);
+  b.select([el.id]);
+}
+
+export const STICKY_COLORS = ["#ffe670", "#ff9f9f", "#79e08f", "#c2b5ff", "#8fd3ff", "#ffc078", "#ddebe2", "#f5f5f5"];
+export const PEN_COLORS = ["#252927", "#e03131", "#2f9e44", "#1971c2", "#9c36b5", "#f08c00", "#ffffff"];
 
 export function Toolbar() {
   const tool = useBoard((s) => s.tool);
@@ -26,6 +46,7 @@ export function Toolbar() {
   const zoom = useBoard((s) => s.camera.zoom);
   const set = useBoard.getState().setTool;
   const setOpt = useBoard.getState().setToolOption;
+  const [widgetsOpen, setWidgetsOpen] = useState(false);
 
   return (
     <>
@@ -46,10 +67,30 @@ export function Toolbar() {
           </button>
         ))}
         <div className="np-toolbar-sep" />
+        <button className={`np-tool${widgetsOpen ? " is-active" : ""}`} title="Inserir widget" onClick={() => setWidgetsOpen(!widgetsOpen)}>
+          <Icon name="widgets" size={20} />
+        </button>
         <button className="np-tool" title="Lembretes" onClick={() => useUi.getState().setPanel("reminders")}>
-          ⏰
+          <Icon name="alarm" size={20} />
         </button>
       </div>
+
+      {widgetsOpen && (
+        <div className="np-tool-options np-widget-menu np-overlay-ui">
+          {WIDGETS.map((w) => (
+            <button
+              key={w.type}
+              className="np-btn"
+              onClick={() => {
+                insertWidget(w);
+                setWidgetsOpen(false);
+              }}
+            >
+              <Icon name={w.icon} /> {w.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* opções da ferramenta */}
       {tool === "sticky" && (

@@ -19,6 +19,7 @@ import {
 import { AlignMode, alignSelection, distributeSelection } from "../canvas/align";
 import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../types";
 import { ColorPicker } from "./ColorPicker";
+import { Icon } from "./Icon";
 import "./FloatingBar.css";
 
 const st = () => useBoard.getState();
@@ -379,7 +380,7 @@ export function FloatingBar() {
   const allLocked = els.every((e) => e.locked);
   const common: ReactNode[] = [
     <button key="dup" className="np-fb-btn" title="Duplicar (Ctrl+D)" onClick={duplicateSelection}>⧉</button>,
-    <button key="lock" className={`np-fb-btn${allLocked ? " is-on" : ""}`} title={allLocked ? "Destravar" : "Travar"} onClick={toggleLock}>{allLocked ? "🔒" : "🔓"}</button>,
+    <button key="lock" className={`np-fb-btn${allLocked ? " is-on" : ""}`} title={allLocked ? "Destravar" : "Travar"} onClick={toggleLock}><Icon name={allLocked ? "lock" : "unlock"} /></button>,
     <button
       key="rem"
       className="np-fb-btn"
@@ -390,7 +391,7 @@ export function FloatingBar() {
         useUi.getState().openReminder({ target, title: elementTitle(el) || undefined });
       }}
     >
-      ⏰
+      <Icon name="alarm" />
     </button>,
     pop(
       "more",
@@ -459,7 +460,7 @@ export function FloatingBar() {
 
   sections.push(common);
   sections.push([
-    <button key="del" className="np-fb-btn danger" title="Excluir (Del)" onClick={deleteSelection}>🗑</button>,
+    <button key="del" className="np-fb-btn danger" title="Excluir (Del)" onClick={deleteSelection}><Icon name="trash" /></button>,
   ]);
 
   return (

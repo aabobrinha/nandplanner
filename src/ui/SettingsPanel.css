@@ -28,6 +28,10 @@
 }
 .sp-seg button {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: none;
   background: transparent;
   color: var(--text);
@@ -38,13 +42,13 @@
 }
 .sp-seg button.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .sp-btn {
   border: 1px solid var(--border);
   background: var(--panel-2);
   color: var(--text);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 600;
@@ -126,4 +130,38 @@
   font-size: 12px;
   color: var(--text-2);
   line-height: 1.4;
+}
+.sp-tag-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sp-tag.is-sub {
+  margin-left: 24px;
+  padding: 4px 6px;
+  position: relative;
+}
+.sp-tag.is-sub::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: -6px;
+  width: 10px;
+  height: 22px;
+  border-left: 1.5px solid var(--line);
+  border-bottom: 1.5px solid var(--line);
+  border-bottom-left-radius: 4px;
+}
+.sp-about {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sp-about .np-brand-symbol {
+  color: var(--accent);
+}
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }

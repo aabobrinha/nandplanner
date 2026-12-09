@@ -10,6 +10,7 @@ import { parseDateTime } from "../lib/dates";
 import { ID } from "../types";
 import { ColorPicker } from "./ColorPicker";
 import "./BoardsPanel.css";
+import { Icon } from "./Icon";
 
 function friendly(s: string): string {
   try {
@@ -141,7 +142,7 @@ export function BoardsPanel() {
                 </button>
                 {!isHome && (
                   <button className="np-icon-btn" title="Excluir quadro" onClick={() => remove(b.id)}>
-                    🗑
+                    <Icon name="trash" />
                   </button>
                 )}
                 {!isCurrent && currentId && (

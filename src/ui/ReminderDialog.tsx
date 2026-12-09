@@ -8,6 +8,7 @@ import { nowDateTime, toDateTime } from "../lib/dates";
 import type { Repeat, ReminderTarget } from "../types";
 import { REPEAT_LABEL, friendlyTime } from "./RemindersPanel";
 import "./reminders.css";
+import { Icon, IconName } from "./Icon";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 const DAY_CHOICES = [0, 1, 2, 3, 7];
@@ -96,9 +97,9 @@ function Dialog() {
       soundId: soundId || null,
     });
 
-  const toggle = (on: boolean, set: (v: boolean) => void, icon: string, label: string) => (
+  const toggle = (on: boolean, set: (v: boolean) => void, icon: IconName, label: string) => (
     <button type="button" className={`rem-tog${on ? " on" : ""}`} onClick={() => set(!on)}>
-      <span className="ic">{icon}</span>
+      <Icon name={icon} size={22} className="ic" />
       {label}
     </button>
   );
@@ -201,9 +202,9 @@ function Dialog() {
           </label>
 
           <div className="rem-toggles">
-            {toggle(notify, setNotify, "🔔", "Notificação")}
-            {toggle(fullscreen, setFullscreen, "🖥️", "Tela cheia")}
-            {toggle(sound, setSound, "🔊", "Som")}
+            {toggle(notify, setNotify, "bell", "Notificação")}
+            {toggle(fullscreen, setFullscreen, "monitor", "Tela cheia")}
+            {toggle(sound, setSound, "volume", "Som")}
           </div>
 
           {sound && (

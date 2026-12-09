@@ -7,6 +7,10 @@ import { fitFontSize } from "../../lib/fitText";
 import { EditableText } from "../EditableText";
 import { ElementOf } from "../../types";
 
+/** Preto padrão do canvas acompanha o tema (no escuro vira claro); cores escolhidas ficam como estão. */
+const AUTO_INK = new Set(["#1f1f1f", "#2b2b2b", "#252927", "#000", "#000000"]);
+export const inkColor = (c?: string | null) => (!c || AUTO_INK.has(c.toLowerCase()) ? "var(--ink)" : c);
+
 /** Edição com estado local: só grava no fim (um passo de desfazer). */
 function useDraftText(id: string, initial: string, editing: boolean) {
   const [draft, setDraft] = useState(initial);
@@ -51,7 +55,7 @@ export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"tex
   const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
   const style = {
     fontSize: el.data.fontSize,
-    color: el.data.color,
+    color: inkColor(el.data.color),
     fontWeight: el.data.bold ? 800 : 400,
     fontStyle: el.data.italic ? "italic" : "normal",
     textAlign: el.data.align ?? "left",
@@ -124,7 +128,7 @@ export function inkPath(points: number[][], size: number): string {
 export const Ink = memo(function Ink({ el }: { el: ElementOf<"ink"> }) {
   return (
     <svg className="np-ink" width={el.w} height={el.h} style={{ overflow: "visible" }}>
-      <path d={inkPath(el.data.points, el.data.size)} fill={el.data.color} />
+      <path d={inkPath(el.data.points, el.data.size)} fill={inkColor(el.data.color)} />
     </svg>
   );
 });

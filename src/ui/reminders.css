@@ -56,7 +56,7 @@
   font-weight: 700;
   font-size: 13px;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 .rem-seg button.on {
   background: var(--panel);
@@ -102,7 +102,7 @@
   border: 2px solid var(--border);
   background: var(--panel-2);
   color: var(--text-2);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 10px 6px;
   font-weight: 700;
   font-size: 13px;
@@ -111,8 +111,10 @@
   align-items: center;
   gap: 2px;
 }
-.rem-tog .ic {
-  font-size: 20px;
+.rem-icons {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
 }
 .rem-tog.on {
   border-color: var(--accent);
@@ -208,11 +210,11 @@
   width: min(560px, 94vw);
 }
 .alarm-card {
-  background: linear-gradient(135deg, #e03131, #c2255c);
+  background: linear-gradient(135deg, #28664f, #1d4a3a);
   color: #fff;
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: 14px 16px;
-  box-shadow: 0 10px 34px rgba(224, 49, 49, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 10px 34px rgba(40, 102, 79, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
   animation: alarm-pop 0.25s ease-out, alarm-glow 1.6s ease-in-out infinite;
 }
 .alarm-card .t {
@@ -253,7 +255,7 @@
 }
 .alarm-actions button.main {
   background: #fff;
-  color: #c2255c;
+  color: #28664f;
 }
 .alarm-actions .lbl {
   font-size: 12px;
@@ -269,7 +271,7 @@
 }
 @keyframes alarm-glow {
   50% {
-    box-shadow: 0 10px 44px rgba(224, 49, 49, 0.85), 0 2px 6px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 44px rgba(40, 102, 79, 0.75), 0 2px 6px rgba(0, 0, 0, 0.3);
   }
 }
 @keyframes alarm-ring {

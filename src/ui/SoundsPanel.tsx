@@ -8,6 +8,7 @@ import { ALLOWED_SOUND, deleteAsset, importAsset } from "../lib/db";
 import { uid } from "../lib/ids";
 import { nowSeconds } from "../lib/dates";
 import "./reminders.css";
+import { Icon } from "./Icon";
 
 export function SoundsPanel() {
   const panel = useUi((s) => s.panel);
@@ -161,7 +162,7 @@ export function SoundsPanel() {
                   deleteAsset(s.file).catch(console.error);
                 }}
               >
-                🗑
+                <Icon name="trash" />
               </button>
             </div>
           ))}

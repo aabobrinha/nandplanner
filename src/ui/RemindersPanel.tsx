@@ -5,6 +5,7 @@ import { useUi } from "../store/ui";
 import { fmt, parseDateTime } from "../lib/dates";
 import type { Reminder, Repeat } from "../types";
 import "./reminders.css";
+import { Icon } from "./Icon";
 
 export const REPEAT_LABEL: Record<Repeat, string> = {
   none: "Não repetir",
@@ -59,9 +60,11 @@ export function RemindersPanel() {
           <div className="meta">
             <span className="when">{r.enabled && nx ? friendlyTime(nx) : r.lastFired ? `disparou ${friendlyTime(r.lastFired)}` : "—"}</span>
             {r.repeat !== "none" && ` · ${REPEAT_LABEL[r.repeat]}`} · {where}{" "}
-            {r.notify && "🔔"}
-            {r.fullscreen && "🖥️"}
-            {r.sound && "🔊"}
+            <span className="rem-icons">
+              {r.notify && <Icon name="bell" size={13} />}
+              {r.fullscreen && <Icon name="monitor" size={13} />}
+              {r.sound && <Icon name="volume" size={13} />}
+            </span>
           </div>
         </div>
         <input
@@ -84,7 +87,7 @@ export function RemindersPanel() {
             if (confirm(`Excluir o lembrete "${title}"?`)) useData.getState().deleteReminder(r.id);
           }}
         >
-          🗑
+          <Icon name="trash" />
         </button>
       </div>
     );

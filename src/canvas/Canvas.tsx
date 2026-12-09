@@ -140,21 +140,27 @@ export function Canvas() {
   }, [toLocal]);
 
   // ---------- ponteiro ----------
+  const startPan = (e: React.PointerEvent) => {
+    const cam = useBoard.getState().camera;
+    e.preventDefault();
+    gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
+    ref.current!.setPointerCapture(e.pointerId);
+    rerender();
+  };
+  // botão do meio arrasta o quadro mesmo por cima de widgets (fase de captura, antes deles)
+  const onPointerDownCapture = (e: React.PointerEvent) => {
+    if (e.button !== 1 || (e.target as HTMLElement).closest(".np-overlay-ui")) return;
+    e.stopPropagation();
+    startPan(e);
+  };
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui")) return;
     const st = useBoard.getState();
     const w = toWorld(e.clientX, e.clientY);
-    const cam = st.camera;
 
-    // pan: botão do meio, espaço ou ferramenta Mão
-    if (e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"))) {
-      e.preventDefault();
-      gesture.current = { kind: "pan", sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y };
-      ref.current!.setPointerCapture(e.pointerId);
-      rerender();
-      return;
-    }
+    // pan: espaço ou ferramenta Mão (botão do meio: onPointerDownCapture)
+    if (e.button === 0 && (st.spaceDown || st.tool === "hand")) return startPan(e);
     if (e.button !== 0) return;
     if (st.editingId) st.setEditing(null);
 
@@ -712,6 +718,7 @@ export function Canvas() {
       className="np-canvas"
       data-canvas
       style={{ cursor, ...gridStyle }}
+      onPointerDownCapture={onPointerDownCapture}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -825,7 +832,7 @@ function Overlay({
   }
 
   // bolinhas de conexão
-  if (single && !moving && !editing && tool === "select" && !single.locked && !["arrow", "ink", "kanban", "weekly", "calendar", "frame"].includes(single.type) && selRect) {
+  if (single && !moving && !editing && tool === "select" && !single.locked && !["arrow", "ink", "kanban", "weekly", "calendar", "taskTree", "frame"].includes(single.type) && selRect) {
     const off = 22;
     const dots: [string, number, number][] = [
       ["n", selRect.x + selRect.w / 2, selRect.y - off],

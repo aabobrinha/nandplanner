@@ -5,6 +5,7 @@ import { useUi } from "../store/ui";
 import { assetUrl } from "../lib/db";
 import { ElementOf } from "../types";
 import type { ElementProps } from "../canvas/ElementView";
+import { Icon } from "../ui/Icon";
 
 export const Portal = memo(function Portal({ el }: ElementProps<ElementOf<"portal">>) {
   const board = useData((s) => s.boards[el.data.targetBoardId]);
@@ -12,7 +13,7 @@ export const Portal = memo(function Portal({ el }: ElementProps<ElementOf<"porta
   return (
     <div className="np-portal" style={{ borderColor: board.color ?? undefined }}>
       <div className="np-portal-thumb">
-        {board.thumbnail ? <img src={assetUrl(board.thumbnail)} alt="" draggable={false} /> : <span>🗂️</span>}
+        {board.thumbnail ? <img src={assetUrl(board.thumbnail)} alt="" draggable={false} /> : <Icon name="boards" size={48} />}
       </div>
       <div className="np-portal-info">
         <div className="np-portal-name">{board.name}</div>

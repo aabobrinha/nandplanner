@@ -11,7 +11,7 @@ import { Toolbar } from "./ui/Toolbar";
 import { TopBar } from "./ui/TopBar";
 import { DragGhost } from "./ui/DragGhost";
 import { FloatingBar } from "./ui/FloatingBar";
-import { TaskPanel } from "./ui/TaskPanel";
+import { TaskDialog, TaskPanel } from "./ui/TaskPanel";
 import { ReminderDialog } from "./ui/ReminderDialog";
 import { EventDialog } from "./ui/EventDialog";
 import { BoardsPanel } from "./ui/BoardsPanel";
@@ -73,7 +73,7 @@ function MainApp() {
   }, [theme]);
 
   if (error) return <div className="np-fatal">Erro ao iniciar: {error}</div>;
-  if (!ready) return <div className="np-loading">nandplanner</div>;
+  if (!ready) return <div className="np-loading">NandPlanner</div>;
 
   return (
     <div className="np-app">
@@ -82,6 +82,7 @@ function MainApp() {
       <Toolbar />
       <FloatingBar />
       <TaskPanel />
+      <TaskDialog />
       <ReminderDialog />
       <EventDialog />
       <BoardsPanel />

@@ -11,9 +11,11 @@ import {
   CalEvent,
   CanvasElement,
   DEFAULT_SETTINGS,
+  DEFAULT_TASK_REMINDERS,
   EMPTY_FILTERS,
   ID,
   Reminder,
+  ReminderPreset,
   Settings,
   Sound,
   Tag,
@@ -48,7 +50,8 @@ interface DataState {
   deleteBoard(id: ID): Promise<void>;
 
   // tarefas
-  createTask(partial: Partial<Task> & { title: string }): Task;
+  /** Cria a tarefa e os lembretes relativos ao prazo (`reminders`; ausente = padrão do quadro de origem). */
+  createTask(partial: Partial<Task> & { title: string }, reminders?: ReminderPreset[]): Task;
   updateTask(id: ID, patch: Partial<Task>): void;
   deleteTask(id: ID): void;
   moveTask(id: ID, status: TaskStatus, beforeId?: ID | null): void;
@@ -126,7 +129,7 @@ export const useData = create<DataState>((set, get) => ({
   },
 
   // ---------- tarefas ----------
-  createTask(partial) {
+  createTask(partial, reminders) {
     const now = nowSeconds();
     const status = partial.status ?? "backlog";
     const maxOrder = Math.max(0, ...Object.values(get().tasks).filter((t) => t.status === status).map((t) => t.order));
@@ -146,7 +149,28 @@ export const useData = create<DataState>((set, get) => ({
       ...partial,
     };
     set((s) => ({ tasks: { ...s.tasks, [t.id]: t } }));
-    db.put("tasks", [t]).catch(logErr);
+    const presets = reminders ?? boardReminderPresets(t.sourceBoardId);
+    const rems: Reminder[] = presets.map((p) => ({
+      id: uid(),
+      title: "",
+      target: { kind: "task", id: t.id },
+      at: null,
+      relative: { days: p.days, time: p.time },
+      repeat: "none",
+      notify: true,
+      fullscreen: false,
+      sound: true,
+      soundId: null,
+      enabled: true,
+      lastFired: null,
+      snoozedUntil: null,
+      createdAt: now,
+    }));
+    if (rems.length) set((s) => ({ reminders: { ...s.reminders, ...byId(rems) } }));
+    db.put("tasks", [t])
+      .then(() => db.put("reminders", rems))
+      .then(() => (rems.length ? get().reloadReminders() : undefined))
+      .catch(logErr);
     return t;
   },
   updateTask(id, patch) {
@@ -191,6 +215,8 @@ export const useData = create<DataState>((set, get) => ({
           updatedAt: now,
           doneAt: status === "feito" ? cur.doneAt ?? now : null,
         };
+        // ir para "Hoje" (vindo do backlog/fazendo) planeja para hoje: planner e calendário acompanham
+        if (status === "hoje" && cur.status !== "hoje" && cur.status !== "feito") nt.plannedDay = today();
         tasks[id] = nt;
         changed.push(nt);
       } else if (t.order !== order) {
@@ -207,34 +233,36 @@ export const useData = create<DataState>((set, get) => ({
   upsertTag(tag) {
     const cur = tag.id ? get().tags[tag.id] : undefined;
     const t: Tag = {
-      id: tag.id ?? uid(),
       color: "#dddddd",
       order: Object.keys(get().tags).length,
       ...cur,
       ...tag,
+      id: tag.id ?? uid(),
     } as Tag;
     set((s) => ({ tags: { ...s.tags, [t.id]: t } }));
     db.put("tags", [t]).catch(logErr);
     return t;
   },
   deleteTag(id) {
+    // a tag e as subtags dela
+    const ids = [id, ...Object.values(get().tags).filter((t) => t.parentId === id).map((t) => t.id)];
     const tags = { ...get().tags };
-    delete tags[id];
+    ids.forEach((x) => delete tags[x]);
     set({ tags });
-    db.delete("tags", [id]).catch(logErr);
-    const affected = Object.values(get().tasks).filter((t) => t.tagIds.includes(id));
-    affected.forEach((t) => get().updateTask(t.id, { tagIds: t.tagIds.filter((x) => x !== id) }));
+    db.delete("tags", ids).catch(logErr);
+    const affected = Object.values(get().tasks).filter((t) => t.tagIds.some((x) => ids.includes(x)));
+    affected.forEach((t) => get().updateTask(t.id, { tagIds: t.tagIds.filter((x) => !ids.includes(x)) }));
   },
 
   // ---------- eventos ----------
   upsertEvent(ev) {
     const cur = ev.id ? get().events[ev.id] : undefined;
     const e: CalEvent = {
-      id: ev.id ?? uid(),
       allDay: true,
       createdAt: nowSeconds(),
       ...cur,
       ...ev,
+      id: ev.id ?? uid(),
     } as CalEvent;
     set((s) => ({ events: { ...s.events, [e.id]: e } }));
     db.put("events", [e]).then(() => syncEventReminder(e)).catch(logErr);
@@ -252,7 +280,6 @@ export const useData = create<DataState>((set, get) => ({
   upsertReminder(r) {
     const cur = r.id ? get().reminders[r.id] : undefined;
     const rem: Reminder = {
-      id: r.id ?? uid(),
       target: { kind: "none" },
       repeat: "none",
       notify: true,
@@ -265,6 +292,7 @@ export const useData = create<DataState>((set, get) => ({
       createdAt: nowSeconds(),
       ...cur,
       ...r,
+      id: r.id ?? uid(),
     } as Reminder;
     // Ao mudar o horário, permite disparar de novo.
     if (cur && (r.at !== undefined || r.relative !== undefined || r.repeat !== undefined)) {
@@ -343,6 +371,12 @@ async function doInit() {
     // Atualiza "próximo disparo" a cada minuto.
     setInterval(() => useData.getState().reloadReminders(), 60_000);
   }
+
+/** Lembretes padrão das tarefas novas de um quadro. */
+export function boardReminderPresets(boardId?: ID | null): ReminderPreset[] {
+  const b = boardId ? useData.getState().boards[boardId] : undefined;
+  return b?.defaultReminders ?? DEFAULT_TASK_REMINDERS;
+}
 
 export const eventReminderId = (eventId: ID) => `evrem-${eventId}`;
 
@@ -457,5 +491,5 @@ async function seedIfEmpty() {
   await db.put("elements", els);
   // tarefa de exemplo
   const icad = Object.values(useData.getState().tags).find((t) => t.name === "ICAD");
-  s.createTask({ title: "Bem-vindo ao nandplanner! Arraste-me para Fazendo", status: "hoje", tagIds: icad ? [icad.id] : [], due: today() });
+  s.createTask({ title: "Bem-vindo ao NandPlanner! Arraste-me para Fazendo", status: "hoje", tagIds: icad ? [icad.id] : [], due: today() }, []);
 }

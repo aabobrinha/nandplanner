@@ -6,6 +6,7 @@ import type { ActiveAlarm } from "../types";
 import { useData } from "../store/data";
 import { goToTarget } from "../App";
 import "./reminders.css";
+import { Icon } from "./Icon";
 
 export function AlarmBanner() {
   const [alarms, setAlarms] = useState<ActiveAlarm[]>([]);
@@ -28,7 +29,7 @@ export function AlarmBanner() {
       {shown.map((a) => (
         <div className="alarm-card" key={a.reminderId}>
           <div className="t">
-            <span className="bell">🔔</span>
+            <Icon name="bell" size={20} className="bell" />
             <span>{a.title}</span>
           </div>
           {a.body && <div className="b">{a.body}</div>}

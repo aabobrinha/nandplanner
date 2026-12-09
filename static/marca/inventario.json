@@ -1,0 +1,590 @@
+[
+  {
+    "arquivo": "README.md",
+    "bytes": 1580
+  },
+  {
+    "arquivo": "icones/app-claro-1024.png",
+    "bytes": 51994
+  },
+  {
+    "arquivo": "icones/app-claro-128.png",
+    "bytes": 5900
+  },
+  {
+    "arquivo": "icones/app-claro-16.png",
+    "bytes": 703
+  },
+  {
+    "arquivo": "icones/app-claro-180.png",
+    "bytes": 8233
+  },
+  {
+    "arquivo": "icones/app-claro-192.png",
+    "bytes": 8918
+  },
+  {
+    "arquivo": "icones/app-claro-24.png",
+    "bytes": 1130
+  },
+  {
+    "arquivo": "icones/app-claro-256.png",
+    "bytes": 11946
+  },
+  {
+    "arquivo": "icones/app-claro-32.png",
+    "bytes": 1546
+  },
+  {
+    "arquivo": "icones/app-claro-48.png",
+    "bytes": 2270
+  },
+  {
+    "arquivo": "icones/app-claro-512.png",
+    "bytes": 24310
+  },
+  {
+    "arquivo": "icones/app-claro-64.png",
+    "bytes": 2974
+  },
+  {
+    "arquivo": "icones/app-claro.svg",
+    "bytes": 558
+  },
+  {
+    "arquivo": "icones/app-grafite-1024.png",
+    "bytes": 47553
+  },
+  {
+    "arquivo": "icones/app-grafite-128.png",
+    "bytes": 5425
+  },
+  {
+    "arquivo": "icones/app-grafite-16.png",
+    "bytes": 680
+  },
+  {
+    "arquivo": "icones/app-grafite-180.png",
+    "bytes": 7539
+  },
+  {
+    "arquivo": "icones/app-grafite-192.png",
+    "bytes": 8066
+  },
+  {
+    "arquivo": "icones/app-grafite-24.png",
+    "bytes": 1074
+  },
+  {
+    "arquivo": "icones/app-grafite-256.png",
+    "bytes": 10867
+  },
+  {
+    "arquivo": "icones/app-grafite-32.png",
+    "bytes": 1470
+  },
+  {
+    "arquivo": "icones/app-grafite-48.png",
+    "bytes": 2095
+  },
+  {
+    "arquivo": "icones/app-grafite-512.png",
+    "bytes": 22261
+  },
+  {
+    "arquivo": "icones/app-grafite-64.png",
+    "bytes": 2745
+  },
+  {
+    "arquivo": "icones/app-grafite.svg",
+    "bytes": 558
+  },
+  {
+    "arquivo": "icones/app-maskable-512.png",
+    "bytes": 11582
+  },
+  {
+    "arquivo": "icones/app-quadrado-1024.png",
+    "bytes": 28697
+  },
+  {
+    "arquivo": "icones/app-quadrado-192.png",
+    "bytes": 5059
+  },
+  {
+    "arquivo": "icones/app-quadrado-512.png",
+    "bytes": 13449
+  },
+  {
+    "arquivo": "icones/app-quadrado.svg",
+    "bytes": 557
+  },
+  {
+    "arquivo": "icones/app-verde-1024.png",
+    "bytes": 50854
+  },
+  {
+    "arquivo": "icones/app-verde-128.png",
+    "bytes": 5793
+  },
+  {
+    "arquivo": "icones/app-verde-16.png",
+    "bytes": 705
+  },
+  {
+    "arquivo": "icones/app-verde-180.png",
+    "bytes": 8074
+  },
+  {
+    "arquivo": "icones/app-verde-192.png",
+    "bytes": 8687
+  },
+  {
+    "arquivo": "icones/app-verde-24.png",
+    "bytes": 1119
+  },
+  {
+    "arquivo": "icones/app-verde-256.png",
+    "bytes": 11641
+  },
+  {
+    "arquivo": "icones/app-verde-32.png",
+    "bytes": 1541
+  },
+  {
+    "arquivo": "icones/app-verde-48.png",
+    "bytes": 2197
+  },
+  {
+    "arquivo": "icones/app-verde-512.png",
+    "bytes": 23678
+  },
+  {
+    "arquivo": "icones/app-verde-64.png",
+    "bytes": 2896
+  },
+  {
+    "arquivo": "icones/app-verde.svg",
+    "bytes": 558
+  },
+  {
+    "arquivo": "icones/favicon.ico",
+    "bytes": 24634
+  },
+  {
+    "arquivo": "logos/logo-branco-1024.png",
+    "bytes": 21760
+  },
+  {
+    "arquivo": "logos/logo-branco-2048.png",
+    "bytes": 46374
+  },
+  {
+    "arquivo": "logos/logo-branco-256.png",
+    "bytes": 5205
+  },
+  {
+    "arquivo": "logos/logo-branco-512.png",
+    "bytes": 11387
+  },
+  {
+    "arquivo": "logos/logo-branco.svg",
+    "bytes": 8208
+  },
+  {
+    "arquivo": "logos/logo-cinza-1024.png",
+    "bytes": 31048
+  },
+  {
+    "arquivo": "logos/logo-cinza-2048.png",
+    "bytes": 66279
+  },
+  {
+    "arquivo": "logos/logo-cinza-256.png",
+    "bytes": 8139
+  },
+  {
+    "arquivo": "logos/logo-cinza-512.png",
+    "bytes": 16952
+  },
+  {
+    "arquivo": "logos/logo-cinza.svg",
+    "bytes": 8208
+  },
+  {
+    "arquivo": "logos/logo-grafite-1024.png",
+    "bytes": 30902
+  },
+  {
+    "arquivo": "logos/logo-grafite-2048.png",
+    "bytes": 64862
+  },
+  {
+    "arquivo": "logos/logo-grafite-256.png",
+    "bytes": 7825
+  },
+  {
+    "arquivo": "logos/logo-grafite-512.png",
+    "bytes": 16758
+  },
+  {
+    "arquivo": "logos/logo-grafite.svg",
+    "bytes": 8208
+  },
+  {
+    "arquivo": "logos/logo-preto-1024.png",
+    "bytes": 19760
+  },
+  {
+    "arquivo": "logos/logo-preto-2048.png",
+    "bytes": 42294
+  },
+  {
+    "arquivo": "logos/logo-preto-256.png",
+    "bytes": 4699
+  },
+  {
+    "arquivo": "logos/logo-preto-512.png",
+    "bytes": 10121
+  },
+  {
+    "arquivo": "logos/logo-preto.svg",
+    "bytes": 8208
+  },
+  {
+    "arquivo": "logos/logo-verde-1024.png",
+    "bytes": 34617
+  },
+  {
+    "arquivo": "logos/logo-verde-2048.png",
+    "bytes": 72864
+  },
+  {
+    "arquivo": "logos/logo-verde-256.png",
+    "bytes": 8845
+  },
+  {
+    "arquivo": "logos/logo-verde-512.png",
+    "bytes": 18909
+  },
+  {
+    "arquivo": "logos/logo-verde.svg",
+    "bytes": 8208
+  },
+  {
+    "arquivo": "logos/simbolo-branco-1024.png",
+    "bytes": 29358
+  },
+  {
+    "arquivo": "logos/simbolo-branco-128.png",
+    "bytes": 3247
+  },
+  {
+    "arquivo": "logos/simbolo-branco-24.png",
+    "bytes": 642
+  },
+  {
+    "arquivo": "logos/simbolo-branco-256.png",
+    "bytes": 6675
+  },
+  {
+    "arquivo": "logos/simbolo-branco-48.png",
+    "bytes": 1292
+  },
+  {
+    "arquivo": "logos/simbolo-branco-512.png",
+    "bytes": 13695
+  },
+  {
+    "arquivo": "logos/simbolo-branco.svg",
+    "bytes": 488
+  },
+  {
+    "arquivo": "logos/simbolo-cinza-1024.png",
+    "bytes": 39802
+  },
+  {
+    "arquivo": "logos/simbolo-cinza-128.png",
+    "bytes": 4889
+  },
+  {
+    "arquivo": "logos/simbolo-cinza-24.png",
+    "bytes": 976
+  },
+  {
+    "arquivo": "logos/simbolo-cinza-256.png",
+    "bytes": 9157
+  },
+  {
+    "arquivo": "logos/simbolo-cinza-48.png",
+    "bytes": 1950
+  },
+  {
+    "arquivo": "logos/simbolo-cinza-512.png",
+    "bytes": 18900
+  },
+  {
+    "arquivo": "logos/simbolo-cinza.svg",
+    "bytes": 488
+  },
+  {
+    "arquivo": "logos/simbolo-grafite-1024.png",
+    "bytes": 38191
+  },
+  {
+    "arquivo": "logos/simbolo-grafite-128.png",
+    "bytes": 4663
+  },
+  {
+    "arquivo": "logos/simbolo-grafite-24.png",
+    "bytes": 920
+  },
+  {
+    "arquivo": "logos/simbolo-grafite-256.png",
+    "bytes": 8941
+  },
+  {
+    "arquivo": "logos/simbolo-grafite-48.png",
+    "bytes": 1864
+  },
+  {
+    "arquivo": "logos/simbolo-grafite-512.png",
+    "bytes": 17988
+  },
+  {
+    "arquivo": "logos/simbolo-grafite.svg",
+    "bytes": 488
+  },
+  {
+    "arquivo": "logos/simbolo-preto-1024.png",
+    "bytes": 26694
+  },
+  {
+    "arquivo": "logos/simbolo-preto-128.png",
+    "bytes": 2892
+  },
+  {
+    "arquivo": "logos/simbolo-preto-24.png",
+    "bytes": 564
+  },
+  {
+    "arquivo": "logos/simbolo-preto-256.png",
+    "bytes": 5676
+  },
+  {
+    "arquivo": "logos/simbolo-preto-48.png",
+    "bytes": 1156
+  },
+  {
+    "arquivo": "logos/simbolo-preto-512.png",
+    "bytes": 11898
+  },
+  {
+    "arquivo": "logos/simbolo-preto.svg",
+    "bytes": 488
+  },
+  {
+    "arquivo": "logos/simbolo-verde-1024.png",
+    "bytes": 42253
+  },
+  {
+    "arquivo": "logos/simbolo-verde-128.png",
+    "bytes": 5264
+  },
+  {
+    "arquivo": "logos/simbolo-verde-24.png",
+    "bytes": 1018
+  },
+  {
+    "arquivo": "logos/simbolo-verde-256.png",
+    "bytes": 9908
+  },
+  {
+    "arquivo": "logos/simbolo-verde-48.png",
+    "bytes": 2054
+  },
+  {
+    "arquivo": "logos/simbolo-verde-512.png",
+    "bytes": 20063
+  },
+  {
+    "arquivo": "logos/simbolo-verde.svg",
+    "bytes": 488
+  },
+  {
+    "arquivo": "logos/wordmark-branco-1024.png",
+    "bytes": 23047
+  },
+  {
+    "arquivo": "logos/wordmark-branco-2048.png",
+    "bytes": 49887
+  },
+  {
+    "arquivo": "logos/wordmark-branco-512.png",
+    "bytes": 11595
+  },
+  {
+    "arquivo": "logos/wordmark-branco.svg",
+    "bytes": 7800
+  },
+  {
+    "arquivo": "logos/wordmark-cinza-1024.png",
+    "bytes": 33043
+  },
+  {
+    "arquivo": "logos/wordmark-cinza-2048.png",
+    "bytes": 69066
+  },
+  {
+    "arquivo": "logos/wordmark-cinza-512.png",
+    "bytes": 17152
+  },
+  {
+    "arquivo": "logos/wordmark-cinza.svg",
+    "bytes": 7800
+  },
+  {
+    "arquivo": "logos/wordmark-grafite-1024.png",
+    "bytes": 32824
+  },
+  {
+    "arquivo": "logos/wordmark-grafite-2048.png",
+    "bytes": 69197
+  },
+  {
+    "arquivo": "logos/wordmark-grafite-512.png",
+    "bytes": 16839
+  },
+  {
+    "arquivo": "logos/wordmark-grafite.svg",
+    "bytes": 7800
+  },
+  {
+    "arquivo": "logos/wordmark-preto-1024.png",
+    "bytes": 21141
+  },
+  {
+    "arquivo": "logos/wordmark-preto-2048.png",
+    "bytes": 45529
+  },
+  {
+    "arquivo": "logos/wordmark-preto-512.png",
+    "bytes": 10502
+  },
+  {
+    "arquivo": "logos/wordmark-preto.svg",
+    "bytes": 7800
+  },
+  {
+    "arquivo": "logos/wordmark-verde-1024.png",
+    "bytes": 36672
+  },
+  {
+    "arquivo": "logos/wordmark-verde-2048.png",
+    "bytes": 77566
+  },
+  {
+    "arquivo": "logos/wordmark-verde-512.png",
+    "bytes": 19169
+  },
+  {
+    "arquivo": "logos/wordmark-verde.svg",
+    "bytes": 7800
+  },
+  {
+    "arquivo": "manual/paginas/pagina-01.png",
+    "bytes": 49022
+  },
+  {
+    "arquivo": "manual/paginas/pagina-02.png",
+    "bytes": 89986
+  },
+  {
+    "arquivo": "manual/paginas/pagina-03.png",
+    "bytes": 93786
+  },
+  {
+    "arquivo": "manual/paginas/pagina-04.png",
+    "bytes": 90733
+  },
+  {
+    "arquivo": "manual/paginas/pagina-05.png",
+    "bytes": 89427
+  },
+  {
+    "arquivo": "manual/paginas/pagina-06.png",
+    "bytes": 77750
+  },
+  {
+    "arquivo": "manual/paginas/pagina-07.png",
+    "bytes": 86793
+  },
+  {
+    "arquivo": "manual/paginas/pagina-08.png",
+    "bytes": 82653
+  },
+  {
+    "arquivo": "manual/paginas/pagina-09.png",
+    "bytes": 89823
+  },
+  {
+    "arquivo": "manual/paginas/pagina-10.png",
+    "bytes": 80310
+  },
+  {
+    "arquivo": "manual/paginas/pagina-11.png",
+    "bytes": 80718
+  },
+  {
+    "arquivo": "manual/paginas/pagina-12.png",
+    "bytes": 103917
+  },
+  {
+    "arquivo": "manual.html",
+    "bytes": 19675
+  },
+  {
+    "arquivo": "manual.pdf",
+    "bytes": 161868
+  },
+  {
+    "arquivo": "referencias/nand-interactive-original.png",
+    "bytes": 57718
+  },
+  {
+    "arquivo": "referencias/nand-interactive-transparente.png",
+    "bytes": 33522
+  },
+  {
+    "arquivo": "referencias/render-original.png",
+    "bytes": 1097390
+  },
+  {
+    "arquivo": "renders/icone-app-claro-render.png",
+    "bytes": 48885
+  },
+  {
+    "arquivo": "renders/icone-app-flat.png",
+    "bytes": 47553
+  },
+  {
+    "arquivo": "renders/icone-app-grafite-render.png",
+    "bytes": 48424
+  },
+  {
+    "arquivo": "renders/icone-app-render.png",
+    "bytes": 48424
+  },
+  {
+    "arquivo": "renders/icone-app-verde-render.png",
+    "bytes": 49283
+  },
+  {
+    "arquivo": "tokens/marca.css",
+    "bytes": 384
+  },
+  {
+    "arquivo": "tokens/tokens.json",
+    "bytes": 682
+  }
+]

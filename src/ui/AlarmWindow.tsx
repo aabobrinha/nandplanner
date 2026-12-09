@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ActiveAlarm } from "../types";
 import "./AlarmWindow.css";
+import { Icon } from "./Icon";
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
@@ -52,7 +53,7 @@ export function AlarmWindow() {
 
   return (
     <div className="alarmwin">
-      <div className="aw-bell">⏰</div>
+      <div className="aw-bell"><Icon name="alarm" size={96} /></div>
       <div className="aw-clock">{hhmm(now)}</div>
       <div className="aw-list">
         {alarms.map((a) => (
@@ -68,7 +69,7 @@ export function AlarmWindow() {
                   Adiar {m} min
                 </button>
               ))}
-              <button onClick={() => open(a)}>Abrir no nandplanner</button>
+              <button onClick={() => open(a)}>Abrir no NandPlanner</button>
             </div>
           </div>
         ))}

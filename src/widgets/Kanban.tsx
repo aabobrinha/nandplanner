@@ -1,6 +1,6 @@
 // Widget Kanban no canvas: Fazer (Hoje + Backlog) · Fazendo · Feito.
 // O cabeçalho arrasta o widget; colunas e cartões são interativos (data-interactive).
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
@@ -10,6 +10,7 @@ import { weekLabel } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
 import type { ElementProps } from "../canvas/ElementView";
+import { TagChips } from "../ui/TagChips";
 
 const DUE_OPTIONS: { id: DueFilter; label: string }[] = [
   { id: "all", label: "Qualquer prazo" },
@@ -22,18 +23,14 @@ const DUE_OPTIONS: { id: DueFilter; label: string }[] = [
 ];
 
 function Section({ elId, status, label, tasks, big }: { elId: string; status: TaskStatus; label: string; tasks: Task[]; big?: boolean }) {
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
   const over = useTaskDrag((s) => s.drag?.over === `status:${status}:${elId}`);
   const add = () => {
-    const t = title.trim();
-    if (t) {
-      const f = (useBoard.getState().elements[elId] as ElementOf<"kanban"> | undefined)?.data.filters;
-      // tarefa nova herda a tag filtrada (se só uma)
-      useData.getState().createTask({ title: t, status, tagIds: f && f.tagIds.length === 1 ? [...f.tagIds] : [] });
-    }
-    setTitle("");
-    setAdding(false);
+    const f = (useBoard.getState().elements[elId] as ElementOf<"kanban"> | undefined)?.data.filters;
+    // tarefa nova herda as tags filtradas, se forem de uma tag só (a mãe e/ou subtags dela)
+    const ids = f?.tagIds ?? [];
+    const tags = useData.getState().tags;
+    const roots = new Set(ids.map((id) => tags[id]?.parentId || id));
+    useUi.getState().newTask({ status, tagIds: roots.size === 1 ? [...ids] : [] });
   };
   return (
     <div className={`np-kb-section${over ? " is-over" : ""}${big ? " is-big" : ""}`} data-drop-status={status} data-interactive>
@@ -51,56 +48,23 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
             <TaskCardView task={t} size="sm" />
           </div>
         ))}
-        {adding ? (
-          <input
-            className="np-kb-add-input"
-            autoFocus
-            value={title}
-            placeholder="Título da tarefa"
-            onChange={(e) => setTitle(e.target.value)}
-            onBlur={add}
-            onKeyDown={(e) => {
-              e.stopPropagation();
-              if (e.key === "Enter") add();
-              if (e.key === "Escape") {
-                setTitle("");
-                setAdding(false);
-              }
-            }}
-          />
-        ) : (
-          <button className="np-kb-add" onClick={() => setAdding(true)}>
-            + tarefa
-          </button>
-        )}
+        <button className="np-kb-add" onClick={add}>
+          + tarefa
+        </button>
       </div>
     </div>
   );
 }
 
 function FilterBar({ el }: { el: ElementOf<"kanban"> }) {
-  const tags = useData((s) => s.tags);
   const tasks = useData((s) => s.tasks);
   const f = el.data.filters ?? EMPTY_FILTERS;
   const set = (patch: Partial<TaskFilters>) => useBoard.getState().updateData(el.id, { filters: { ...f, ...patch } } as never);
   const weeks = useMemo(() => [...new Set(Object.values(tasks).map((t) => t.deliveryWeek).filter(Boolean) as string[])].sort(), [tasks]);
-  const sortedTags = Object.values(tags).sort((a, b) => a.order - b.order);
   const n = activeFilterCount(f);
   return (
     <div className="np-kb-filters" data-interactive onPointerDown={(e) => e.stopPropagation()}>
-      {sortedTags.map((t) => {
-        const on = f.tagIds.includes(t.id);
-        return (
-          <button
-            key={t.id}
-            className={`np-filter-tag${on ? " is-on" : ""}`}
-            style={{ background: on ? t.color : undefined, borderColor: t.color }}
-            onClick={() => set({ tagIds: on ? f.tagIds.filter((x) => x !== t.id) : [...f.tagIds, t.id] })}
-          >
-            {t.name}
-          </button>
-        );
-      })}
+      <TagChips value={f.tagIds} onChange={(tagIds) => set({ tagIds })} />
       <select value={f.due} onChange={(e) => set({ due: e.target.value as DueFilter })}>
         {DUE_OPTIONS.map((o) => (
           <option key={o.id} value={o.id}>
@@ -135,13 +99,14 @@ function FilterBar({ el }: { el: ElementOf<"kanban"> }) {
 
 export const Kanban = memo(function Kanban({ el }: ElementProps<ElementOf<"kanban">>) {
   const allTasks = useData((s) => s.tasks);
+  const tags = useData((s) => s.tags);
   const f = el.data.filters ?? EMPTY_FILTERS;
   const by = useMemo(() => {
-    const list = filterTasks(Object.values(allTasks), f).sort((a, b) => a.order - b.order);
+    const list = filterTasks(Object.values(allTasks), f, tags).sort((a, b) => a.order - b.order);
     const out: Record<TaskStatus, Task[]> = { hoje: [], backlog: [], fazendo: [], feito: [] };
     for (const t of list) out[t.status]?.push(t);
     return out;
-  }, [allTasks, f]);
+  }, [allTasks, f, tags]);
 
   return (
     <div className="np-kanban">

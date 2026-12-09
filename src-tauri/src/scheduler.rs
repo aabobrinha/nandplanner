@@ -17,6 +17,45 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 
+/// Registra o AppUserModelID do app no Windows (nome e ícone mostrados nas notificações).
+/// Sem isso, fora do instalador (`tauri dev`) a notificação sai como "Windows PowerShell".
+#[cfg(windows)]
+pub fn register_app_id(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let icon = app.path().app_data_dir()?.join("notification-icon.png");
+    std::fs::write(&icon, include_bytes!("../icons/128x128.png"))?;
+    let key = windows_registry::CURRENT_USER
+        .create(format!(r"Software\Classes\AppUserModelId\{}", app.config().identifier))?;
+    key.set_string("DisplayName", "NandPlanner")?;
+    key.set_string("IconUri", icon.to_string_lossy())?;
+    Ok(())
+}
+
+/// Notificação do sistema; clicar nela abre a janela principal em `target` (quadro/elemento/tarefa).
+/// `silent`: o próprio alarme já toca som.
+pub fn notify(app: &AppHandle, title: &str, body: &str, target: Value, silent: bool) {
+    #[cfg(windows)]
+    {
+        use tauri_winrt_notification::{Sound, Toast};
+        let handle = app.clone();
+        let shown = Toast::new(&app.config().identifier)
+            .title(title)
+            .text1(body)
+            .sound(if silent { None } else { Some(Sound::Default) })
+            .on_activated(move |_| {
+                crate::show_main(&handle);
+                let _ = handle.emit_to("main", "focus-target", target.clone());
+                Ok(())
+            })
+            .show();
+        if shown.is_ok() {
+            return;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (target, silent);
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActiveAlarm {
@@ -173,10 +212,16 @@ fn skipped(rem: &Value, db: &Db, occ: NaiveDateTime) -> bool {
             return true;
         }
     }
-    ev.get("exceptions")
+    let d = day.as_str();
+    let cancelled = ev
+        .get("exceptions")
         .and_then(|x| x.as_array())
-        .map(|a| a.iter().any(|d| d.as_str() == Some(day.as_str())))
-        .unwrap_or(false)
+        .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(d)));
+    // férias: intervalos { from, to } inclusivos (igual a inPause em src/lib/events.ts)
+    let paused = ev.get("pauses").and_then(|x| x.as_array()).is_some_and(|a| {
+        a.iter().any(|p| matches!((s(p, "from"), s(p, "to")), (Some(f), Some(t)) if f <= d && d <= t))
+    });
+    cancelled || paused
 }
 
 fn repeat_of(rem: &Value, db: &Db) -> String {
@@ -299,7 +344,7 @@ pub fn show_alarm_window(app: &AppHandle) {
         return;
     }
     let _ = WebviewWindowBuilder::new(app, "alarm", WebviewUrl::App("index.html#alarm".into()))
-        .title("nandplanner — alarme")
+        .title("NandPlanner — alarme")
         .fullscreen(true)
         .always_on_top(true)
         .decorations(false)
@@ -395,7 +440,8 @@ fn fire(app: &AppHandle, db: &Db, mut rem: Value, occ: NaiveDateTime, snooze: bo
         title = "Lembrete".into();
     }
     let board_id = s(&target, "boardId").map(|x| x.to_string());
-    let notify = b(&rem, "notify");
+    let focus = serde_json::json!({ "boardId": board_id, "elementId": element_id, "taskId": task_id });
+    let notify_on = b(&rem, "notify");
     let fullscreen = b(&rem, "fullscreen");
     let sound = b(&rem, "sound");
 
@@ -416,13 +462,8 @@ fn fire(app: &AppHandle, db: &Db, mut rem: Value, occ: NaiveDateTime, snooze: bo
         });
     }
 
-    if notify {
-        let _ = app
-            .notification()
-            .builder()
-            .title(&title)
-            .body(if body.is_empty() { "nandplanner" } else { &body })
-            .show();
+    if notify_on {
+        notify(app, &title, if body.is_empty() { "NandPlanner" } else { &body }, focus, sound);
     }
     if sound {
         let path = sound_path(app, db, &rem);
@@ -546,5 +587,25 @@ mod event_tests {
         assert!(due_now(&fired, &db, p("2026-12-16T13:31")).is_none());
         // depois de repeatUntil (30/12) não há próxima
         assert_eq!(next_occurrence(&rem, &db, p("2026-12-30T14:00")), None);
+    }
+
+    #[test]
+    fn weekly_meeting_skips_vacation() {
+        let db = temp_db();
+        // toda segunda 10:00; férias de 21/12 a 04/01 pulam 21/12, 28/12 e 04/01
+        let ev = serde_json::json!({
+            "id": "e2", "title": "Daily", "date": "2026-12-14", "allDay": false, "start": "10:00",
+            "repeat": "weekly", "pauses": [{"from": "2026-12-21", "to": "2027-01-04"}]
+        });
+        db.put("events", &[ev]).unwrap();
+        let rem = serde_json::json!({
+            "id": "evrem-e2", "target": {"kind": "event", "id": "e2"}, "eventOffset": 0,
+            "repeat": "weekly", "enabled": true, "createdAt": "2026-12-01T00:00:00"
+        });
+        let p = |s: &str| parse_dt(s).unwrap();
+        assert_eq!(next_occurrence(&rem, &db, p("2026-12-14T11:00")), Some(p("2027-01-11T10:00")));
+        let mut fired = rem.clone();
+        fired["lastFired"] = serde_json::json!("2026-12-14T10:00");
+        assert!(due_now(&fired, &db, p("2026-12-28T10:01")).is_none());
     }
 }

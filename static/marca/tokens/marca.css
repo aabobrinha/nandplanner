@@ -1,0 +1,16 @@
+:root {
+  --nand-grafite: #252927;
+  --nand-nand: #555555;
+  --nand-verde: #28664F;
+  --nand-nevoa: #DDEBE2;
+  --nand-quadro: #F4F5F1;
+  --nand-branco: #FFFFFF;
+  --nand-font: Arimo, Arial, sans-serif;
+  --nand-mono: Cousine, monospace;
+  --nand-space-8: 8px;
+  --nand-space-16: 16px;
+  --nand-space-24: 24px;
+  --nand-space-32: 32px;
+  --nand-radius-sm: 6px;
+  --nand-radius: 8px;
+}

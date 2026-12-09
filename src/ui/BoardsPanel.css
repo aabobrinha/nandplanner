@@ -67,14 +67,14 @@
 }
 .np-board-badge {
   padding: 1px 7px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--panel-2);
   font-weight: 700;
   font-size: 11px;
 }
 .np-board-badge.cur {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .np-board-actions {
   display: flex;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
+import { BrandSymbol, Icon } from "./Icon";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
 
@@ -18,10 +19,10 @@ export function TopBar() {
   return (
     <div className="np-topbar np-overlay-ui">
       <div className="np-topbar-left">
-        <span className="np-logo">nandplanner</span>
-        <button className="np-icon-btn" title="Início" onClick={ui.goHome}>
-          🏠
-        </button>
+        <span className="np-logo">
+          <BrandSymbol size={20} />
+          NandPlanner
+        </span>
         {trail.length > 1 && (
           <button className="np-icon-btn" title="Voltar" onClick={ui.goBack}>
             ←
@@ -81,23 +82,23 @@ export function TopBar() {
           </select>
         )}
         <button className="np-btn" onClick={() => ui.setPanel("boards")}>
-          🗂️ Quadros
+          <Icon name="boards" /> Quadros
         </button>
         <button className="np-icon-btn" title="Lembretes" onClick={() => ui.setPanel("reminders")}>
-          ⏰
+          <Icon name="alarm" />
         </button>
         <button className="np-icon-btn" title="Sons de alarme" onClick={() => ui.setPanel("sounds")}>
-          🔊
+          <Icon name="volume" />
         </button>
         <button
           className="np-icon-btn"
           title={theme === "dark" ? "Tema claro" : "Tema escuro"}
           onClick={() => useData.getState().updateSettings({ theme: theme === "dark" ? "light" : "dark" })}
         >
-          {theme === "dark" ? "☀️" : "🌙"}
+          <Icon name={theme === "dark" ? "sun" : "moon"} />
         </button>
         <button className="np-icon-btn" title="Configurações" onClick={() => ui.setPanel("settings")}>
-          ⚙️
+          <Icon name="settings" />
         </button>
         <button className="np-icon-btn" title="Atalhos (?)" onClick={() => ui.setPanel("help")}>
           ?
