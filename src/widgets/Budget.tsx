@@ -85,7 +85,7 @@ function Lines({ lines, onChange, addLabel, compact }: { lines: BudgetLine[]; on
     <div className={`np-bd-lines${compact ? " is-compact" : ""}`}>
       {lines.map((l, i) => (
         <div key={l.id} className="np-bd-line">
-          <TextInput value={l.label} placeholder="Nome" onCommit={(label) => set(i, { label })} />
+          <TextInput value={l.label} placeholder={compact ? "" : "Nome"} onCommit={(label) => set(i, { label })} />
           <MoneyInput value={l.amount} placeholder={compact ? "—" : "0,00"} onCommit={(amount) => set(i, { amount })} />
           <button data-interactive className="np-bd-x" title="Remover" onClick={() => onChange(lines.filter((_, j) => j !== i))}>
             <X size={12} />
@@ -108,26 +108,25 @@ const DayCell = memo(function DayCell({ elId, period, day, lines, isToday }: { e
     patchPeriod(elId, period.id, (p) => ({ ...p, passedUntil: day.index < p.passedUntil ? day.index : day.index + 1 }));
   const over = day.left < -0.004;
   return (
-    <div className={`np-bd-day${day.passed ? " is-passed" : ""}${isToday ? " is-today" : ""}`} data-interactive>
-      <div className="np-bd-day-head">
-        <span className="np-bd-date">
-          <b>{d.getDate()}</b> {fmt(d, "MMM").replace(".", "")}
-        </span>
-        <button className={`np-bd-pass${day.passed ? " is-on" : ""}`} onClick={togglePassed} title={day.passed ? "Desmarcar (e os dias seguintes)" : "Marcar o dia como encerrado (marca também os anteriores)"}>
-          {day.passed ? (
-            <>
-              <Check size={12} /> Passou
-            </>
-          ) : (
-            "Passou?"
-          )}
-        </button>
+    <div className={`np-bd-day${day.passed ? ` is-passed ${over ? "is-over" : "is-under"}` : ""}${isToday ? " is-today" : ""}`} data-interactive>
+      <div className="np-bd-date">
+        <b>{d.getDate()}</b>
+        <span>{fmt(d, "MMM").replace(".", "")}</span>
+        {isToday && <em>hoje</em>}
       </div>
-      <div className="np-bd-max">máx {money(day.max)}</div>
+      <div className="np-bd-max">máx {num(day.max)} €</div>
+      <button
+        className="np-bd-pass"
+        onClick={togglePassed}
+        title={day.passed ? "Desmarcar (e os dias seguintes)" : "Marcar o dia como encerrado (marca também os anteriores)"}
+      >
+        <span>{day.passed ? "Passou" : "Passou?"}</span>
+        <i className="np-bd-check">{day.passed && <Check size={11} strokeWidth={3} />}</i>
+      </button>
       <Lines lines={lines} onChange={setLines} addLabel="gasto" compact />
       <div className={`np-bd-left${over ? " is-over" : ""}`}>
-        {over ? "passou " : "sobra "}
-        {money(Math.abs(day.left))}
+        {over ? "−" : "+"}
+        {num(Math.abs(day.left))}
       </div>
     </div>
   );
@@ -176,6 +175,27 @@ function Panel({ el, period, s }: { el: BudgetEl; period: BudgetPeriod; s: Retur
   const set = (patch: Partial<BudgetPeriod>) => patchPeriod(el.id, period.id, (p) => ({ ...p, ...patch }));
   return (
     <div className="np-bd-panel" data-interactive data-scroll>
+      <div className="np-bd-kpis">
+        <div className="np-bd-kpi">
+          <span>Utilizável</span>
+          <b>{money(s.usable)}</b>
+        </div>
+        <div className="np-bd-kpi is-max">
+          <span>Máx / dia</span>
+          <b>{money(s.dailyBase)}</b>
+        </div>
+        <div className="np-bd-kpi">
+          <span>Gasto</span>
+          <b>{money(s.spent)}</b>
+        </div>
+        <div className={`np-bd-kpi ${s.saved < 0 ? "is-bad" : "is-good"}`}>
+          <span>Economizado</span>
+          <b>
+            {s.saved < 0 ? "−" : "+"}
+            {money(Math.abs(s.saved))}
+          </b>
+        </div>
+      </div>
       <section>
         <h4>Período</h4>
         <div className="np-bd-field">
@@ -218,11 +238,8 @@ function Panel({ el, period, s }: { el: BudgetEl; period: BudgetPeriod; s: Retur
         <Row label="Total despesas fixas" value={s.fixed} strong />
       </section>
       <section>
-        <Row label="Budget utilizável" value={s.usable} tone="good" strong />
-        <Row label="Gasto máximo / dia" value={s.dailyBase} tone="max" />
-      </section>
-      <section>
         <h4>Resumo</h4>
+        <Row label="Budget utilizável" value={s.usable} />
         <Row label="Total gasto" value={s.spent} />
         <Row label="Sobrou este período" value={s.leftover} tone={s.leftover < 0 ? "bad" : "good"} strong />
         <Row label="Economizado (dias passados)" value={s.saved} tone={s.saved < 0 ? "bad" : undefined} />

@@ -51,83 +51,174 @@
   padding-bottom: 2px;
 }
 
-/* dia */
+/* dia — mesma estrutura da planilha: data, máx, Passou?, linhas, resultado */
 .np-bd-day {
+  --tone: var(--text-2);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 150px;
-  padding: 8px;
+  min-height: 170px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--panel);
+  overflow: hidden;
   cursor: default;
 }
 .np-bd-day.is-out {
   background: transparent;
   border-style: dashed;
-  opacity: 0.45;
+  opacity: 0.4;
 }
-.np-bd-day.is-today {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+.np-bd-date {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 0 3px;
+  line-height: 1;
 }
-.np-bd-day.is-passed {
-  background: var(--panel-2);
+.np-bd-date b {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
-.np-bd-day-head {
+.np-bd-date span {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.np-bd-date em {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.np-bd-max {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+.np-bd-pass {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-}
-.np-bd-date {
-  font-size: 12px;
-  color: var(--text-2);
-  text-transform: capitalize;
-}
-.np-bd-date b {
-  font-size: 17px;
-  color: var(--text);
-  margin-right: 2px;
-}
-.np-bd-pass {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  border: 1px solid var(--border);
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border);
   background: transparent;
   color: var(--text-2);
-  border-radius: 999px;
-  padding: 1px 8px;
+  padding: 4px 8px;
   font: inherit;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 .np-bd-pass:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
 }
-.np-bd-pass.is-on {
-  background: var(--accent);
-  border-color: var(--accent);
+.np-bd-check {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
   color: var(--on-accent);
 }
-.np-bd-max {
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--danger);
+.np-bd-pass:hover .np-bd-check {
+  border-color: var(--accent);
+}
+.np-bd-day .np-bd-lines {
+  gap: 0;
+  padding: 2px 0;
+}
+.np-bd-day .np-bd-line {
+  padding: 0 4px 0 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+.np-bd-day .np-bd-add {
+  margin: 2px 6px;
+  opacity: 0;
+}
+.np-bd-day:hover .np-bd-add {
+  opacity: 1;
 }
 .np-bd-left {
   margin-top: auto;
-  font-size: 12px;
+  padding: 5px 0 6px;
+  text-align: center;
+  font-size: 15px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  border-top: 1px solid var(--border);
+}
+.np-bd-left:not(.is-over) {
   color: var(--ok);
-  text-align: right;
 }
 .np-bd-left.is-over {
   color: var(--danger);
+}
+/* dias ainda abertos: resultado parcial, mais discreto */
+.np-bd-day:not(.is-passed) .np-bd-left {
+  opacity: 0.55;
+  font-size: 13px;
+}
+.np-bd-day.is-today {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* dias que já passaram: faixa colorida no topo, fundo apagado, resultado destacado */
+.np-bd-day.is-passed {
+  --tone: var(--ok);
+  background: var(--panel-2);
+  border-top: 4px solid var(--tone);
+}
+.np-bd-day.is-passed.is-over {
+  --tone: var(--danger);
+}
+.np-bd-day.is-passed .np-bd-date b {
+  color: var(--text-2);
+}
+.np-bd-day.is-passed .np-bd-max {
+  color: var(--text-2);
+  font-weight: 700;
+}
+.np-bd-day.is-passed .np-bd-pass {
+  color: var(--tone);
+}
+.np-bd-day.is-passed .np-bd-check {
+  background: var(--tone);
+  border-color: var(--tone);
+}
+.np-bd-day.is-passed .np-bd-lines {
+  opacity: 0.75;
+}
+.np-bd-day.is-passed .np-bd-money {
+  background: transparent;
+}
+.np-bd-day.is-passed .np-bd-left {
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  color: var(--tone);
+  font-size: 16px;
 }
 
 /* linhas (nome + valor) */
@@ -341,4 +432,39 @@
 }
 .np-bd-history .is-bad {
   color: var(--danger);
+}
+
+/* números-chave no topo do painel */
+.np-bd-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.np-bd-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+.np-bd-kpi span {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+.np-bd-kpi b {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.np-bd-kpi.is-max b,
+.np-bd-kpi.is-bad b {
+  color: var(--danger);
+}
+.np-bd-kpi.is-good b {
+  color: var(--ok);
 }
