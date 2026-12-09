@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# builds copiados para a raiz (acesso fácil, não versionar)
+/nandplanner.exe
+/nandplanner-setup.exe
