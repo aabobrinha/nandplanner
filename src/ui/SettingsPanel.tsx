@@ -4,11 +4,72 @@ import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { Settings } from "../types";
+import { useBoard } from "../store/board";
+import { tagTree } from "../lib/tags";
+import { DEFAULT_TASK_REMINDERS, Settings, Tag } from "../types";
 import "./SettingsPanel.css";
+import { ChevronDown, ChevronUp, Moon, Plus, Sun, Trash2, X } from "lucide-react";
+import { BrandSymbol } from "./BrandSymbol";
+import { ReminderPresetsEditor } from "./TaskPanel";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
-const SWATCHES = ["#ff9f9f", "#ffb86b", "#ffe670", "#79e08f", "#7fd8e6", "#8fb4ff", "#c2b5ff", "#f3a6e0", "#dddddd"];
+const SWATCHES = ["#ff9f9f", "#ffb86b", "#ffe670", "#79e08f", "#7fd8e6", "#8fb4ff", "#c2b5ff", "#f3a6e0", "#ddebe2", "#dddddd"];
+
+/** Uma tag (ou subtag): cor, nome, ordem entre irmãs, excluir. */
+function TagRow({ t, siblings, i, onAddSub }: { t: Tag; siblings: Tag[]; i: number; onAddSub?: () => void }) {
+  const { upsertTag } = useData.getState();
+  const move = (dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= siblings.length) return;
+    // reatribui ordens sequenciais entre as irmãs para evitar empates
+    siblings.forEach((x, k) => {
+      const order = k === i ? j : k === j ? i : k;
+      if (x.order !== order) upsertTag({ id: x.id, name: x.name, order });
+    });
+  };
+  const remove = () => {
+    const subs = Object.values(useData.getState().tags).filter((x) => x.parentId === t.id).length;
+    const msg = subs ? `Excluir a tag "${t.name}" e suas ${subs} subtag(s)? Elas serão removidas das tarefas.` : `Excluir a tag "${t.name}"? Ela será removida das tarefas.`;
+    if (confirm(msg)) useData.getState().deleteTag(t.id);
+  };
+  return (
+    <div className={"sp-tag" + (t.parentId ? " is-sub" : "")}>
+      <input
+        type="color"
+        value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#dddddd"}
+        onChange={(e) => upsertTag({ id: t.id, name: t.name, color: e.target.value })}
+        title="Cor personalizada"
+      />
+      <input className="sp-tag-name" value={t.name} onChange={(e) => upsertTag({ id: t.id, name: e.target.value })} onKeyDown={stop} />
+      <button className="np-icon-btn" disabled={i === 0} onClick={() => move(-1)} title="Subir">
+        <ChevronUp size={16} />
+      </button>
+      <button className="np-icon-btn" disabled={i === siblings.length - 1} onClick={() => move(1)} title="Descer">
+        <ChevronDown size={16} />
+      </button>
+      {onAddSub && (
+        <button className="np-icon-btn" onClick={onAddSub} title="Nova subtag">
+          <Plus size={16} />
+        </button>
+      )}
+      <button className="np-icon-btn" onClick={remove} title={t.parentId ? "Excluir subtag" : "Excluir tag"}>
+        <Trash2 size={18} />
+      </button>
+      {!t.parentId && (
+        <div className="sp-swatches">
+          {SWATCHES.map((c) => (
+            <button
+              key={c}
+              className={"sp-swatch" + (c.toLowerCase() === t.color.toLowerCase() ? " on" : "")}
+              style={{ background: c }}
+              onClick={() => upsertTag({ id: t.id, name: t.name, color: c })}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SettingsPanel() {
   const panel = useUi((s) => s.panel);
@@ -20,6 +81,8 @@ function SettingsBody() {
   const settings = useData((s) => s.settings);
   const sounds = useData((s) => s.sounds);
   const tags = useData((s) => s.tags);
+  const boardId = useBoard((s) => s.boardId);
+  const board = useData((s) => (boardId ? s.boards[boardId] : undefined));
   const set = (p: Partial<Settings>) => useData.getState().updateSettings(p);
   const close = () => useUi.getState().setPanel(null);
 
@@ -44,41 +107,23 @@ function SettingsBody() {
 
   const test = (fullscreen: boolean) =>
     invoke("alarm_test", {
-      title: "Teste do nandplanner",
+      title: "Teste do NandPlanner",
       fullscreen,
       sound: true,
       notify: true,
       soundId: settings.defaultSoundId ?? null,
     }).catch(console.error);
 
-  const sortedTags = useMemo(() => Object.values(tags).sort((a, b) => a.order - b.order), [tags]);
+  const tree = useMemo(() => tagTree(tags), [tags]);
+  const roots = tree.map((n) => n.tag);
   const soundList = useMemo(() => Object.values(sounds).sort((a, b) => a.name.localeCompare(b.name)), [sounds]);
-
-  const moveTag = (i: number, dir: -1 | 1) => {
-    const j = i + dir;
-    if (j < 0 || j >= sortedTags.length) return;
-    const a = sortedTags[i];
-    const b = sortedTags[j];
-    const { upsertTag } = useData.getState();
-    // reatribui ordens sequenciais para evitar empates
-    sortedTags.forEach((t, k) => {
-      const order = k === i ? j : k === j ? i : k;
-      if (t.order !== order) upsertTag({ id: t.id, name: t.name, order });
-    });
-    void a;
-    void b;
-  };
-
-  const removeTag = (id: string, name: string) => {
-    if (confirm(`Excluir a tag "${name}"? Ela será removida das tarefas.`)) useData.getState().deleteTag(id);
-  };
 
   return (
     <div className="np-panel settings-panel" onKeyDown={stop}>
       <div className="np-panel-header">
         <span>Configurações</span>
         <button className="np-icon-btn" onClick={close} title="Fechar">
-          ✕
+          <X size={18} />
         </button>
       </div>
       <div className="np-panel-body">
@@ -86,10 +131,10 @@ function SettingsBody() {
           <h3>Aparência</h3>
           <div className="sp-seg">
             <button className={settings.theme === "light" ? "active" : ""} onClick={() => set({ theme: "light" })}>
-              ☀️ Claro
+              <Sun size={18} /> Claro
             </button>
             <button className={settings.theme === "dark" ? "active" : ""} onClick={() => set({ theme: "dark" })}>
-              🌙 Escuro
+              <Moon size={18} /> Escuro
             </button>
           </div>
         </section>
@@ -161,61 +206,50 @@ function SettingsBody() {
 
         <section className="sp-section">
           <h3>Tags</h3>
-          {sortedTags.map((t, i) => (
-            <div key={t.id} className="sp-tag">
-              <input
-                type="color"
-                value={/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#dddddd"}
-                onChange={(e) => useData.getState().upsertTag({ id: t.id, name: t.name, color: e.target.value })}
-                title="Cor personalizada"
+          <div className="sp-note">Subtags viram os ramos da árvore de tarefas. Filtrar por uma tag inclui as subtags dela.</div>
+          {tree.map(({ tag, children }, i) => (
+            <div key={tag.id} className="sp-tag-group">
+              <TagRow
+                t={tag}
+                siblings={roots}
+                i={i}
+                onAddSub={() => useData.getState().upsertTag({ name: "Nova subtag", color: tag.color, order: children.length, parentId: tag.id })}
               />
-              <input
-                className="sp-tag-name"
-                value={t.name}
-                onChange={(e) => useData.getState().upsertTag({ id: t.id, name: e.target.value })}
-                onKeyDown={stop}
-              />
-              <button className="np-icon-btn" disabled={i === 0} onClick={() => moveTag(i, -1)} title="Subir">
-                ▲
-              </button>
-              <button
-                className="np-icon-btn"
-                disabled={i === sortedTags.length - 1}
-                onClick={() => moveTag(i, 1)}
-                title="Descer"
-              >
-                ▼
-              </button>
-              <button className="np-icon-btn" onClick={() => removeTag(t.id, t.name)} title="Excluir tag">
-                🗑
-              </button>
-              <div className="sp-swatches">
-                {SWATCHES.map((c) => (
-                  <button
-                    key={c}
-                    className={"sp-swatch" + (c.toLowerCase() === t.color.toLowerCase() ? " on" : "")}
-                    style={{ background: c }}
-                    onClick={() => useData.getState().upsertTag({ id: t.id, name: t.name, color: c })}
-                  />
-                ))}
-              </div>
+              {children.map((c, k) => (
+                <TagRow key={c.id} t={c} siblings={children} i={k} />
+              ))}
             </div>
           ))}
           <button
             className="sp-btn"
-            onClick={() =>
-              useData.getState().upsertTag({ name: "Nova tag", color: SWATCHES[sortedTags.length % SWATCHES.length], order: sortedTags.length })
-            }
+            onClick={() => useData.getState().upsertTag({ name: "Nova tag", color: SWATCHES[roots.length % SWATCHES.length], order: roots.length, parentId: null })}
           >
             + Nova tag
           </button>
         </section>
 
+        {board && (
+          <section className="sp-section">
+            <h3>Quadro atual: {board.name}</h3>
+            <div className="sp-note">Lembretes criados junto com cada tarefa nova deste quadro (relativos ao prazo).</div>
+            <ReminderPresetsEditor
+              value={board.defaultReminders ?? DEFAULT_TASK_REMINDERS}
+              onChange={(v) => useData.getState().updateBoard(board.id, { defaultReminders: v })}
+            />
+            {board.defaultReminders && (
+              <button className="sp-link" onClick={() => useData.getState().updateBoard(board.id, { defaultReminders: null })}>
+                Restaurar padrão (3 dias e 1 dia antes)
+              </button>
+            )}
+          </section>
+        )}
+
         <section className="sp-section">
           <h3>Sobre</h3>
           <div className="sp-about">
-            <b>nandplanner</b>
+            <BrandSymbol size={20} /> <b>NandPlanner</b>
           </div>
+          <div className="sp-note">Seu trabalho, no seu espaço. Um produto da Nand Interactive.</div>
           <div className="sp-note">
             Fechar a janela apenas esconde o app na bandeja do sistema, para que os lembretes continuem disparando. Use o
             botão abaixo para encerrar de verdade.

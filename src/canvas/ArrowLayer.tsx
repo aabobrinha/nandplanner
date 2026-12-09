@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import { useBoard } from "../store/board";
 import { ArrowHead, CanvasElement, ElementOf, ID } from "../types";
 import { arrowGeometry, intersects, Pt, Rect, unionRects } from "./geometry";
+import { inkColor } from "./elements/basic";
 import { useTaskRects } from "./taskRects";
 
 function Head({ p, angle, type, color, width }: { p: Pt; angle: number; type: ArrowHead; color: string; width: number }) {
@@ -49,15 +50,15 @@ const ArrowView = memo(function ArrowView({
       <path
         d={g.d}
         fill="none"
-        stroke={d.color}
+        stroke={inkColor(d.color)}
         strokeWidth={d.width}
         strokeDasharray={dashArray(d.dash, d.width)}
         strokeLinecap="round"
         strokeLinejoin="round"
         style={{ pointerEvents: "none" }}
       />
-      <Head p={g.start} angle={g.startAngle} type={d.startHead} color={d.color} width={d.width} />
-      <Head p={g.end} angle={g.endAngle} type={d.endHead} color={d.color} width={d.width} />
+      <Head p={g.start} angle={g.startAngle} type={d.startHead} color={inkColor(d.color)} width={d.width} />
+      <Head p={g.end} angle={g.endAngle} type={d.endHead} color={inkColor(d.color)} width={d.width} />
       {editing ? (
         <foreignObject x={g.mid.x - 100} y={g.mid.y - 18} width={200} height={36}>
           <input
@@ -76,7 +77,7 @@ const ArrowView = memo(function ArrowView({
       ) : d.label ? (
         <foreignObject x={g.mid.x - 120} y={g.mid.y - 16} width={240} height={32} style={{ overflow: "visible" }}>
           <div className="np-arrow-label">
-            <span style={{ color: d.color }}>{d.label}</span>
+            <span style={{ color: inkColor(d.color) }}>{d.label}</span>
           </div>
         </foreignObject>
       ) : null}

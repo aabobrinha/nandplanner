@@ -35,7 +35,7 @@
   border: 1px solid var(--border);
   background: var(--panel-2);
   color: var(--text);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 6px 8px;
   font-size: 14px;
   min-width: 0;
@@ -74,7 +74,7 @@
 }
 .tp-seg button.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .tp-chips {
   display: flex;
@@ -103,6 +103,9 @@
   height: 9px;
   border-radius: 50%;
 }
+.tp-kind {
+  margin-bottom: 8px;
+}
 .tp-quick {
   display: flex;
   flex-wrap: wrap;
@@ -113,7 +116,7 @@
   border: 1px solid var(--border);
   background: var(--panel-2);
   color: var(--text);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 5px 10px;
   font-size: 13px;
   font-weight: 600;
@@ -168,4 +171,36 @@
 .tp-footer .tp-hint {
   text-align: right;
   font-size: 11px;
+}
+.tp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tp-chip.sub {
+  border-width: 1px;
+  font-size: 12px;
+  padding: 2px 8px;
+}
+.tp-chip.sub .tp-dot {
+  width: 7px;
+  height: 7px;
+}
+.tp-num {
+  width: 64px;
+}
+.tp-quick button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tp-wide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.td-modal {
+  width: min(560px, 94vw);
 }

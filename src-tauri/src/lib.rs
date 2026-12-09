@@ -156,8 +156,7 @@ fn reminders_next(db: State<Db>) -> Result<serde_json::Map<String, Value>, Strin
 #[tauri::command]
 fn alarm_test(app: AppHandle, db: State<Db>, title: String, fullscreen: bool, sound: bool, notify: bool, sound_id: Option<String>) {
     if notify {
-        use tauri_plugin_notification::NotificationExt;
-        let _ = app.notification().builder().title(&title).body("Teste de lembrete").show();
+        scheduler::notify(&app, &title, "Teste de lembrete", Value::Null, sound);
     }
     if sound {
         let path = sound_id
@@ -190,7 +189,7 @@ fn alarm_test(app: AppHandle, db: State<Db>, title: String, fullscreen: bool, so
 
 // ---------- janelas ----------
 
-fn show_main(app: &AppHandle) {
+pub(crate) fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -239,15 +238,19 @@ pub fn run() {
             app.manage(AssetsDir(assets));
             app.manage(audio::spawn());
             app.manage(Alarms::default());
+            #[cfg(windows)]
+            if let Err(e) = scheduler::register_app_id(app.handle()) {
+                eprintln!("[nandplanner] não foi possível registrar o nome das notificações: {e}");
+            }
 
             // Bandeja
-            let open = MenuItem::with_id(app, "open", "Abrir nandplanner", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Abrir NandPlanner", true, None::<&str>)?;
             let stop = MenuItem::with_id(app, "stop", "Parar alarmes", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &stop, &quit])?;
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("nandplanner")
+                .tooltip("NandPlanner")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id.as_ref() {

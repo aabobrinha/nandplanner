@@ -19,6 +19,7 @@ import {
 import { AlignMode, alignSelection, distributeSelection } from "../canvas/align";
 import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../types";
 import { ColorPicker } from "./ColorPicker";
+import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, Square, Trash2 } from "lucide-react";
 import "./FloatingBar.css";
 
 const st = () => useBoard.getState();
@@ -231,14 +232,14 @@ export function FloatingBar() {
     const al = text.data.align ?? "left";
     sections.push([
       color("tx-c", text.data.color, (c) => patchType("text", { color: c }), "Cor do texto", "text"),
-      <button key="fs-" className="np-fb-btn" title="Diminuir fonte" onClick={() => step(-1)}>−</button>,
+      <button key="fs-" className="np-fb-btn" title="Diminuir fonte" onClick={() => step(-1)}><Minus size={16} /></button>,
       <span key="fs" className="np-fb-text">{text.data.fontSize}</span>,
-      <button key="fs+" className="np-fb-btn" title="Aumentar fonte" onClick={() => step(1)}>+</button>,
+      <button key="fs+" className="np-fb-btn" title="Aumentar fonte" onClick={() => step(1)}><Plus size={16} /></button>,
       <button key="b" className={`np-fb-btn${text.data.bold ? " is-on" : ""}`} title="Negrito" onClick={() => patchType("text", { bold: !text.data.bold })}><b>B</b></button>,
       <button key="i" className={`np-fb-btn${text.data.italic ? " is-on" : ""}`} title="Itálico" onClick={() => patchType("text", { italic: !text.data.italic })}><i>I</i></button>,
       ...(["left", "center", "right"] as const).map((a) => (
         <button key={a} className={`np-fb-btn${al === a ? " is-on" : ""}`} title={a === "left" ? "Alinhar à esquerda" : a === "center" ? "Centralizar" : "Alinhar à direita"} onClick={() => patchType("text", { align: a })}>
-          {a === "left" ? "⇤" : a === "center" ? "↔" : "⇥"}
+          {a === "left" ? <AlignLeft size={16} /> : a === "center" ? <AlignCenter size={16} /> : <AlignRight size={16} />}
         </button>
       )),
     ]);
@@ -249,12 +250,12 @@ export function FloatingBar() {
     sections.push([
       menu(
         "sh-k",
-        shape.data.shape === "rect" ? "▭" : shape.data.shape === "round" ? "▢" : "◯",
+        shape.data.shape === "rect" ? <RectangleHorizontal size={18} /> : shape.data.shape === "round" ? <Square size={18} /> : <Circle size={18} />,
         "Tipo de forma",
         [
-          { v: "rect" as const, label: "▭ Retângulo" },
-          { v: "round" as const, label: "▢ Arredondado" },
-          { v: "ellipse" as const, label: "◯ Elipse" },
+          { v: "rect" as const, label: <><RectangleHorizontal size={16} /> Retângulo</> },
+          { v: "round" as const, label: <><Square size={16} /> Arredondado</> },
+          { v: "ellipse" as const, label: <><Circle size={16} /> Elipse</> },
         ],
         shape.data.shape,
         (v) => patchType("shape", { shape: v }),
@@ -341,7 +342,7 @@ export function FloatingBar() {
           patchArrow({});
         }}
       >
-        ⇄
+        <ArrowLeftRight size={16} />
       </button>,
       <button key="edt" className="np-fb-btn" title="Editar texto" onClick={() => st().setEditing(arrow.id)}>Aa</button>,
     ]);
@@ -372,8 +373,8 @@ export function FloatingBar() {
   const anyGrouped = els.some((e) => e.groupId);
   const allLocked = els.every((e) => e.locked);
   const common: ReactNode[] = [
-    <button key="dup" className="np-fb-btn" title="Duplicar (Ctrl+D)" onClick={duplicateSelection}>⧉</button>,
-    <button key="lock" className={`np-fb-btn${allLocked ? " is-on" : ""}`} title={allLocked ? "Destravar" : "Travar"} onClick={toggleLock}>{allLocked ? "🔒" : "🔓"}</button>,
+    <button key="dup" className="np-fb-btn" title="Duplicar (Ctrl+D)" onClick={duplicateSelection}><Copy size={18} /></button>,
+    <button key="lock" className={`np-fb-btn${allLocked ? " is-on" : ""}`} title={allLocked ? "Destravar" : "Travar"} onClick={toggleLock}>{allLocked ? <Lock size={18} /> : <LockOpen size={18} />}</button>,
     <button
       key="rem"
       className="np-fb-btn"
@@ -384,11 +385,11 @@ export function FloatingBar() {
         useUi.getState().openReminder({ target, title: elementTitle(el) || undefined });
       }}
     >
-      ⏰
+      <AlarmClock size={18} />
     </button>,
     pop(
       "more",
-      "⋯",
+      <Ellipsis size={18} />,
       "Mais ações",
       (close) => (
         <div className="np-fb-menu">
@@ -436,7 +437,7 @@ export function FloatingBar() {
     sections.push([
       pop(
         "align",
-        "⫴",
+        <AlignHorizontalDistributeCenter size={18} />,
         "Alinhar e distribuir",
         (close) => (
           <div className="np-fb-menu">
@@ -453,7 +454,7 @@ export function FloatingBar() {
 
   sections.push(common);
   sections.push([
-    <button key="del" className="np-fb-btn danger" title="Excluir (Del)" onClick={deleteSelection}>🗑</button>,
+    <button key="del" className="np-fb-btn danger" title="Excluir (Del)" onClick={deleteSelection}><Trash2 size={18} /></button>,
   ]);
 
   return (

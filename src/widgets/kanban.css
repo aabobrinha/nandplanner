@@ -1,13 +1,13 @@
-/* Kanban estilo Miro: sem caixa, colunas separadas por linhas, post-its quadrados */
+/* Kanban: caixa branca como a do calendário, colunas separadas por linhas, post-its quadrados */
 .np-kanban.np-kb-miro {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-  overflow: visible;
+  background: var(--widget-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 .np-kb-miro .np-widget-header {
-  padding: 2px 4px 6px;
+  padding: 12px 16px 8px;
   gap: 10px;
   border-bottom: none;
   flex-wrap: nowrap;
@@ -53,7 +53,7 @@
   color: var(--text);
 }
 .np-kb-miro .np-filter-tag.is-on {
-  color: #1f1f1f;
+  color: #252927;
 }
 .np-kb-miro .np-filter-clear {
   border-radius: 999px;
@@ -62,7 +62,7 @@
   font-size: 11px;
 }
 .np-kb-miro .np-kb-columns {
-  padding: 0;
+  padding: 0 10px 10px;
   gap: 0;
 }
 .np-kb-miro .np-kb-col {
@@ -134,7 +134,7 @@
   height: 100%;
   border-radius: 2px;
   padding: 14px 14px 20px;
-  color: #1f1f1f;
+  color: #252927;
   box-shadow: 0 8px 10px -6px rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
@@ -176,8 +176,8 @@
   width: 18px;
   height: 18px;
   border-radius: 4px;
-  background: #2f9e44;
-  color: #fff;
+  background: var(--ok);
+  color: var(--on-accent);
   display: grid;
   place-items: center;
 }

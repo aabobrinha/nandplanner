@@ -5,7 +5,9 @@ import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { fmt, parseDay, today } from "../lib/dates";
 import { REPEAT_OPTIONS, isRecurring, occurrenceStart } from "../lib/events";
-import type { Repeat } from "../types";
+import { TagChips } from "./TagChips";
+import type { DateRange, Repeat } from "../types";
+import { Ban, Bell, Monitor, TreePalm, Volume2, X } from "lucide-react";
 
 const BEFORE_OPTIONS: { v: number; label: string }[] = [
   { v: 0, label: "Na hora" },
@@ -22,18 +24,21 @@ const SWATCHES = ["#ff9f9f", "#ffb86b", "#ffe670", "#79e08f", "#7fd6e8", "#8fa8f
 
 function Form({ id, date }: { id?: string; date?: string }) {
   const ev = useData((s) => (id ? s.events[id] : undefined));
-  const tags = useData((s) => s.tags);
   const [title, setTitle] = useState(ev?.title ?? "");
   const [day, setDay] = useState(ev?.date ?? date ?? today());
   const [endDate, setEndDate] = useState(ev?.endDate ?? "");
   const [allDay, setAllDay] = useState(ev?.allDay ?? false);
   const [start, setStart] = useState(ev?.start ?? "09:00");
   const [end, setEnd] = useState(ev?.end ?? "10:00");
-  const [tagId, setTagId] = useState(ev?.tagId ?? "");
+  const [tagIds, setTagIds] = useState<string[]>(ev?.tagIds ?? (ev?.tagId ? [ev.tagId] : []));
   const [color, setColor] = useState(ev?.color ?? "");
   const [notes, setNotes] = useState(ev?.notes ?? "");
   const [repeat, setRepeat] = useState<Repeat>(ev?.repeat ?? "none");
   const [repeatUntil, setRepeatUntil] = useState(ev?.repeatUntil ?? "");
+  // férias: intervalos sem ocorrências
+  const [pauses, setPauses] = useState<DateRange[]>(ev?.pauses ?? []);
+  const [pauseFrom, setPauseFrom] = useState("");
+  const [pauseTo, setPauseTo] = useState("");
   const sounds = useData((s) => s.sounds);
   // lembrete antes de cada ocorrência (novo evento: ligado, 30 min antes)
   const [remOn, setRemOn] = useState(ev ? !!ev.reminder : true);
@@ -65,12 +70,14 @@ function Form({ id, date }: { id?: string; date?: string }) {
       allDay,
       start: allDay ? null : start,
       end: allDay ? null : end,
-      tagId: tagId || null,
+      tagIds,
+      tagId: null,
       color: color || null,
       notes,
       repeat,
       repeatUntil: repeat !== "none" && repeatUntil ? repeatUntil : null,
       exceptions: ev?.exceptions ?? [],
+      pauses: repeat !== "none" ? pauses : [],
       reminder:
         remOn && (notify || fullscreen || sound)
           ? { minutesBefore: Math.max(0, Math.round(before)), notify, fullscreen, sound, soundId: soundId || null }
@@ -86,7 +93,7 @@ function Form({ id, date }: { id?: string; date?: string }) {
         <div className="np-ev-body">
           <label className="np-field">
             Título
-            <input autoFocus placeholder="Ex.: Reunião IC" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save() && close()} />
+            <input autoFocus placeholder="Ex.: Reunião de orientação, aula, prova" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save() && close()} />
           </label>
           <div className="np-row">
             <label className="np-field np-ev-grow">
@@ -141,9 +148,44 @@ function Form({ id, date }: { id?: string; date?: string }) {
                   title="Restaurar esta ocorrência"
                   onClick={() => useData.getState().upsertEvent({ ...ev, exceptions: ev.exceptions!.filter((x) => x !== d) })}
                 >
-                  {fmt(parseDay(d), "dd/MM")} ✕
+                  {fmt(parseDay(d), "dd/MM")} <X size={12} />
                 </button>
               ))}
+            </div>
+          )}
+          {repeat !== "none" && (
+            <div className="np-ev-reminder">
+              <strong className="np-ev-sec">
+                <TreePalm size={16} /> Férias / pausas
+              </strong>
+              {pauses.length === 0 && <div className="np-ev-hint">Nenhuma. Nos intervalos de férias o evento não acontece nem lembra.</div>}
+              {pauses.map((p, i) => (
+                <div key={i} className="np-row np-ev-pause">
+                  <span className="np-ev-grow">
+                    {fmt(parseDay(p.from), "dd/MM/yyyy")} – {fmt(parseDay(p.to), "dd/MM/yyyy")}
+                  </span>
+                  <button type="button" className="np-icon-btn" title="Remover férias" onClick={() => setPauses(pauses.filter((_, k) => k !== i))}>
+                    <X size={18} />
+                  </button>
+                </div>
+              ))}
+              <div className="np-row">
+                <input className="np-input np-ev-grow" type="date" value={pauseFrom} onChange={(e) => setPauseFrom(e.target.value)} title="Início das férias" />
+                <span>até</span>
+                <input className="np-input np-ev-grow" type="date" value={pauseTo} min={pauseFrom} onChange={(e) => setPauseTo(e.target.value)} title="Fim das férias" />
+                <button
+                  type="button"
+                  className="np-btn"
+                  disabled={!pauseFrom || !pauseTo || pauseTo < pauseFrom}
+                  onClick={() => {
+                    setPauses([...pauses, { from: pauseFrom, to: pauseTo }].sort((a, b) => a.from.localeCompare(b.from)));
+                    setPauseFrom("");
+                    setPauseTo("");
+                  }}
+                >
+                  Adicionar
+                </button>
+              </div>
             </div>
           )}
           <div className="np-ev-reminder">
@@ -188,13 +230,13 @@ function Form({ id, date }: { id?: string; date?: string }) {
                 {allDay && <div className="np-ev-hint">Evento de dia inteiro: conta a partir das 09:00.</div>}
                 <div className="np-row np-ev-toggles">
                   <label className="np-toggle">
-                    <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> 🔔 Notificação
+                    <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> <Bell size={16} /> Notificação
                   </label>
                   <label className="np-toggle">
-                    <input type="checkbox" checked={fullscreen} onChange={(e) => setFullscreen(e.target.checked)} /> 🖥️ Tela cheia
+                    <input type="checkbox" checked={fullscreen} onChange={(e) => setFullscreen(e.target.checked)} /> <Monitor size={16} /> Tela cheia
                   </label>
                   <label className="np-toggle">
-                    <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} /> 🔊 Som
+                    <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} /> <Volume2 size={16} /> Som
                   </label>
                 </div>
                 {sound && (
@@ -211,24 +253,17 @@ function Form({ id, date }: { id?: string; date?: string }) {
               </>
             )}
           </div>
-          <label className="np-field">
-            Tag
-            <select value={tagId} onChange={(e) => setTagId(e.target.value)}>
-              <option value="">Sem tag</option>
-              {Object.values(tags)
-                .sort((a, b) => a.order - b.order)
-                .map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <div className="np-field">
+            Tags
+            <div className="tp-tags">
+              <TagChips pick value={tagIds} onChange={setTagIds} />
+            </div>
+          </div>
           <div className="np-field">
             Cor
             <div className="np-ev-swatches">
               <button type="button" className={`np-ev-swatch np-ev-none${color === "" ? " is-on" : ""}`} onClick={() => setColor("")} title="Automática">
-                ∅
+                <Ban size={16} />
               </button>
               {SWATCHES.map((c) => (
                 <button key={c} type="button" className={`np-ev-swatch${color === c ? " is-on" : ""}`} style={{ background: c }} onClick={() => setColor(c)} />

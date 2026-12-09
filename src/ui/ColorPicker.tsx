@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import "./ColorPicker.css";
+import { Pipette } from "lucide-react";
 
 export const PALETTE = [
   "#1f1f1f", "#6b6b6b", "#b0b0b0", "#ffffff",
@@ -231,7 +232,7 @@ export function ColorPicker({
         />
         {"EyeDropper" in window && (
           <button className="np-cp-eye" title="Conta-gotas" onClick={eyedrop}>
-            💧
+            <Pipette size={18} />
           </button>
         )}
       </div>

@@ -22,6 +22,8 @@ export interface Board {
   grid: GridMode;
   color?: string;
   thumbnail?: string | null; // nome de arquivo em assets
+  /** lembretes criados com cada tarefa nova deste quadro (null/ausente = DEFAULT_TASK_REMINDERS) */
+  defaultReminders?: ReminderPreset[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -82,6 +84,8 @@ export interface ElementDataMap {
   kanban: { title?: string; filters: TaskFilters; showDone?: boolean };
   weekly: { weekOffset: number; title?: string };
   calendar: { monthOffset: number; title?: string };
+  /** árvore de tarefas: tags no topo, subtags como ramos, tarefas por prazo */
+  taskTree: { title?: string; tagIds: ID[]; showDone?: boolean };
   embed: { kind: "video" | "pdf" | "youtube" | "vimeo" | "link"; src: string; title?: string };
 }
 
@@ -124,7 +128,9 @@ export interface Task {
   tagIds: ID[];
   due?: string | null; // prazo "YYYY-MM-DD"
   dueTime?: string | null; // "HH:MM"
-  deliveryWeek?: string | null; // segunda-feira da semana de entrega "YYYY-MM-DD"
+  dueKind?: "week" | null; // "week" = prazo de semana: `due` guarda o domingo (fim) da semana
+  /** legado: semana de entrega, convertida em prazo de semana ao carregar */
+  deliveryWeek?: string | null;
   plannedDay?: string | null; // dia no planner semanal "YYYY-MM-DD"
   doneAt?: string | null;
   createdAt: string;
@@ -136,7 +142,9 @@ export interface Tag {
   id: ID;
   name: string;
   color: string;
-  order: number;
+  order: number; // ordem entre irmãs
+  /** tag-mãe (subtag); null/ausente = tag de primeiro nível */
+  parentId?: ID | null;
 }
 
 export type DueFilter = "all" | "overdue" | "today" | "week" | "nextWeek" | "noDue" | "range";
@@ -146,11 +154,10 @@ export interface TaskFilters {
   due: DueFilter;
   from?: string | null; // para "range"
   to?: string | null;
-  deliveryWeek?: string | null;
   search?: string;
 }
 
-export const EMPTY_FILTERS: TaskFilters = { tagIds: [], due: "all", from: null, to: null, deliveryWeek: null, search: "" };
+export const EMPTY_FILTERS: TaskFilters = { tagIds: [], due: "all", from: null, to: null, search: "" };
 
 // ---------------- Calendário ----------------
 
@@ -163,6 +170,8 @@ export interface CalEvent {
   end?: string | null;
   allDay: boolean;
   color?: string | null;
+  tagIds?: ID[];
+  /** antigo (uma tag só); lido quando não há tagIds */
   tagId?: ID | null;
   notes?: string;
   createdAt: string;
@@ -172,8 +181,15 @@ export interface CalEvent {
   repeatUntil?: string | null;
   /** ocorrências canceladas ("YYYY-MM-DD") */
   exceptions?: string[];
+  /** férias/pausas: intervalos (inclusive) sem ocorrências */
+  pauses?: DateRange[];
   /** lembrete automático antes de cada ocorrência; null = sem lembrete */
   reminder?: EventReminder | null;
+}
+
+export interface DateRange {
+  from: string; // "YYYY-MM-DD"
+  to: string;
 }
 
 export interface EventReminder {
@@ -213,6 +229,17 @@ export interface Reminder {
   snoozedUntil?: string | null;
   createdAt: string;
 }
+
+/** Lembrete relativo ao prazo: `days` dias antes, às `time`. */
+export interface ReminderPreset {
+  days: number;
+  time: string; // "HH:MM"
+}
+
+export const DEFAULT_TASK_REMINDERS: ReminderPreset[] = [
+  { days: 3, time: "09:00" },
+  { days: 1, time: "09:00" },
+];
 
 export interface ActiveAlarm {
   reminderId: ID;

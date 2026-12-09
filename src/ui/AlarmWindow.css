@@ -10,7 +10,7 @@
   padding: 40px 5vw;
   color: #fff;
   font-family: var(--font);
-  background: radial-gradient(ellipse at 50% 20%, rgba(194, 37, 92, 0.85), rgba(20, 12, 40, 0.96) 70%), rgba(10, 8, 24, 0.96);
+  background: radial-gradient(ellipse at 50% 20%, rgba(40, 102, 79, 0.9), rgba(37, 41, 39, 0.97) 70%), rgba(26, 29, 27, 0.97);
   user-select: none;
 }
 .alarmwin .aw-clock {
@@ -61,7 +61,7 @@
 }
 .alarmwin button {
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: 16px 28px;
   font-size: clamp(16px, 2.6vh, 24px);
   font-weight: 800;
@@ -74,8 +74,11 @@
   background: rgba(255, 255, 255, 0.28);
 }
 .alarmwin button.aw-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: #fff;
-  color: #c2255c;
+  color: #28664f;
 }
 .alarmwin button.aw-main:hover {
   background: #ffe3ec;

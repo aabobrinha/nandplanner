@@ -1,4 +1,5 @@
 // Calcula o maior tamanho de fonte em que o texto cabe na caixa (com quebra de linha).
+import { DependencyList, RefObject, useLayoutEffect } from "react";
 const ctx = document.createElement("canvas").getContext("2d")!;
 const cache = new Map<string, number>();
 
@@ -84,4 +85,30 @@ export function fitFontSize(
   if (cache.size > 2000) cache.clear();
   cache.set(key, r);
   return r;
+}
+
+/**
+ * Diminui a fonte do primeiro filho de `ref` (o texto) até o conteúdo caber na caixa, sem cortar.
+ * Para caixas de tamanho fixo (cartões do kanban, tags da árvore...). Medição real no DOM.
+ */
+export function useShrinkToFit(ref: RefObject<HTMLElement | null>, deps: DependencyList, min = 8) {
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const text = box?.firstElementChild as HTMLElement | null;
+    if (!box || !text) return;
+    const run = () => {
+      text.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(text).fontSize);
+      while ((box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1) && size > min) {
+        size -= 1;
+        text.style.fontSize = size + "px";
+      }
+    };
+    run();
+    document.fonts.ready.then(run); // a fonte (Nunito) pode chegar depois da 1ª medição
+    const ro = new ResizeObserver(run);
+    ro.observe(box);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 }

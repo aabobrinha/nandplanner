@@ -5,6 +5,7 @@ import { useUi } from "../store/ui";
 import { fmt, parseDateTime } from "../lib/dates";
 import type { Reminder, Repeat } from "../types";
 import "./reminders.css";
+import { Bell, Monitor, Pencil, Trash2, Volume2, X } from "lucide-react";
 
 export const REPEAT_LABEL: Record<Repeat, string> = {
   none: "Não repetir",
@@ -59,9 +60,11 @@ export function RemindersPanel() {
           <div className="meta">
             <span className="when">{r.enabled && nx ? friendlyTime(nx) : r.lastFired ? `disparou ${friendlyTime(r.lastFired)}` : "—"}</span>
             {r.repeat !== "none" && ` · ${REPEAT_LABEL[r.repeat]}`} · {where}{" "}
-            {r.notify && "🔔"}
-            {r.fullscreen && "🖥️"}
-            {r.sound && "🔊"}
+            <span className="rem-icons">
+              {r.notify && <Bell size={13} />}
+              {r.fullscreen && <Monitor size={13} />}
+              {r.sound && <Volume2 size={13} />}
+            </span>
           </div>
         </div>
         <input
@@ -75,7 +78,7 @@ export function RemindersPanel() {
               ? useUi.getState().openEvent({ id: r.target.id })
               : useUi.getState().openReminder({ id: r.id })
           }>
-          ✎
+          <Pencil size={16} />
         </button>
         <button
           className="np-icon-btn"
@@ -84,7 +87,7 @@ export function RemindersPanel() {
             if (confirm(`Excluir o lembrete "${title}"?`)) useData.getState().deleteReminder(r.id);
           }}
         >
-          🗑
+          <Trash2 size={18} />
         </button>
       </div>
     );
@@ -95,7 +98,7 @@ export function RemindersPanel() {
       <div className="np-panel-header">
         <span>Lembretes</span>
         <button className="np-icon-btn" onClick={() => useUi.getState().setPanel(null)} title="Fechar">
-          ✕
+          <X size={18} />
         </button>
       </div>
       <div className="np-panel-body">

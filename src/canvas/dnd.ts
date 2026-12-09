@@ -4,6 +4,8 @@
 //   data-drop-status="hoje|backlog|fazendo|feito"  → coluna do kanban (cartões com data-task-id)
 //   data-drop-day="YYYY-MM-DD"                      → dia do planner (define plannedDay)
 //   data-drop-due="YYYY-MM-DD"                      → dia do calendário (define o prazo)
+// Arrastando um item que já está num dia (opts.field), o campo dele é que muda:
+// prazo arrastado no planner continua prazo; tarefa planejada arrastada no calendário continua planejada.
 //   data-canvas                                      → o canvas (cria um cartão de tarefa)
 import { create } from "zustand";
 import { makeElement, useBoard } from "../store/board";
@@ -28,7 +30,9 @@ export const useTaskDrag = create<{ drag: DragState | null }>(() => ({ drag: nul
 const DRAG_THRESHOLD = 5;
 
 /** Inicia o arrasto de uma tarefa a partir de um pointerdown (só começa após mover alguns px). */
-export function beginTaskDrag(e: React.PointerEvent, taskId: ID, opts: { onClick?: () => void; removeElementId?: ID } = {}) {
+export type DayField = "due" | "plannedDay";
+
+export function beginTaskDrag(e: React.PointerEvent, taskId: ID, opts: { onClick?: () => void; removeElementId?: ID; field?: DayField } = {}) {
   if (e.button !== 0) return;
   e.stopPropagation();
   const startX = e.clientX;
@@ -61,7 +65,7 @@ export function beginTaskDrag(e: React.PointerEvent, taskId: ID, opts: { onClick
       opts.onClick?.();
       return;
     }
-    if (drag) dropTask(taskId, ev.clientX, ev.clientY, drag.offsetX, drag.offsetY, opts.removeElementId);
+    if (drag) dropTask(taskId, ev.clientX, ev.clientY, drag.offsetX, drag.offsetY, opts.removeElementId, opts.field);
   };
   const cancel = () => {
     window.removeEventListener("pointermove", move);
@@ -115,7 +119,7 @@ function beforeIdIn(col: HTMLElement, x: number, y: number): ID | null {
   return null;
 }
 
-export function dropTask(taskId: ID, x: number, y: number, offX = 0, offY = 0, removeElementId?: ID) {
+export function dropTask(taskId: ID, x: number, y: number, offX = 0, offY = 0, removeElementId?: ID, field?: DayField) {
   const t = findTarget(x, y);
   const data = useData.getState();
   if (!t) return;
@@ -125,12 +129,11 @@ export function dropTask(taskId: ID, x: number, y: number, offX = 0, offY = 0, r
     if (removeElementId) useBoard.getState().remove([removeElementId]);
     return;
   }
-  if (t.dataset.dropDay) {
-    data.updateTask(taskId, { plannedDay: t.dataset.dropDay });
-    return;
-  }
-  if (t.dataset.dropDue) {
-    data.updateTask(taskId, { due: t.dataset.dropDue });
+  const day = t.dataset.dropDay ?? t.dataset.dropDue;
+  if (day) {
+    const key = field ?? (t.dataset.dropDay ? "plannedDay" : "due");
+    // soltar num dia do calendário vira prazo de dia específico
+    data.updateTask(taskId, key === "due" ? { due: day, dueKind: null } : { [key]: day });
     return;
   }
   if (t.dataset.canvas !== undefined) {

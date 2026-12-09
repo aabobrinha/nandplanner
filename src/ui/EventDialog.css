@@ -16,7 +16,7 @@
 .np-ev-reminder {
   border: 1px solid var(--border);
   background: var(--panel-2);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -55,4 +55,25 @@
 .np-ev-exc:hover {
   text-decoration: none;
   border-color: var(--accent);
+}
+.np-ev-sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.np-ev-pause {
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+.np-ev-modal .np-toggle .lucide {
+  color: var(--text-2);
+}
+.np-ev-none {
+  display: grid;
+  place-items: center;
+}
+.np-ev-head {
+  font-size: 20px;
+  font-weight: 700;
 }

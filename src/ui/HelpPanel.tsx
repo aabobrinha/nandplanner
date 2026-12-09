@@ -1,4 +1,5 @@
 import { Fragment, useEffect } from "react";
+import { X } from "lucide-react";
 import { useUi } from "../store/ui";
 import { SHORTCUTS } from "./shortcuts";
 import "./HelpPanel.css";
@@ -59,7 +60,7 @@ export function HelpPanel() {
         <div className="np-panel-header">
           <span id="np-help-title">Atalhos de teclado</span>
           <button className="np-icon-btn" onClick={close} aria-label="Fechar" title="Fechar (Esc)">
-            ✕
+            <X size={18} />
           </button>
         </div>
         <div className="np-panel-body np-help-body">

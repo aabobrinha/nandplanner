@@ -1,6 +1,6 @@
 // Estado da interface: quadro aberto, navegação e painéis/diálogos.
 import { create } from "zustand";
-import { ID, ReminderTarget } from "../types";
+import { ID, ReminderTarget, Task } from "../types";
 import { useBoard } from "./board";
 import { useData } from "./data";
 
@@ -14,6 +14,8 @@ interface UiState {
   /** diálogo de lembrete: criar (com alvo) ou editar (com id) */
   reminderDialog: null | { id?: ID; target?: ReminderTarget; title?: string };
   eventDialog: null | { id?: ID; date?: string };
+  /** modal de nova tarefa, com valores iniciais (coluna, dia, tag...) */
+  taskDialog: null | { defaults: Partial<Task>; at: number };
   toast: null | { text: string; at: number };
 
   openBoard(id: ID, opts?: { replace?: boolean; focusElementId?: ID }): Promise<void>;
@@ -23,6 +25,8 @@ interface UiState {
   openTask(id: ID | null): void;
   openReminder(d: UiState["reminderDialog"]): void;
   openEvent(d: UiState["eventDialog"]): void;
+  newTask(defaults?: Partial<Task>): void;
+  closeTaskDialog(): void;
   showToast(text: string): void;
 }
 
@@ -32,6 +36,7 @@ export const useUi = create<UiState>((set, get) => ({
   taskPanelId: null,
   reminderDialog: null,
   eventDialog: null,
+  taskDialog: null,
   toast: null,
 
   async openBoard(id, opts) {
@@ -75,6 +80,12 @@ export const useUi = create<UiState>((set, get) => ({
   },
   openEvent(d) {
     set({ eventDialog: d });
+  },
+  newTask(defaults = {}) {
+    set({ taskDialog: { defaults, at: Date.now() } });
+  },
+  closeTaskDialog() {
+    set({ taskDialog: null });
   },
   showToast(text) {
     const at = Date.now();

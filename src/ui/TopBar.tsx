@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, ArrowLeft, FolderKanban, Home, Menu, Moon, MoreVertical, Settings, Sun, Volume2, Check } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
+import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
+import { BrandSymbol } from "./BrandSymbol";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
 const STATUS_SHORT = { saved: "Salvo", pending: "Salvando…", saving: "Salvando…", error: "Erro" };
@@ -40,10 +41,10 @@ export function TopBar() {
         <button className="np-icon-btn" title="Quadros" onClick={() => ui.setPanel("boards")}>
           <Menu {...IC} />
         </button>
-        <span className="np-logo">nandplanner</span>
-        <button className="np-icon-btn" title="Início" onClick={ui.goHome}>
-          <Home {...IC} />
-        </button>
+        <span className="np-logo">
+          <BrandSymbol size={22} />
+          NandPlanner
+        </span>
         {trail.length > 1 && (
           <button className="np-icon-btn" title="Voltar" onClick={ui.goBack}>
             <ArrowLeft {...IC} />
@@ -73,7 +74,7 @@ export function TopBar() {
               );
             return (
               <span key={id} className="np-crumb-wrap">
-                {i > 0 && <span className="np-crumb-sep">›</span>}
+                {i > 0 && <span className="np-crumb-sep"><ChevronRight size={14} /></span>}
                 <button
                   className={`np-crumb${last ? " is-current" : ""}`}
                   onClick={() => (last ? setEditing(true) : ui.openBoard(id))}

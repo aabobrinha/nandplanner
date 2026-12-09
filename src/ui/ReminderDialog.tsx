@@ -1,13 +1,14 @@
 // Criar/editar lembrete (useUi.reminderDialog).
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { addDays, addHours, addMinutes, nextMonday, set as setTime } from "date-fns";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { nowDateTime, toDateTime } from "../lib/dates";
+import { nowDateTime, toDateTime, weekDueLabel } from "../lib/dates";
 import type { Repeat, ReminderTarget } from "../types";
 import { REPEAT_LABEL, friendlyTime } from "./RemindersPanel";
 import "./reminders.css";
+import { Bell, Monitor, Play, Square, Volume2, X } from "lucide-react";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 const DAY_CHOICES = [0, 1, 2, 3, 7];
@@ -96,9 +97,9 @@ function Dialog() {
       soundId: soundId || null,
     });
 
-  const toggle = (on: boolean, set: (v: boolean) => void, icon: string, label: string) => (
+  const toggle = (on: boolean, set: (v: boolean) => void, icon: ReactNode, label: string) => (
     <button type="button" className={`rem-tog${on ? " on" : ""}`} onClick={() => set(!on)}>
-      <span className="ic">{icon}</span>
+      {icon}
       {label}
     </button>
   );
@@ -111,13 +112,13 @@ function Dialog() {
         <div className="rem-head">
           <span>{existing ? "Editar lembrete" : "Novo lembrete"}</span>
           <button className="np-icon-btn" onClick={close} title="Fechar">
-            ✕
+            <X size={18} />
           </button>
         </div>
         <div className="rem-body">
           {target.kind !== "none" && (
             <div className="rem-sub">
-              {target.kind === "task" ? `Tarefa: ${task?.title ?? "—"}${task?.due ? ` (prazo ${task.due.split("-").reverse().join("/")})` : ""}` : "Anexado a um item do quadro"}
+              {target.kind === "task" ? `Tarefa: ${task?.title ?? "—"}${task?.due ? ` (prazo ${task.dueKind === "week" ? weekDueLabel(task.due) : task.due.split("-").reverse().join("/")})` : ""}` : "Anexado a um item do quadro"}
             </div>
           )}
           <label className="np-field">
@@ -201,9 +202,9 @@ function Dialog() {
           </label>
 
           <div className="rem-toggles">
-            {toggle(notify, setNotify, "🔔", "Notificação")}
-            {toggle(fullscreen, setFullscreen, "🖥️", "Tela cheia")}
-            {toggle(sound, setSound, "🔊", "Som")}
+            {toggle(notify, setNotify, <Bell size={22} className="ic" />, "Notificação")}
+            {toggle(fullscreen, setFullscreen, <Monitor size={22} className="ic" />, "Tela cheia")}
+            {toggle(sound, setSound, <Volume2 size={22} className="ic" />, "Som")}
           </div>
 
           {sound && (
@@ -219,10 +220,10 @@ function Dialog() {
                   ))}
                 </select>
                 <button type="button" className="np-btn" title="Ouvir" onClick={() => invoke("sound_preview", { file: soundFile() })}>
-                  ▶
+                  <Play size={14} />
                 </button>
                 <button type="button" className="np-btn" title="Parar" onClick={() => invoke("sound_stop")}>
-                  ■
+                  <Square size={14} />
                 </button>
               </div>
               <a

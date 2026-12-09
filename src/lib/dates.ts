@@ -33,6 +33,16 @@ export function weekLabel(monday: string): string {
   return `${format(a, "dd/MM")} – ${format(b, "dd/MM")}`;
 }
 
+/** Prazo de semana: o `due` é o domingo da semana escolhida. */
+export const weekEnd = (monday: string) => toDay(addDays(parseDay(monday), 6));
+
+/** "esta semana", "próx. semana" ou "sem. 15/12" (segunda da semana do prazo) */
+export function weekDueLabel(due: string): string {
+  const wk = parseDay(weekKey(parseDay(due)));
+  const n = Math.round((wk.getTime() - weekStart(new Date()).getTime()) / (7 * 86400000));
+  return n === 0 ? "esta semana" : n === 1 ? "próx. semana" : "sem. " + format(wk, "dd/MM");
+}
+
 export function daysUntil(day: string): number {
   const a = parseDay(today()).getTime();
   const b = parseDay(day).getTime();

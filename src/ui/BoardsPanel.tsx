@@ -10,6 +10,7 @@ import { parseDateTime } from "../lib/dates";
 import { ID } from "../types";
 import { ColorPicker } from "./ColorPicker";
 import "./BoardsPanel.css";
+import { Pencil, Trash2, X } from "lucide-react";
 
 function friendly(s: string): string {
   try {
@@ -80,7 +81,7 @@ export function BoardsPanel() {
       <div className="np-panel-header">
         <span>Quadros</span>
         <button className="np-icon-btn" onClick={() => useUi.getState().setPanel(null)} title="Fechar">
-          ✕
+          <X size={18} />
         </button>
       </div>
       <div className="np-panel-body">
@@ -137,11 +138,11 @@ export function BoardsPanel() {
                     setEditing(b.id);
                   }}
                 >
-                  ✎
+                  <Pencil size={16} />
                 </button>
                 {!isHome && (
                   <button className="np-icon-btn" title="Excluir quadro" onClick={() => remove(b.id)}>
-                    🗑
+                    <Trash2 size={18} />
                   </button>
                 )}
                 {!isCurrent && currentId && (

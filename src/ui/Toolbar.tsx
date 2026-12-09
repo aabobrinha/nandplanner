@@ -1,9 +1,10 @@
 // Barra de ferramentas lateral. As ferramentas podem ser arrastadas direto pro quadro.
-import { Tool, useBoard } from "../store/board";
+import { ReactNode, useState } from "react";
+import { makeElement, Tool, useBoard } from "../store/board";
 import { useUi } from "../store/ui";
-import { fitAll, zoomBy, zoomAt, viewport } from "../canvas/ops";
-import { Eraser, Frame, Hand, HelpCircle, Image, Maximize, MousePointer2, Minus, PenLine, Plus, Shapes, StickyNote, Table, Type, MoveUpRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { fitAll, zoomBy, zoomAt, viewport, viewportCenterWorld } from "../canvas/ops";
+import { CalendarDays, CalendarRange, Eraser, Frame, Hand, HelpCircle, Image, LayoutGrid, Maximize, MousePointer2, Minus, Network, PenLine, Plus, Shapes, SquareKanban, StickyNote, Table, Type, MoveUpRight } from "lucide-react";
+import { CanvasElement, EMPTY_FILTERS } from "../types";
 import { UndoRedo } from "./UndoRedo";
 
 const IC = { size: 22, strokeWidth: 1.75 };
@@ -21,8 +22,25 @@ const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
   { id: "image", icon: <Image {...IC} />, label: "Imagem", key: "I" },
 ];
 
-export const STICKY_COLORS = ["#ffe670", "#ff9f9f", "#79e08f", "#c2b5ff", "#8fd3ff", "#ffc078", "#f5f5f5"];
-export const PEN_COLORS = ["#1f1f1f", "#e03131", "#2f9e44", "#1971c2", "#9c36b5", "#f08c00", "#ffffff"];
+const WIDGETS: { icon: ReactNode; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" }[] = [
+  { type: "kanban", icon: <SquareKanban size={18} />, label: "Kanban", make: () => [1400, 820, { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true }] },
+  { type: "weekly", icon: <CalendarRange size={18} />, label: "Planner semanal", make: () => [1400, 560, { weekOffset: 0, title: "Planner semanal" }] },
+  { type: "calendar", icon: <CalendarDays size={18} />, label: "Calendário", make: () => [900, 820, { monthOffset: 0, title: "Calendário" }] },
+  { type: "taskTree", icon: <Network size={18} />, label: "Árvore de tarefas", make: () => [1600, 900, { title: "Árvore de tarefas", tagIds: [], showDone: false }] },
+];
+
+function insertWidget(w: (typeof WIDGETS)[number]) {
+  const b = useBoard.getState();
+  if (!b.boardId) return;
+  const [width, height, data] = w.make();
+  const c = viewportCenterWorld();
+  const el = makeElement(w.type, c.x - width / 2, c.y - height / 2, width, height, data as never);
+  b.add([el]);
+  b.select([el.id]);
+}
+
+export const STICKY_COLORS = ["#ffe670", "#ff9f9f", "#79e08f", "#c2b5ff", "#8fd3ff", "#ffc078", "#ddebe2", "#f5f5f5"];
+export const PEN_COLORS = ["#252927", "#e03131", "#2f9e44", "#1971c2", "#9c36b5", "#f08c00", "#ffffff"];
 
 export function Toolbar() {
   const tool = useBoard((s) => s.tool);
@@ -30,6 +48,7 @@ export function Toolbar() {
   const zoom = useBoard((s) => s.camera.zoom);
   const set = useBoard.getState().setTool;
   const setOpt = useBoard.getState().setToolOption;
+  const [widgetsOpen, setWidgetsOpen] = useState(false);
 
   return (
     <>
@@ -49,8 +68,29 @@ export function Toolbar() {
             <span className="np-tool-icon">{t.icon}</span>
           </button>
         ))}
+        <div className="np-toolbar-sep" />
+        <button className={`np-tool${widgetsOpen ? " is-active" : ""}`} title="Inserir widget" onClick={() => setWidgetsOpen(!widgetsOpen)}>
+          <span className="np-tool-icon"><LayoutGrid {...IC} /></span>
+        </button>
       </div>
       <UndoRedo />
+
+      {widgetsOpen && (
+        <div className="np-tool-options np-widget-menu np-overlay-ui">
+          {WIDGETS.map((w) => (
+            <button
+              key={w.type}
+              className="np-btn"
+              onClick={() => {
+                insertWidget(w);
+                setWidgetsOpen(false);
+              }}
+            >
+              {w.icon} {w.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* opções da ferramenta */}
       {tool === "sticky" && (

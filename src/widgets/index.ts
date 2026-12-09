@@ -7,6 +7,7 @@ import { Weekly } from "./Weekly";
 import { Calendar } from "./Calendar";
 import { Table } from "./Table";
 import { Embed } from "./Embed";
+import { TaskTree } from "./TaskTree";
 
 registerElement("kanban", Kanban);
 registerElement("taskCard", TaskCard);
@@ -15,3 +16,4 @@ registerElement("weekly", Weekly);
 registerElement("calendar", Calendar);
 registerElement("table", Table);
 registerElement("embed", Embed);
+registerElement("taskTree", TaskTree);
