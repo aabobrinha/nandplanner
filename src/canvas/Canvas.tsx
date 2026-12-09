@@ -1,4 +1,5 @@
 // Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import "./canvas.css";
@@ -950,7 +951,9 @@ export function Canvas() {
         {visible.map((el) => (
           <ElementView key={el.id} el={el} selected={selSet.has(el.id)} editing={editingId === el.id} flash={flashId === el.id} zoom={zoomLevel} />
         ))}
-        <ArrowLayer view={cull} zIndex={maxZ + 1} />
+        <ErrorBoundary name="setas" silent>
+          <ArrowLayer view={cull} zIndex={maxZ + 1} />
+        </ErrorBoundary>
         <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2, display: gestureKind === "draw" ? undefined : "none" }} width={1} height={1}>
           <path ref={drawPathRef} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
         </svg>

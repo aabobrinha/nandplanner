@@ -1,4 +1,5 @@
 import { ComponentType, memo } from "react";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { CanvasElement, ElementType } from "../types";
 import { Frame, ImageEl, Ink, Shape, Sticky, TextEl } from "./elements/basic";
 
@@ -46,7 +47,9 @@ export const ElementView = memo(function ElementView({
       data-el-id={el.id}
       style={{ left: el.x, top: el.y, width: el.w, height: el.h, zIndex: el.z }}
     >
-      {Comp ? <Comp el={el} selected={selected} editing={editing} zoom={zoom} /> : <div className="np-missing">{el.type}</div>}
+      <ErrorBoundary name={el.type} silent>
+        {Comp ? <Comp el={el} selected={selected} editing={editing} zoom={zoom} /> : <div className="np-missing">{el.type}</div>}
+      </ErrorBoundary>
     </div>
   );
 });
