@@ -7,7 +7,6 @@ import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginTaskDrag, useTaskDrag } from "../canvas/dnd";
 import { activeFilterCount, filterTasks } from "../lib/filters";
-import { weekLabel } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
 import { measureTaskRects } from "../canvas/taskRects";
@@ -60,10 +59,8 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
 }
 
 function FilterBar({ el }: { el: ElementOf<"kanban"> }) {
-  const tasks = useData((s) => s.tasks);
   const f = el.data.filters ?? EMPTY_FILTERS;
   const set = (patch: Partial<TaskFilters>) => useBoard.getState().updateData(el.id, { filters: { ...f, ...patch } } as never);
-  const weeks = useMemo(() => [...new Set(Object.values(tasks).map((t) => t.deliveryWeek).filter(Boolean) as string[])].sort(), [tasks]);
   const n = activeFilterCount(f);
   return (
     <div className="np-kb-filters" data-interactive onPointerDown={(e) => e.stopPropagation()}>
@@ -82,14 +79,6 @@ function FilterBar({ el }: { el: ElementOf<"kanban"> }) {
           <input type="date" value={f.to ?? ""} onChange={(e) => set({ to: e.target.value || null })} />
         </>
       )}
-      <select value={f.deliveryWeek ?? ""} onChange={(e) => set({ deliveryWeek: e.target.value || null })}>
-        <option value="">Qualquer entrega</option>
-        {weeks.map((w) => (
-          <option key={w} value={w}>
-            Entrega: {weekLabel(w)}
-          </option>
-        ))}
-      </select>
       <input className="np-kb-search" placeholder="Buscar..." value={f.search ?? ""} onChange={(e) => set({ search: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
       {n > 0 && (
         <button className="np-filter-clear" onClick={() => set({ ...EMPTY_FILTERS })}>

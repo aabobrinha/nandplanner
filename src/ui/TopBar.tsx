@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, Home, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
+import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
@@ -45,9 +45,6 @@ export function TopBar() {
           <BrandSymbol size={22} />
           NandPlanner
         </span>
-        <button className="np-icon-btn" title="Início" onClick={ui.goHome}>
-          <Home {...IC} />
-        </button>
         {trail.length > 1 && (
           <button className="np-icon-btn" title="Voltar" onClick={ui.goBack}>
             <ArrowLeft {...IC} />

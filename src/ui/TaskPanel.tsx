@@ -6,7 +6,7 @@ import { boardReminderPresets, useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { useBoard } from "../store/board";
 import { focusElement } from "../canvas/ops";
-import { parseDay, parseDateTime, toDay, today, weekKey, weekLabel, fmt } from "../lib/dates";
+import { parseDay, parseDateTime, toDay, today, weekEnd, weekKey, weekLabel, fmt } from "../lib/dates";
 import { TagChips } from "./TagChips";
 import { ID, Reminder, ReminderPreset, TASK_STATUSES, Task } from "../types";
 import { Bell, MapPin, Monitor, Plus, Trash2, Volume2, X } from "lucide-react";
@@ -36,7 +36,7 @@ function fmtStamp(s?: string) {
 
 // ---------------- campos compartilhados ----------------
 
-type TaskDraft = Pick<Task, "status" | "tagIds" | "due" | "dueTime" | "deliveryWeek" | "plannedDay" | "notes">;
+type TaskDraft = Pick<Task, "status" | "tagIds" | "due" | "dueTime" | "dueKind" | "plannedDay" | "notes">;
 
 /** Tags; marcar uma abre as subtags dela (ver TagChips). */
 export function TagPicker({ value, onChange }: { value: ID[]; onChange: (ids: ID[]) => void }) {
@@ -50,14 +50,19 @@ export function TagPicker({ value, onChange }: { value: ID[]; onChange: (ids: ID
 }
 
 function TaskFields({ task, onChange }: { task: TaskDraft; onChange: (patch: Partial<Task>) => void }) {
+  const isWeek = task.dueKind === "week";
+  const dueWeek = task.due ? weekKey(parseDay(task.due)) : "";
   const weeks = useMemo(() => {
     const base = parseDay(weekKey(new Date()));
     const list = Array.from({ length: 9 }, (_, i) => toDay(addDays(base, i * 7)));
-    if (task.deliveryWeek && !list.includes(task.deliveryWeek)) list.unshift(task.deliveryWeek);
+    if (dueWeek && !list.includes(dueWeek)) list.unshift(dueWeek);
     return list;
-  }, [task.deliveryWeek]);
+  }, [dueWeek]);
 
   const setDue = (d: string | null) => onChange({ due: d, dueTime: d ? task.dueTime : null });
+  // trocar o tipo mantém a data: dia -> fim da semana dele; semana -> o domingo vira o dia
+  const setKind = (week: boolean) =>
+    week !== isWeek && onChange(week ? { dueKind: "week", dueTime: null, due: task.due ? weekEnd(dueWeek) : null } : { dueKind: null });
   const friday = () => {
     const n = new Date();
     return toDay(isFriday(n) ? n : nextFriday(n));
@@ -83,49 +88,52 @@ function TaskFields({ task, onChange }: { task: TaskDraft; onChange: (patch: Par
 
       <div className="tp-section">
         <div className="tp-label">Prazo</div>
-        <div className="np-row">
-          <input type="date" className="tp-input" value={task.due ?? ""} onChange={(e) => setDue(e.target.value || null)} onKeyDown={stop} />
-          <input
-            type="time"
-            className="tp-input"
-            value={task.dueTime ?? ""}
-            disabled={!task.due}
-            onChange={(e) => onChange({ dueTime: e.target.value || null })}
-            onKeyDown={stop}
-          />
-        </div>
-        <div className="tp-quick">
-          <button type="button" onClick={() => setDue(today())}>Hoje</button>
-          <button type="button" onClick={() => setDue(toDay(addDays(new Date(), 1)))}>Amanhã</button>
-          <button type="button" onClick={() => setDue(friday())}>Sexta</button>
-          <button type="button" onClick={() => setDue(null)} disabled={!task.due}>
-            Limpar
+        <div className="tp-seg tp-kind">
+          <button type="button" className={isWeek ? "" : "active"} onClick={() => setKind(false)}>
+            Dia específico
+          </button>
+          <button type="button" className={isWeek ? "active" : ""} onClick={() => setKind(true)}>
+            Semana
           </button>
         </div>
-      </div>
-
-      <div className="tp-section">
-        <div className="tp-label">Semana de entrega</div>
-        <div className="np-row">
-          <select className="tp-input tp-grow" value={task.deliveryWeek ?? ""} onChange={(e) => onChange({ deliveryWeek: e.target.value || null })} onKeyDown={stop}>
-            <option value="">Nenhuma</option>
-            {weeks.map((w, i) => (
-              <option key={w} value={w}>
-                {weekLabel(w)}
-                {w === weekKey(new Date()) ? " (esta semana)" : i === 1 ? " (próxima)" : ""}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="tp-small"
-            disabled={!task.due}
-            title={task.due ? "" : "Defina um prazo primeiro"}
-            onClick={() => task.due && onChange({ deliveryWeek: weekKey(parseDay(task.due)) })}
-          >
-            Usar semana do prazo
-          </button>
-        </div>
+        {isWeek ? (
+          <div className="np-row">
+            <select className="tp-input tp-grow" value={dueWeek} onChange={(e) => setDue(e.target.value ? weekEnd(e.target.value) : null)} onKeyDown={stop}>
+              <option value="">Sem prazo</option>
+              {weeks.map((w, i) => (
+                <option key={w} value={w}>
+                  {weekLabel(w)}
+                  {w === weekKey(new Date()) ? " (esta semana)" : i === 1 ? " (próxima)" : ""}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="tp-small" disabled={!task.due} onClick={() => setDue(null)}>
+              Limpar
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="np-row">
+              <input type="date" className="tp-input" value={task.due ?? ""} onChange={(e) => setDue(e.target.value || null)} onKeyDown={stop} />
+              <input
+                type="time"
+                className="tp-input"
+                value={task.dueTime ?? ""}
+                disabled={!task.due}
+                onChange={(e) => onChange({ dueTime: e.target.value || null })}
+                onKeyDown={stop}
+              />
+            </div>
+            <div className="tp-quick">
+              <button type="button" onClick={() => setDue(today())}>Hoje</button>
+              <button type="button" onClick={() => setDue(toDay(addDays(new Date(), 1)))}>Amanhã</button>
+              <button type="button" onClick={() => setDue(friday())}>Sexta</button>
+              <button type="button" onClick={() => setDue(null)} disabled={!task.due}>
+                Limpar
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="tp-section">
@@ -330,7 +338,7 @@ function TaskDialogBody({ defaults }: { defaults: Partial<Task> }) {
     tagIds: [],
     due: null,
     dueTime: null,
-    deliveryWeek: null,
+    dueKind: null,
     plannedDay: null,
     notes: "",
     ...defaults,

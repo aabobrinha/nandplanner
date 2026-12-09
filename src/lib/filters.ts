@@ -15,7 +15,6 @@ export function filterTasks(tasks: Task[], f: TaskFilters, tags: Record<ID, Tag>
   return tasks.filter((t) => {
     if (f.tagIds.length && !t.tagIds.some((id) => tagSet.has(id))) return false;
     if (q && !(t.title.toLowerCase().includes(q) || t.notes.toLowerCase().includes(q))) return false;
-    if (f.deliveryWeek && t.deliveryWeek !== f.deliveryWeek) return false;
     switch (f.due) {
       case "overdue":
         return !!t.due && t.due < t0 && t.status !== "feito";
@@ -39,5 +38,5 @@ export function filterTasks(tasks: Task[], f: TaskFilters, tags: Record<ID, Tag>
 }
 
 export function activeFilterCount(f: TaskFilters): number {
-  return (f.tagIds.length ? 1 : 0) + (f.due !== "all" ? 1 : 0) + (f.deliveryWeek ? 1 : 0) + (f.search?.trim() ? 1 : 0);
+  return (f.tagIds.length ? 1 : 0) + (f.due !== "all" ? 1 : 0) + (f.search?.trim() ? 1 : 0);
 }

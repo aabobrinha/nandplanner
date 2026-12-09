@@ -128,7 +128,9 @@ export interface Task {
   tagIds: ID[];
   due?: string | null; // prazo "YYYY-MM-DD"
   dueTime?: string | null; // "HH:MM"
-  deliveryWeek?: string | null; // segunda-feira da semana de entrega "YYYY-MM-DD"
+  dueKind?: "week" | null; // "week" = prazo de semana: `due` guarda o domingo (fim) da semana
+  /** legado: semana de entrega, convertida em prazo de semana ao carregar */
+  deliveryWeek?: string | null;
   plannedDay?: string | null; // dia no planner semanal "YYYY-MM-DD"
   doneAt?: string | null;
   createdAt: string;
@@ -152,11 +154,10 @@ export interface TaskFilters {
   due: DueFilter;
   from?: string | null; // para "range"
   to?: string | null;
-  deliveryWeek?: string | null;
   search?: string;
 }
 
-export const EMPTY_FILTERS: TaskFilters = { tagIds: [], due: "all", from: null, to: null, deliveryWeek: null, search: "" };
+export const EMPTY_FILTERS: TaskFilters = { tagIds: [], due: "all", from: null, to: null, search: "" };
 
 // ---------------- Calendário ----------------
 

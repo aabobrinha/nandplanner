@@ -131,7 +131,9 @@ export function dropTask(taskId: ID, x: number, y: number, offX = 0, offY = 0, r
   }
   const day = t.dataset.dropDay ?? t.dataset.dropDue;
   if (day) {
-    data.updateTask(taskId, { [field ?? (t.dataset.dropDay ? "plannedDay" : "due")]: day });
+    const key = field ?? (t.dataset.dropDay ? "plannedDay" : "due");
+    // soltar num dia do calendário vira prazo de dia específico
+    data.updateTask(taskId, key === "due" ? { due: day, dueKind: null } : { [key]: day });
     return;
   }
   if (t.dataset.canvas !== undefined) {

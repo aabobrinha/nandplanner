@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { db } from "../lib/db";
 import { recordTasks } from "./board";
 import { uid } from "../lib/ids";
-import { nowSeconds, today } from "../lib/dates";
+import { nowSeconds, today, weekEnd } from "../lib/dates";
 import {
   Board,
   CalEvent,
@@ -144,7 +144,6 @@ export const useData = create<DataState>((set, get) => ({
       tagIds: [],
       due: null,
       dueTime: null,
-      deliveryWeek: null,
       plannedDay: null,
       doneAt: null,
       createdAt: now,
@@ -377,6 +376,13 @@ async function doInit() {
       db.list<Sound>("sounds"),
       db.list<Settings>("settings"),
     ]);
+    // semana de entrega (antiga) vira prazo de semana
+    const legacy = tasks.filter((t) => t.deliveryWeek !== undefined);
+    for (const t of legacy) {
+      if (t.deliveryWeek && !t.due) Object.assign(t, { due: weekEnd(t.deliveryWeek), dueTime: null, dueKind: "week" });
+      delete t.deliveryWeek;
+    }
+    if (legacy.length) db.put("tasks", legacy).catch(logErr);
     const settings = { ...DEFAULT_SETTINGS, ...(settingsRows.find((s) => s.id === "app") ?? {}) };
     useData.setState({
       boards: byId(boards),

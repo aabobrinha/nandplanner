@@ -7,7 +7,7 @@ import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginTaskDrag } from "../canvas/dnd";
-import { daysUntil, fmt, parseDay } from "../lib/dates";
+import { daysUntil, fmt, parseDay, weekDueLabel } from "../lib/dates";
 import { tagTree } from "../lib/tags";
 import { TagChips } from "../ui/TagChips";
 import { Check, Clock, Plus } from "lucide-react";
@@ -36,7 +36,7 @@ function Node({ task }: { task: Task }) {
       <div className="tt-node-title">{task.title || "Sem título"}</div>
       <div className="tt-node-due">
         <Clock size={12} />
-        {task.due ? fmt(parseDay(task.due), "EEE dd/MM") + (task.dueTime ? ` ${task.dueTime}` : "") : "sem prazo"}
+        {task.due ? task.dueKind === "week" ? weekDueLabel(task.due) : fmt(parseDay(task.due), "EEE dd/MM") + (task.dueTime ? ` ${task.dueTime}` : "") : "sem prazo"}
       </div>
     </div>
   );

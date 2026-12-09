@@ -2,7 +2,7 @@
 import { memo, useRef } from "react";
 import { useShrinkToFit } from "../lib/fitText";
 import { useData } from "../store/data";
-import { daysUntil, shortDue } from "../lib/dates";
+import { daysUntil, shortDue, weekDueLabel } from "../lib/dates";
 import { Task } from "../types";
 import { Bell, Check, Clock, NotebookText } from "lucide-react";
 import { fitFontSize } from "../lib/fitText";
@@ -17,7 +17,7 @@ export function DueChip({ task }: { task: Task }) {
   if (!task.due) return null;
   const d = daysUntil(task.due);
   const cls = task.status === "feito" ? "" : d < 0 ? " is-overdue" : d === 0 ? " is-today" : d <= 2 ? " is-soon" : "";
-  const label = d === 0 ? "hoje" : d === 1 ? "amanhã" : shortDue(task.due, task.dueTime);
+  const label = task.dueKind === "week" ? weekDueLabel(task.due) : d === 0 ? "hoje" : d === 1 ? "amanhã" : shortDue(task.due, task.dueTime);
   return (
     <span className={"np-due" + cls}>
       <Clock size={10} strokeWidth={2.5} style={{ verticalAlign: "-1px", marginRight: 3 }} />

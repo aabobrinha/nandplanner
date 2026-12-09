@@ -103,6 +103,9 @@
   height: 9px;
   border-radius: 50%;
 }
+.tp-kind {
+  margin-bottom: 8px;
+}
 .tp-quick {
   display: flex;
   flex-wrap: wrap;

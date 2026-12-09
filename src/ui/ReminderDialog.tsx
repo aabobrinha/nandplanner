@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { addDays, addHours, addMinutes, nextMonday, set as setTime } from "date-fns";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { nowDateTime, toDateTime } from "../lib/dates";
+import { nowDateTime, toDateTime, weekDueLabel } from "../lib/dates";
 import type { Repeat, ReminderTarget } from "../types";
 import { REPEAT_LABEL, friendlyTime } from "./RemindersPanel";
 import "./reminders.css";
@@ -118,7 +118,7 @@ function Dialog() {
         <div className="rem-body">
           {target.kind !== "none" && (
             <div className="rem-sub">
-              {target.kind === "task" ? `Tarefa: ${task?.title ?? "—"}${task?.due ? ` (prazo ${task.due.split("-").reverse().join("/")})` : ""}` : "Anexado a um item do quadro"}
+              {target.kind === "task" ? `Tarefa: ${task?.title ?? "—"}${task?.due ? ` (prazo ${task.dueKind === "week" ? weekDueLabel(task.due) : task.due.split("-").reverse().join("/")})` : ""}` : "Anexado a um item do quadro"}
             </div>
           )}
           <label className="np-field">
