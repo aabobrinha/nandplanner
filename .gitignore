@@ -29,3 +29,4 @@ dist-ssr
 
 # dados pessoais (não versionar)
 *.xlsx
+*.ics
