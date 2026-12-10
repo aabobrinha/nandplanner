@@ -2,14 +2,15 @@
 // Mesmos dados do calendário: mover aqui muda lá e vice-versa.
 import { eventOnDay, isRecurring } from "../lib/events";
 import "./planner.css";
-import { Fragment, memo, useMemo } from "react";
+import { Fragment, memo, useMemo, useState } from "react";
 import { addDays, addWeeks } from "date-fns";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginEventReorder, beginTaskDrag, useTaskDrag } from "../canvas/dnd";
 import { fmt, parseDay, toDay, useToday, weekStart } from "../lib/dates";
-import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, Target, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock, Lightbulb, Plus, Repeat, Target, X } from "lucide-react";
+import { BudgetFooter } from "./WeeklyBudget";
 import { useShallow } from "zustand/react/shallow";
 import { focusElement } from "../canvas/ops";
 import { patchItem } from "./WeekGoals";
@@ -24,6 +25,87 @@ type DayItem = { key: string; ev?: CalEvent; task?: Task; o: number };
 /** meta (widget "Metas da semana" do mesmo quadro) com dia marcado */
 type DayGoal = { elId: string; item: GoalItem };
 const NO_GOALS: DayGoal[] = [];
+const stopKeys = (e: React.KeyboardEvent) => e.stopPropagation();
+
+/** Nota/ideia do dia: clique edita, arrastar muda posição ou dia, ✓ risca, × apaga. */
+function NoteItem({ ev, day, dragging }: { ev: CalEvent; day: string; dragging: boolean }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = () => {
+    const t = (draft ?? "").trim();
+    if (t && t !== ev.title) useData.getState().upsertEvent({ ...ev, title: t });
+    setDraft(null);
+  };
+  if (draft !== null)
+    return (
+      <textarea
+        className="np-wk-note-edit"
+        autoFocus
+        rows={2}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={save}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          stopKeys(e);
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            save();
+          } else if (e.key === "Escape") setDraft(null);
+        }}
+      />
+    );
+  return (
+    <div
+      data-plan-key={"e:" + ev.id}
+      className={`np-wk-note${ev.done ? " is-done" : ""}${dragging ? " is-dragging" : ""}`}
+      title="Nota · clique para editar, arraste para mudar de lugar ou de dia"
+      onPointerDown={(e) => beginEventReorder(e, ev.id, day, ev.title, () => setDraft(ev.title), true)}
+    >
+      <button
+        className="np-wk-check"
+        title={ev.done ? "Desmarcar" : "Riscar"}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => useData.getState().upsertEvent({ ...ev, done: !ev.done })}
+      >
+        {ev.done && <Check size={12} />}
+      </button>
+      <Lightbulb size={13} className="np-wk-note-icon" />
+      <span className="np-wk-note-text">{ev.title}</span>
+      <button className="np-wk-remove" title="Apagar nota" onPointerDown={(e) => e.stopPropagation()} onClick={() => useData.getState().deleteEvent(ev.id)}>
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+function NewNote({ day, onDone }: { day: string; onDone: () => void }) {
+  const [text, setText] = useState("");
+  const save = () => {
+    const t = text.trim();
+    if (t) useData.getState().upsertEvent({ title: t, date: day, allDay: true, note: true, plannerOrder: 1e6 });
+    onDone();
+  };
+  return (
+    <textarea
+      className="np-wk-note-edit"
+      autoFocus
+      rows={2}
+      placeholder="Ideia ou anotação (ex.: fazer receita X)"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        stopKeys(e);
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          save();
+        } else if (e.key === "Escape") onDone();
+      }}
+    />
+  );
+}
 
 function DayColumn({ day, tasks, deadlines, events, goals, isToday }: { day: string; tasks: Task[]; deadlines: Task[]; events: CalEvent[]; goals: DayGoal[]; isToday: boolean }) {
   const over = useTaskDrag((s) => s.drag?.over === `day:${day}`);
@@ -31,12 +113,13 @@ function DayColumn({ day, tasks, deadlines, events, goals, isToday }: { day: str
   const dropBefore = useTaskDrag((s) => (s.drag?.over === `day:${day}` ? s.drag.before : undefined));
   const dragging = useTaskDrag((s) => (s.drag ? (s.drag.eventId ? "e:" + s.drag.eventId : "t:" + s.drag.taskId) : null));
   const line = <div className="np-wk-drop-line" />;
+  const [addingNote, setAddingNote] = useState(false);
   const tags = useData((s) => s.tags);
   const todayStr = useToday();
   // eventos e tarefas numa lista só; sem posição definida, eventos ficam no topo e tarefas no fim
   const items = useMemo<DayItem[]>(() => {
     const list: DayItem[] = [
-      ...events.map((ev, i) => ({ key: "e:" + ev.id, ev, o: ev.plannerOrder ?? -1e9 + i })),
+      ...events.map((ev, i) => ({ key: "e:" + ev.id, ev, o: ev.plannerOrder ?? (ev.note ? 1e6 : -1e9) + i })),
       ...tasks.map((t, i) => ({ key: "t:" + t.id, task: t, o: t.plannerOrder ?? 1e9 + i })),
     ];
     return list.sort((a, b) => a.o - b.o);
@@ -138,13 +221,19 @@ function DayColumn({ day, tasks, deadlines, events, goals, isToday }: { day: str
         {items.map((it) => (
           <Fragment key={it.key}>
             {dropBefore === it.key && dragging !== it.key && line}
-            {it.ev ? renderEvent(it.ev) : renderTask(it.task!)}
+            {it.ev?.note ? <NoteItem ev={it.ev} day={day} dragging={dragging === it.key} /> : it.ev ? renderEvent(it.ev) : renderTask(it.task!)}
           </Fragment>
         ))}
         {dropBefore === "" && line}
-        <button className="np-wk-add" title="Nova tarefa neste dia" onClick={() => useUi.getState().newTask({ status: "hoje", plannedDay: day })}>
-          <Plus size={16} />
-        </button>
+        {addingNote && <NewNote day={day} onDone={() => setAddingNote(false)} />}
+        <div className="np-wk-adds">
+          <button className="np-wk-add" title="Nova tarefa neste dia" onClick={() => useUi.getState().newTask({ status: "hoje", plannedDay: day })}>
+            <Plus size={14} /> Tarefa
+          </button>
+          <button className="np-wk-add" title="Nova nota/ideia neste dia (não vira tarefa)" onClick={() => setAddingNote(true)}>
+            <Lightbulb size={14} /> Nota
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -225,6 +314,7 @@ export const Weekly = memo(function Weekly({ el }: ElementProps<ElementOf<"weekl
           <DayColumn key={d} day={d} tasks={planned[d] ?? []} deadlines={deadlines[d] ?? []} events={eventsByDay[d] ?? []} goals={goalsByDay[d] ?? NO_GOALS} isToday={d === todayStr} />
         ))}
       </div>
+      <BudgetFooter el={el} days={days} todayStr={todayStr} />
     </div>
   );
 });

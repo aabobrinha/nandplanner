@@ -88,6 +88,81 @@ async function main() {
   check("meta marcada na lista", B().elements[ids.weekGoals].data.items[0].done === true);
   check("todos os elementos renderizados", $$(".np-el").length >= Object.keys(ids).length - 1, `${$$(".np-el").length} .np-el`);
 
+  // ---- planner: notas e rodapé de gastos ----
+  const typeInto = (el: HTMLTextAreaElement | HTMLInputElement, text: string) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, text);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const wk = () => document.querySelector(`[data-el-id="${ids.weekly}"]`) as HTMLElement;
+  await step("planner: nova nota", async () => {
+    ops.focusElement(ids.weekly);
+    B().select([]);
+    await frames(2);
+    const btn = [...wk().querySelectorAll<HTMLElement>(".np-wk-add")].find((b) => /Nota/.test(b.textContent ?? ""));
+    click(btn);
+    await frames(2);
+    const ta = wk().querySelector<HTMLTextAreaElement>(".np-wk-note-edit");
+    if (!ta) throw new Error("campo da nota não abriu");
+    typeInto(ta, "fazer receita X");
+    await frames(1);
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  const note = () => Object.values(D().events as Record<string, any>).find((e) => e.note);
+  check("nota criada (evento note)", !!note() && note().title === "fazer receita X");
+  check("nota aparece no planner", !!wk().querySelector(".np-wk-note"));
+  await step("planner: riscar nota", () => click(wk().querySelector(".np-wk-note .np-wk-check")));
+  check("nota riscada", note()?.done === true);
+  await step("planner: editar nota", async () => {
+    D().planDay(note().date, [], "e:" + note().id, null);
+    const n = wk().querySelector<HTMLElement>(".np-wk-note")!;
+    // clique sem arrastar abre a edição
+    n.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 5, clientY: 5 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, clientX: 5, clientY: 5 }));
+    await frames(2);
+    const ta = wk().querySelector<HTMLTextAreaElement>(".np-wk-note-edit");
+    if (!ta) throw new Error("edição não abriu");
+    typeInto(ta, "fazer receita Y");
+    await frames(1);
+    ta.blur();
+  });
+  check("nota editada", note()?.title === "fazer receita Y");
+
+  await step("planner: rodapé sem ligação", () => {});
+  check("botão ligar aos gastos", !!wk().querySelector(".np-wkb-link"));
+  await step("gastos: período desta semana", async () => {
+    const { newPeriod } = await import("/src/lib/budget.ts" as string);
+    const p = { ...newPeriod(), start: monday, days: 30, account: 600, entries: { [today]: [{ id: "a", label: "Almoço", amount: 35 }] } };
+    B().updateData(ids.budget, { periods: [p], currentId: p.id });
+  });
+  await step("planner: ligar aos gastos", async () => {
+    click(wk().querySelector(".np-wkb-link"));
+    await wait(300);
+    const opt = wk().querySelector<HTMLElement>(".np-wkb-option");
+    if (!opt) throw new Error("lista de gastos vazia");
+    click(opt);
+  });
+  check("rodapé mostra 7 dias", wk().querySelectorAll(".np-wkb-day").length === 7, `${wk().querySelectorAll(".np-wkb-day").length}`);
+  {
+    const todayCell = wk().querySelector(".np-wkb-day.is-today b")?.textContent ?? "";
+    check("hoje: 20 − 35 = −15", /−15,00/.test(todayCell), todayCell);
+  }
+  await step("gastos: mudar o gasto reflete no planner", () => {
+    const p = B().elements[ids.budget].data.periods[0];
+    B().updateData(ids.budget, { periods: [{ ...p, entries: { [today]: [{ id: "a", label: "Almoço", amount: 5 }] } }] });
+  });
+  {
+    const todayCell = wk().querySelector(".np-wkb-day.is-today b")?.textContent ?? "";
+    check("hoje: 20 − 5 = +15", /\+15,00/.test(todayCell), todayCell);
+  }
+  if (location.search.includes("stop=planner")) {
+    D().upsertEvent({ title: "ideia: ligar pro João", date: today, allDay: true, note: true, plannerOrder: 1e6 });
+    ops.focusElement(ids.weekly);
+    B().select([]);
+    out.style.display = "none";
+    return;
+  }
+
   await step("imagens e tags", () => {
     for (let i = 0; i < 5; i++) add("img" + i, "image", 4500 + i * 900 * (i % 2), i * 700, 400 + i * 40, 300, { file: `img${i}.png` });
     const t = tagsMod.createImageTag("darkheart");

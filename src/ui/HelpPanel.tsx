@@ -81,6 +81,10 @@ export function HelpPanel() {
             </li>
             <li>Arraste cartões do kanban para o quadro, para o planner ou para o calendário.</li>
             <li>No planner semanal, arraste tarefas e eventos dentro do dia para mudar a ordem.</li>
+            <li>
+              Planner: "Nota" cria uma ideia/anotação no dia (não vira tarefa; aparece também no calendário). No rodapé, ligue ao "Gastos do mês"
+              para ver quanto sobra em cada dia.
+            </li>
             <li>Botão direito num item abre as ações dele (abrir, lembrete, virar tarefa, travar, ordem...); no vazio, cria um post-it ali.</li>
             <li>
               Imagens: botão direito → tags (ex.: um projeto). A barra de baixo filtra por tag; "Aproximar" junta as imagens da tag na tela, sem mexer no

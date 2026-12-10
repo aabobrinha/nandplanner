@@ -142,7 +142,8 @@ function nextAfter(keys: string[], key: string): string | null {
 }
 
 /** Reordenar um evento dentro do dia do planner (eventos não mudam de dia arrastando). */
-export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: string, label: string, onClick: () => void) {
+/** Arrasta um evento dentro do dia do planner (mudar a posição). Com `movable` (notas), também muda de dia. */
+export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: string, label: string, onClick: () => void, movable = false) {
   if (e.button !== 0) return;
   e.stopPropagation();
   const startX = e.clientX;
@@ -160,7 +161,7 @@ export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: strin
     if (!started && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
     started = true;
     const t = findTarget(ev.clientX, ev.clientY);
-    const same = t?.dataset.dropDay === day;
+    const same = !!t?.dataset.dropDay && (movable || t.dataset.dropDay === day);
     useTaskDrag.setState({
       drag: {
         taskId: "",
@@ -171,7 +172,7 @@ export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: strin
         w: Math.min(260, card.width),
         offsetX: Math.min(startX - card.left, 240),
         offsetY: Math.min(startY - card.top, 40),
-        over: same ? "day:" + day : null,
+        over: same ? "day:" + t!.dataset.dropDay : null,
         before: same && t ? (plannerSlot(t, ev.clientY).before ?? "") : undefined,
       },
     });
@@ -180,8 +181,15 @@ export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: strin
     finish();
     if (!started) return onClick();
     const t = findTarget(ev.clientX, ev.clientY);
-    if (t?.dataset.dropDay !== day) return;
+    const target = t?.dataset.dropDay;
+    if (!t || !target || (target !== day && !movable)) return;
     const { keys, before } = plannerSlot(t, ev.clientY);
+    if (target !== day) {
+      const cur = useData.getState().events[eventId];
+      if (cur) useData.getState().upsertEvent({ ...cur, date: target });
+      useData.getState().planDay(target, [...keys, key], key, before);
+      return;
+    }
     useData.getState().planDay(day, keys, key, before === key ? nextAfter(keys, key) : before);
   };
   window.addEventListener("pointermove", move);

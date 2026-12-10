@@ -4,4 +4,4 @@
 EDGE="/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
 OUT="${TEMP:-.}/np-smoke.html"
 "$EDGE" --headless=new --disable-gpu --window-size=1600,1000 --virtual-time-budget=120000 --dump-dom "http://localhost:1420/smoke/index.html" 2>/dev/null > "$OUT"
-python -c "import sys,re,html;d=open(sys.argv[1],encoding='utf8').read();m=re.search(r'<pre id=\"smoke-out\">(.*?)</pre>',d,re.S);print(html.unescape(m.group(1)) if m else 'sem resultado')" "$OUT"
+PYTHONIOENCODING=utf-8 python -c "import sys,re,html;d=open(sys.argv[1],encoding='utf8').read();m=re.search(r'<pre id=\"smoke-out\">(.*?)</pre>',d,re.S);print(html.unescape(m.group(1)) if m else 'sem resultado')" "$OUT"

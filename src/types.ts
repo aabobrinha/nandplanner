@@ -83,7 +83,8 @@ export interface ElementDataMap {
   taskCard: { taskId: ID };
   portal: { targetBoardId: ID };
   kanban: { title?: string; filters: TaskFilters; showDone?: boolean };
-  weekly: { weekOffset: number; title?: string };
+  /** budget: widget "Gastos do mês" ligado (pode estar em outro quadro); o rodapé mostra a sobra de cada dia */
+  weekly: { weekOffset: number; title?: string; budget?: { boardId: ID; elementId: ID } | null };
   calendar: { monthOffset: number; title?: string };
   /** árvore de tarefas: tags no topo, subtags como ramos, tarefas por prazo */
   taskTree: { title?: string; tagIds: ID[]; showDone?: boolean };
@@ -225,6 +226,10 @@ export interface CalEvent {
   repeat?: Repeat;
   /** posição no dia do planner semanal (mesma escala de Task.plannerOrder) */
   plannerOrder?: number | null;
+  /** nota/ideia do planner ("fazer receita X"): não é tarefa nem compromisso; dia inteiro, sem lembrete */
+  note?: boolean;
+  /** nota riscada */
+  done?: boolean;
   /** último dia em que ainda se repete (inclusive) */
   repeatUntil?: string | null;
   /** ocorrências canceladas ("YYYY-MM-DD") */

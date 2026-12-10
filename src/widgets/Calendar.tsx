@@ -9,7 +9,7 @@ import { useUi } from "../store/ui";
 import { beginTaskDrag, DayField, useTaskDrag } from "../canvas/dnd";
 import { fmt, parseDay, today, toDay, useToday, weekStart } from "../lib/dates";
 import { eventOnDay, isRecurring } from "../lib/events";
-import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock, Lightbulb, Plus, Repeat, X } from "lucide-react";
 import { taskColor } from "./TaskCardView";
 import type { ElementProps } from "../canvas/ElementView";
 import type { CalEvent, ElementOf, Task } from "../types";
@@ -27,8 +27,8 @@ function Item({ entry, day }: { entry: Entry; day: string }) {
   const color = ev.color ?? (tagId ? tags[tagId]?.color : undefined);
     return (
       <button
-        className={`np-cal-ev${color ? "" : " is-auto"}`}
-        style={color ? { background: color } : undefined}
+        className={`np-cal-ev${ev.note ? " is-note" : color ? "" : " is-auto"}${ev.note && ev.done ? " is-done" : ""}`}
+        style={color && !ev.note ? { background: color } : undefined}
         title={ev.title}
         onClick={(e) => {
           e.stopPropagation();
@@ -36,6 +36,7 @@ function Item({ entry, day }: { entry: Entry; day: string }) {
         }}
       >
         {isRecurring(ev) && <Repeat size={11} />}
+        {ev.note && <Lightbulb size={11} />}
         <span>
           {!ev.allDay && ev.start ? `${ev.start} ` : ""}
           {ev.title}
