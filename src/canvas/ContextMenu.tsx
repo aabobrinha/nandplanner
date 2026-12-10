@@ -10,6 +10,8 @@ import { copyImageElement, copySelection, deleteSelection, duplicateSelection, p
 import { boardImageTagCounts, createImageTag, deleteImageTag, gatherByTag, toggleImageTag } from "./imageTags";
 import type { ID } from "../types";
 
+const NO_TAGS: never[] = [];
+
 export const useCtxMenu = create<{ menu: { x: number; y: number; world: { x: number; y: number } } | null }>(() => ({ menu: null }));
 export const openCtxMenu = (x: number, y: number, world: { x: number; y: number }) => useCtxMenu.setState({ menu: { x, y, world } });
 const close = () => useCtxMenu.setState({ menu: null });
@@ -18,7 +20,9 @@ export function ContextMenu() {
   const menu = useCtxMenu((s) => s.menu);
   const selection = useBoard((s) => s.selection);
   const elements = useBoard((s) => s.elements);
-  const tags = useData((s) => s.settings.imageTags ?? []);
+  // o seletor devolve a referência guardada (um `?? []` aqui criaria um array novo a cada leitura → loop infinito)
+  const storedTags = useData((s) => s.settings.imageTags);
+  const tags = storedTags ?? NO_TAGS;
   const ref = useRef<HTMLDivElement>(null);
   const [newTag, setNewTag] = useState("");
   const [pos, setPos] = useState({ x: 0, y: 0 });
