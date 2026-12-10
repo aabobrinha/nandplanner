@@ -71,6 +71,7 @@ function CellInput({ elId, r, c, value, onFocus }: { elId: string; r: number; c:
   const move = (dr: number, dc: number, e: React.KeyboardEvent) => {
     e.preventDefault();
     if (draft !== null) save(draft);
+    setDraft(null); // o blur que vem a seguir não salva de novo
     const d = useBoard.getState().elements[elId];
     if (d?.type !== "table") return;
     const rows = d.data.rows.length;

@@ -104,7 +104,7 @@ export const Shape = memo(function Shape({ el, editing }: { el: ElementOf<"shape
 export const ImageEl = memo(function ImageEl({ el }: { el: ElementOf<"image"> }) {
   const allTags = useData((s) => s.settings.imageTags);
   const tags = (el.data.tagIds ?? []).map((id) => allTags?.find((t) => t.id === id)).filter((t) => !!t);
-  const img = <img className="np-image" src={assetUrl(el.data.file)} draggable={false} alt="" />;
+  const img = <img className="np-image" src={assetUrl(el.data.file)} draggable={false} decoding="async" alt="" />;
   if (!tags.length) return img;
   return (
     <div className="np-img-wrap">
