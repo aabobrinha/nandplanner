@@ -10,6 +10,7 @@ import {
   deleteSelection,
   duplicateSelection,
   group,
+  remindElement,
   selectionBounds,
   sendToBack,
   toggleLock,
@@ -91,15 +92,6 @@ function RouteIcon({ route }: { route: "straight" | "elbow" | "curve" }) {
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   );
-}
-
-function elementTitle(el: CanvasElement): string {
-  let t = "";
-  if (el.type === "sticky" || el.type === "text" || el.type === "shape") t = el.data.text;
-  else if (el.type === "frame") t = el.data.title;
-  else if (el.type === "arrow") t = el.data.label ?? "";
-  else if (el.type === "taskCard") t = useData.getState().tasks[el.data.taskId]?.title ?? "";
-  return t.split("\n")[0].trim().slice(0, 80);
 }
 
 export function FloatingBar() {
@@ -379,11 +371,7 @@ export function FloatingBar() {
       key="rem"
       className="np-fb-btn"
       title="Criar lembrete"
-      onClick={() => {
-        const el = els[0];
-        const target = el.type === "taskCard" ? { kind: "task" as const, id: el.data.taskId } : { kind: "element" as const, id: el.id, boardId: st().boardId };
-        useUi.getState().openReminder({ target, title: elementTitle(el) || undefined });
-      }}
+      onClick={() => remindElement(els[0])}
     >
       <AlarmClock size={18} />
     </button>,

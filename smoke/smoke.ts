@@ -40,7 +40,9 @@ async function main() {
   const ops = await import("/src/canvas/ops.ts" as string);
   const B = () => useBoard.getState();
   const D = () => useData.getState();
-  const today = new Date().toISOString().slice(0, 10);
+  const { toDay, weekKey } = await import("/src/lib/dates.ts" as string);
+  const today = toDay(new Date());
+  const monday = weekKey(new Date());
 
   const ids: Record<string, string> = {};
   const add = (key: string, type: string, x: number, y: number, w: number, h: number, data: any) => {
@@ -71,7 +73,7 @@ async function main() {
     add("kanban", "kanban", 0, 600, 1400, 820, { title: "Kanban", filters: { tagIds: [], due: "all", from: null, to: null, search: "" }, showDone: true });
     add("weekly", "weekly", 0, 1500, 1400, 560, { weekOffset: 0, title: "Planner" });
     add("calendar", "calendar", 1500, 600, 900, 820, { monthOffset: 0, title: "Cal" });
-    add("weekGoals", "weekGoals", 1500, 1500, 1100, 620, { title: "Metas", weekStart: today, items: [{ id: "g1", text: "meta", section: "must", done: false }] });
+    add("weekGoals", "weekGoals", 1500, 1500, 1100, 620, { title: "Metas", weekStart: monday, items: [{ id: "g1", text: "meta", section: "must", done: false, day: 2 }] });
     add("budget", "budget", 2600, 0, 1480, 1180, { title: "Gastos", currency: "€", periods: [], currentId: null });
     add("embedEmpty", "embed", 2600, 1300, 400, 340, { kind: "youtube", src: "" });
     add("embedYt", "embed", 3100, 1300, 400, 340, { kind: "youtube", src: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" });
@@ -81,6 +83,9 @@ async function main() {
     ids.subBoard = nb.id;
     add("portal", "portal", 1900, 2200, 300, 200, { targetBoardId: nb.id });
   });
+  check("meta com dia aparece no planner", $$(".np-wk-goal").length > 0 && $$(".np-wk-goal").length === $$(".np-weekly").length,`${$$(".np-wk-goal").length}`);
+  await step("marcar meta pelo planner", () => click(document.querySelector(".np-wk-goal .np-wk-check")));
+  check("meta marcada na lista", B().elements[ids.weekGoals].data.items[0].done === true);
   check("todos os elementos renderizados", $$(".np-el").length >= Object.keys(ids).length - 1, `${$$(".np-el").length} .np-el`);
 
   await step("imagens e tags", () => {
@@ -106,6 +111,55 @@ async function main() {
     openCtxMenu(300, 300, { x: 0, y: 0 });
   });
   await step("fecha menu", () => useCtxMenu.setState({ menu: null }));
+
+  // ações do menu: abre o menu na seleção dada e clica no item pelo texto
+  const ctxClick = async (sel: string[], label: RegExp) => {
+    B().select(sel);
+    openCtxMenu(300, 300, { x: 100, y: 100 });
+    await frames(2);
+    const btn = $$(".np-ctx-item").find((b) => label.test((b.textContent ?? "").trim()));
+    if (!btn) throw new Error("item do menu não achado: " + label + " em [" + $$(".np-ctx-item").map((b) => b.textContent).join(" | ") + "]");
+    btn.click();
+    await frames(2);
+    useCtxMenu.setState({ menu: null });
+  };
+  if (location.search.includes("stop=ctx")) {
+    B().select([ids.sticky]);
+    openCtxMenu(700, 120, { x: 0, y: 0 });
+    out.style.display = "none";
+    return;
+  }
+  await step("menu: trazer/enviar/travar/destravar", async () => {
+    await ctxClick([ids.sticky], /Trazer para frente/);
+    await ctxClick([ids.sticky], /Enviar para trás/);
+    await ctxClick([ids.sticky], /^Travar/);
+    if (!B().elements[ids.sticky].locked) throw new Error("não travou");
+    await ctxClick([ids.sticky], /^Destravar/);
+  });
+  await step("menu: agrupar/desagrupar", async () => {
+    await ctxClick([ids.sticky, ids.text], /^Agrupar/);
+    if (!B().elements[ids.sticky].groupId) throw new Error("não agrupou");
+    await ctxClick([ids.sticky, ids.text], /^Desagrupar/);
+  });
+  await step("menu: lembrete de item", async () => {
+    await ctxClick([ids.shape], /Criar lembrete/);
+    await wait(100);
+    if (!useUi.getState().reminderDialog) throw new Error("diálogo de lembrete não abriu");
+    useUi.getState().openReminder(null);
+  });
+  await step("menu: abrir tarefa do cartão", async () => {
+    await ctxClick([ids.taskCard], /Abrir tarefa/);
+    if (useUi.getState().taskPanelId !== ids.task) throw new Error("tarefa não abriu");
+    useUi.getState().openTask(null);
+  });
+  await step("menu: post-it aqui / ver tudo", async () => {
+    const n = Object.keys(B().elements).length;
+    await ctxClick([], /Post-it aqui/);
+    if (Object.keys(B().elements).length !== n + 1) throw new Error("post-it não criado");
+    B().setEditing(null);
+    B().undo();
+    await ctxClick([], /Ver o quadro todo/);
+  });
 
   await step("filtro + aproximar", () => tagsMod.showTag(ids.tag, true));
   check("cópias aproximadas = 3", $$(".np-cluster-item").length === 3, `${$$(".np-cluster-item").length}`);

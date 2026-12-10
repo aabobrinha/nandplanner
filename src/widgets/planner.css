@@ -67,6 +67,17 @@
 .np-wk-due.is-overdue .lucide { color: var(--danger); }
 .np-wk-due.is-done { opacity: 0.55; text-decoration: line-through; }
 .np-wk-due span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-wk-goal {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--radius-sm); cursor: pointer; user-select: none;
+  border: 1.5px solid var(--line); border-left: 4px solid var(--accent); color: var(--text); font-size: 12px; font-weight: 700; background: var(--panel);
+}
+.np-wk-goal.is-must { border-left-color: var(--danger); }
+.np-wk-goal.is-extra { border-left-color: var(--text-2); }
+.np-wk-goal > .lucide { flex: none; color: var(--text-2); }
+.np-wk-goal span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-wk-goal.is-done { opacity: 0.55; }
+.np-wk-goal.is-done span { text-decoration: line-through; }
+.np-wk-goal:hover { border-color: var(--accent); }
 .np-wk-add {
   display: grid; place-items: center; border: 1px dashed var(--border); background: transparent; color: var(--text-2);
   border-radius: var(--radius-sm); height: 28px; cursor: pointer; opacity: 0.6;

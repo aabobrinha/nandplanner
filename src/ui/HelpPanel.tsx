@@ -80,6 +80,14 @@ export function HelpPanel() {
               Arraste as bolinhas azuis de um item para criar setas; clique nelas para criar um item ligado. Ao soltar a ponta, perto do meio de um lado ela gruda naquele lado; no resto do item ela segue a borda. Segure Ctrl para prender num ponto exato e Alt para deixar a ponta solta.
             </li>
             <li>Arraste cartões do kanban para o quadro, para o planner ou para o calendário.</li>
+            <li>No planner semanal, arraste tarefas e eventos dentro do dia para mudar a ordem.</li>
+            <li>Botão direito num item abre as ações dele (abrir, lembrete, virar tarefa, travar, ordem...); no vazio, cria um post-it ali.</li>
+            <li>
+              Imagens: botão direito → tags (ex.: um projeto). A barra de baixo filtra por tag; "Aproximar" junta as imagens da tag na tela, sem mexer no
+              quadro. Ctrl+C numa imagem copia a imagem de verdade (cola em outros apps).
+            </li>
+            <li>Cole um link do YouTube no quadro para criar um cartão de vídeo.</li>
+            <li>Tabela: Tab e Enter andam entre células; Enter na última linha cria outra.</li>
             <li>Fechar a janela deixa o app na bandeja; os alarmes continuam funcionando.</li>
           </ul>
         </div>

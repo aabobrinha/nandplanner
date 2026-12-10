@@ -132,6 +132,9 @@ export const useData = create<DataState>((set, get) => ({
     const boards = { ...get().boards };
     delete boards[id];
     set({ boards });
+    // lembretes que levavam a itens deste quadro continuam valendo, mas sem destino
+    for (const r of Object.values(get().reminders))
+      if (r.target.kind === "element" && r.target.boardId === id) get().upsertReminder({ id: r.id, title: r.title, target: { kind: "none" } });
     await db.delete("boards", [id]);
     await db.deleteByParent("elements", id);
   },

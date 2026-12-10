@@ -6,7 +6,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { addDays } from "date-fns";
 import { Check, ChevronLeft, ChevronRight, History, Plus, Trash2, X } from "lucide-react";
 import { useBoard } from "../store/board";
-import { fmt, parseDay, today, toDay, weekStart } from "../lib/dates";
+import { fmt, parseDay, today, toDay, useToday, weekStart } from "../lib/dates";
 import { BudgetDay, computePeriod, dayLines, defaultDays, line, money, newPeriod, parseMoney, periodEnd, periodLabel } from "../lib/budget";
 import type { BudgetLine, BudgetPeriod, ElementOf } from "../types";
 import type { ElementProps } from "../canvas/ElementView";
@@ -362,7 +362,7 @@ function HistoryView({ el, open }: { el: BudgetEl; open: (id: string) => void })
 
 export const Budget = memo(function Budget({ el }: ElementProps<BudgetEl>) {
   const periods = useMemo(() => [...el.data.periods].sort((a, b) => a.start.localeCompare(b.start)), [el.data.periods]);
-  const t = today();
+  const t = useToday();
   const current =
     periods.find((p) => p.id === el.data.currentId) ?? periods.find((p) => p.start <= t && periodEnd(p) >= t) ?? periods[periods.length - 1] ?? null;
   const view = el.data.view ?? "month";

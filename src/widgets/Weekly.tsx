@@ -8,25 +8,31 @@ import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginEventReorder, beginTaskDrag, useTaskDrag } from "../canvas/dnd";
-import { fmt, parseDay, today, toDay, weekStart } from "../lib/dates";
-import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, X } from "lucide-react";
+import { fmt, parseDay, toDay, useToday, weekStart } from "../lib/dates";
+import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, Target, X } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { focusElement } from "../canvas/ops";
+import { patchItem } from "./WeekGoals";
 import { taskColor } from "./TaskCardView";
 import type { ElementProps } from "../canvas/ElementView";
-import type { CalEvent, ElementOf, Task } from "../types";
+import type { CalEvent, ElementOf, GoalItem, Task } from "../types";
 
 // regra de ocorrência (com repetição) fica em lib/events.ts
 export { eventOnDay };
 
 type DayItem = { key: string; ev?: CalEvent; task?: Task; o: number };
+/** meta (widget "Metas da semana" do mesmo quadro) com dia marcado */
+type DayGoal = { elId: string; item: GoalItem };
+const NO_GOALS: DayGoal[] = [];
 
-function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; tasks: Task[]; deadlines: Task[]; events: CalEvent[]; isToday: boolean }) {
+function DayColumn({ day, tasks, deadlines, events, goals, isToday }: { day: string; tasks: Task[]; deadlines: Task[]; events: CalEvent[]; goals: DayGoal[]; isToday: boolean }) {
   const over = useTaskDrag((s) => s.drag?.over === `day:${day}`);
   // posição de soltura no dia: chave do item seguinte, "" = no fim
   const dropBefore = useTaskDrag((s) => (s.drag?.over === `day:${day}` ? s.drag.before : undefined));
   const dragging = useTaskDrag((s) => (s.drag ? (s.drag.eventId ? "e:" + s.drag.eventId : "t:" + s.drag.taskId) : null));
   const line = <div className="np-wk-drop-line" />;
   const tags = useData((s) => s.tags);
-  const todayStr = today();
+  const todayStr = useToday();
   // eventos e tarefas numa lista só; sem posição definida, eventos ficam no topo e tarefas no fim
   const items = useMemo<DayItem[]>(() => {
     const list: DayItem[] = [
@@ -91,6 +97,28 @@ function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; ta
   return (
     <div className={`np-wk-day${isToday ? " is-today" : ""}${over ? " is-over" : ""}`} data-drop-day={day} data-interactive>
       <div className="np-wk-list" data-scroll>
+        {goals.map(({ elId, item }) => (
+          <div
+            key={"goal" + item.id}
+            className={`np-wk-goal is-${item.section}${item.done ? " is-done" : ""}`}
+            title="Meta da semana · clique para ir até a lista"
+            onClick={() => focusElement(elId)}
+          >
+            <button
+              className="np-wk-check"
+              title={item.done ? "Desmarcar" : "Feito"}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                patchItem(elId, item.id, { done: !item.done });
+              }}
+            >
+              {item.done && <Check size={12} />}
+            </button>
+            <Target size={13} />
+            <span>{item.text || "Meta"}</span>
+          </div>
+        ))}
         {deadlines.map((t) => {
           const done = t.status === "feito";
           return (
@@ -126,9 +154,9 @@ export const Weekly = memo(function Weekly({ el }: ElementProps<ElementOf<"weekl
   const offset = el.data.weekOffset ?? 0;
   const allTasks = useData((s) => s.tasks);
   const allEvents = useData((s) => s.events);
-  const start = useMemo(() => addWeeks(weekStart(new Date()), offset), [offset]);
+  const todayStr = useToday();
+  const start = useMemo(() => addWeeks(weekStart(parseDay(todayStr)), offset), [offset, todayStr]);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => toDay(addDays(start, i))), [start]);
-  const todayStr = today();
   const setOffset = (n: number) => useBoard.getState().updateData(el.id, { weekOffset: n } as never);
 
   const { planned, deadlines } = useMemo(() => {
@@ -151,6 +179,18 @@ export const Weekly = memo(function Weekly({ el }: ElementProps<ElementOf<"weekl
     for (const d of days) m[d] = evs.filter((e) => eventOnDay(e, d)).sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
     return m;
   }, [allEvents, days]);
+
+  // metas com dia das listas "Metas da semana" deste quadro, na semana mostrada.
+  // useShallow: a lista filtrada só muda quando um desses widgets muda (sem ele, cada leitura seria um array novo → loop)
+  const goalEls = useBoard(useShallow((s) => Object.values(s.elements).filter((e): e is ElementOf<"weekGoals"> => e.type === "weekGoals")));
+  const goalsByDay = useMemo(() => {
+    const m: Record<string, DayGoal[]> = {};
+    for (const g of goalEls) {
+      if (g.data.weekStart !== days[0]) continue;
+      for (const item of g.data.items) if (item.day != null && days[item.day]) (m[days[item.day]] ??= []).push({ elId: g.id, item });
+    }
+    return m;
+  }, [goalEls, days]);
 
   const range = `${fmt(parseDay(days[0]), "d MMM")} – ${fmt(parseDay(days[6]), "d MMM yyyy")}`;
 
@@ -182,7 +222,7 @@ export const Weekly = memo(function Weekly({ el }: ElementProps<ElementOf<"weekl
           </div>
         ))}
         {days.map((d) => (
-          <DayColumn key={d} day={d} tasks={planned[d] ?? []} deadlines={deadlines[d] ?? []} events={eventsByDay[d] ?? []} isToday={d === todayStr} />
+          <DayColumn key={d} day={d} tasks={planned[d] ?? []} deadlines={deadlines[d] ?? []} events={eventsByDay[d] ?? []} goals={goalsByDay[d] ?? NO_GOALS} isToday={d === todayStr} />
         ))}
       </div>
     </div>

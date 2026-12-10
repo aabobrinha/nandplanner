@@ -7,6 +7,7 @@ import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginTaskDrag, useTaskDrag } from "../canvas/dnd";
 import { activeFilterCount, filterTasks } from "../lib/filters";
+import { useToday } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
 import { measureTaskRects } from "../canvas/taskRects";
@@ -93,12 +94,14 @@ export const Kanban = memo(function Kanban({ el }: ElementProps<ElementOf<"kanba
   const allTasks = useData((s) => s.tasks);
   const tags = useData((s) => s.tags);
   const f = el.data.filters ?? EMPTY_FILTERS;
+  const day = useToday(); // filtros "hoje/esta semana/atrasadas" mudam quando vira o dia
   const by = useMemo(() => {
     const list = filterTasks(Object.values(allTasks), f, tags).sort((a, b) => a.order - b.order);
     const out: Record<TaskStatus, Task[]> = { hoje: [], backlog: [], fazendo: [], feito: [] };
     for (const t of list) out[t.status]?.push(t);
     return out;
-  }, [allTasks, f, tags]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allTasks, f, tags, day]);
 
   // mede a posição de cada cartão (setas podem prender num cartão específico)
   const rootRef = useRef<HTMLDivElement>(null);

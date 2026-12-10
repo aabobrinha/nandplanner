@@ -1,12 +1,51 @@
-// Menu do botão direito no quadro: tags de imagem, juntar imagens por tag, copiar/colar, excluir.
+// Menu do botão direito no quadro: ações do item (abrir, lembrete, virar tarefa, ordem, travar...),
+// tags de imagem e filtro por tag, copiar/colar, criar aqui.
 import "./ContextMenu.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { Check, ClipboardPaste, Copy, CopyPlus, Filter, Plus, Settings2, Tag, Trash2 } from "lucide-react";
-import { useBoard } from "../store/board";
+import {
+  AlarmClock,
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Check,
+  CheckSquare,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
+  ExternalLink,
+  Filter,
+  Group,
+  Lock,
+  LockOpen,
+  Maximize,
+  PanelTop,
+  Plus,
+  Settings2,
+  StickyNote,
+  Tag,
+  Trash2,
+  Ungroup,
+} from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { makeElement, useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { copyImageElement, copySelection, deleteSelection, duplicateSelection, pasteFromClipboard, setLastPointerWorld } from "./ops";
+import {
+  bringToFront,
+  convertStickiesToTasks,
+  copyImageElement,
+  copySelection,
+  deleteSelection,
+  duplicateSelection,
+  fitAll,
+  group,
+  pasteFromClipboard,
+  remindElement,
+  sendToBack,
+  setLastPointerWorld,
+  toggleLock,
+  ungroup,
+} from "./ops";
 import { boardImageTagCounts, createImageTag, deleteImageTag, showTag, toggleImageTag } from "./imageTags";
 import type { ID } from "../types";
 
@@ -15,6 +54,14 @@ const NO_TAGS: never[] = [];
 export const useCtxMenu = create<{ menu: { x: number; y: number; world: { x: number; y: number } } | null }>(() => ({ menu: null }));
 export const openCtxMenu = (x: number, y: number, world: { x: number; y: number }) => useCtxMenu.setState({ menu: { x, y, world } });
 const close = () => useCtxMenu.setState({ menu: null });
+
+function stickyAt(p: { x: number; y: number }) {
+  const b = useBoard.getState();
+  const s = makeElement("sticky", p.x - 100, p.y - 100, 200, 200, { text: "", color: (b.toolOptions.stickyColor as string) ?? "#ffe670" });
+  b.add([s]);
+  b.select([s.id]);
+  b.setEditing(s.id);
+}
 
 export function ContextMenu() {
   const menu = useCtxMenu((s) => s.menu);
@@ -50,7 +97,7 @@ export function ContextMenu() {
   useLayoutEffect(() => {
     if (!menu || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    setPos({ x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
+    setPos({ x: Math.max(8, Math.min(menu.x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(menu.y, window.innerHeight - r.height - 8)) });
   }, [menu, selection, tags.length, manage]);
 
   if (!menu) return null;
@@ -59,7 +106,13 @@ export function ContextMenu() {
   const imageIds = images.map((e) => e.id);
   const onImage = images.length > 0;
   const tagsOnSel = new Set(images.flatMap((e) => (e.type === "image" ? (e.data.tagIds ?? []) : [])));
-  const boardTags = onImage ? tags.filter((t) => tagsOnSel.has(t.id)).map((tag) => ({ tag, count: 0 })) : boardImageTagCounts();
+  // seções de tags de imagem: só com imagem selecionada ou no vazio do quadro
+  const imageCtx = onImage || sel.length === 0;
+  const boardTags = onImage ? tags.filter((t) => tagsOnSel.has(t.id)).map((tag) => ({ tag, count: 0 })) : imageCtx ? boardImageTagCounts() : [];
+
+  const one = sel.length === 1 ? sel[0] : null;
+  const stickies = sel.filter((e) => e.type === "sticky").length;
+  const allLocked = sel.length > 0 && sel.every((e) => e.locked);
 
   const run = (fn: () => void) => () => {
     fn();
@@ -78,6 +131,26 @@ export function ContextMenu() {
 
   return (
     <div className="np-ctx np-overlay-ui" ref={ref} style={{ left: pos.x || menu.x, top: pos.y || menu.y }} onContextMenu={(e) => e.preventDefault()}>
+      {one && (one.type === "taskCard" || one.type === "portal" || (one.type === "embed" && one.data.src)) && (
+        <div className="np-ctx-section">
+          {one.type === "taskCard" && (
+            <button className="np-ctx-item" onClick={run(() => useUi.getState().openTask(one.data.taskId))}>
+              <CheckSquare size={14} /> Abrir tarefa
+            </button>
+          )}
+          {one.type === "portal" && (
+            <button className="np-ctx-item" onClick={run(() => useUi.getState().openBoard(one.data.targetBoardId))}>
+              <PanelTop size={14} /> Abrir quadro
+            </button>
+          )}
+          {one.type === "embed" && one.data.src && (
+            <button className="np-ctx-item" onClick={run(() => openUrl(one.data.src).catch(console.error))}>
+              <ExternalLink size={14} /> Abrir no navegador
+            </button>
+          )}
+        </div>
+      )}
+
       {onImage && (
         <div className="np-ctx-section">
           <div className="np-ctx-label">
@@ -134,7 +207,7 @@ export function ContextMenu() {
         </div>
       )}
 
-      {tags.length > 0 && (
+      {imageCtx && tags.length > 0 && (
         <div className="np-ctx-section">
           <button className="np-ctx-item" onClick={() => setManage((m) => !m)}>
             <Settings2 size={14} /> Gerenciar tags de imagem
@@ -183,16 +256,57 @@ export function ContextMenu() {
           <ClipboardPaste size={14} /> Colar aqui
         </button>
         {sel.length > 0 && (
-          <>
-            <button className="np-ctx-item" onClick={run(duplicateSelection)}>
-              <CopyPlus size={14} /> Duplicar
-            </button>
-            <button className="np-ctx-item is-danger" onClick={run(deleteSelection)}>
-              <Trash2 size={14} /> Excluir
-            </button>
-          </>
+          <button className="np-ctx-item" onClick={run(duplicateSelection)}>
+            <CopyPlus size={14} /> Duplicar
+          </button>
         )}
       </div>
+
+      {sel.length > 0 ? (
+        <div className="np-ctx-section">
+          {stickies > 0 && (
+            <button className="np-ctx-item" onClick={run(convertStickiesToTasks)}>
+              <CheckSquare size={14} /> {stickies > 1 ? `Virar ${stickies} tarefas` : "Virar tarefa"}
+            </button>
+          )}
+          {one && one.type !== "arrow" && (
+            <button className="np-ctx-item" onClick={run(() => remindElement(one))}>
+              <AlarmClock size={14} /> Criar lembrete
+            </button>
+          )}
+          <button className="np-ctx-item" onClick={run(bringToFront)}>
+            <ArrowUpToLine size={14} /> Trazer para frente
+          </button>
+          <button className="np-ctx-item" onClick={run(sendToBack)}>
+            <ArrowDownToLine size={14} /> Enviar para trás
+          </button>
+          {sel.length > 1 && (
+            <button className="np-ctx-item" onClick={run(group)}>
+              <Group size={14} /> Agrupar
+            </button>
+          )}
+          {sel.some((e) => e.groupId) && (
+            <button className="np-ctx-item" onClick={run(ungroup)}>
+              <Ungroup size={14} /> Desagrupar
+            </button>
+          )}
+          <button className="np-ctx-item" onClick={run(toggleLock)}>
+            {allLocked ? <LockOpen size={14} /> : <Lock size={14} />} {allLocked ? "Destravar" : "Travar"}
+          </button>
+          <button className="np-ctx-item is-danger" onClick={run(deleteSelection)}>
+            <Trash2 size={14} /> Excluir
+          </button>
+        </div>
+      ) : (
+        <div className="np-ctx-section">
+          <button className="np-ctx-item" onClick={run(() => stickyAt(menu.world))}>
+            <StickyNote size={14} /> Post-it aqui
+          </button>
+          <button className="np-ctx-item" onClick={run(fitAll)}>
+            <Maximize size={14} /> Ver o quadro todo
+          </button>
+        </div>
+      )}
     </div>
   );
 }

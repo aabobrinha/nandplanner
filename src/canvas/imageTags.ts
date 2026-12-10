@@ -120,6 +120,12 @@ export function showTag(tagId: ID, gather = useImageFilter.getState().gather) {
   if (r) fitRect(r, 90, 1.2);
 }
 
+/** Original escondido pelo "aproximar" (a cópia aparece no grupo): não entra em seleção por área nem em Ctrl+A. */
+export function hiddenByFilter(el: CanvasElement): boolean {
+  const f = useImageFilter.getState();
+  return !!f.tagId && f.gather && el.type === "image" && !!el.data.tagIds?.includes(f.tagId);
+}
+
 export const clearImageFilter = () => useImageFilter.setState({ tagId: null });
 
 /** Tags usadas pelas imagens do quadro aberto (com contagem). */

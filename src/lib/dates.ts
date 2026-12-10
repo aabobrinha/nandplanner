@@ -1,6 +1,7 @@
 // Datas locais em texto (sem fuso), no mesmo formato lido pelo Rust.
 import { addDays, format, parse, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { create } from "zustand";
 
 export const DAY = "yyyy-MM-dd";
 export const DATETIME = "yyyy-MM-dd'T'HH:mm";
@@ -8,6 +9,22 @@ export const DATETIME = "yyyy-MM-dd'T'HH:mm";
 export const toDay = (d: Date) => format(d, DAY);
 export const toDateTime = (d: Date) => format(d, DATETIME);
 export const today = () => toDay(new Date());
+
+// O app passa dias aberto na bandeja: quem mostra "hoje" (planner, calendário, prazos...) assina o dia
+// atual por aqui e re-renderiza quando ele vira. Checa a cada minuto e ao voltar o foco (timers dormem
+// com a janela escondida / o PC suspenso).
+const useDay = create(() => ({ day: today() }));
+const refreshDay = () => {
+  const d = today();
+  if (d !== useDay.getState().day) useDay.setState({ day: d });
+};
+if (typeof window !== "undefined") {
+  setInterval(refreshDay, 60_000);
+  window.addEventListener("focus", refreshDay);
+  document.addEventListener("visibilitychange", refreshDay);
+}
+/** Dia de hoje ("YYYY-MM-DD"), que atualiza o componente quando vira o dia. */
+export const useToday = () => useDay((s) => s.day);
 export const nowDateTime = () => toDateTime(new Date());
 export const nowSeconds = () => format(new Date(), "yyyy-MM-dd'T'HH:mm:ss");
 

@@ -1,7 +1,7 @@
 // Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
 import { FilterCluster } from "./FilterCluster";
 import { ImageFilterBar } from "./ImageFilterBar";
-import { useImageFilter } from "./imageTags";
+import { hiddenByFilter, useImageFilter } from "./imageTags";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
@@ -524,7 +524,7 @@ export function Canvas() {
         g.cur = w;
         const r = normRect(g.start, w);
         const hits = Object.values(st.elements)
-          .filter((el) => intersects(r, elementBounds(el, st.elements)) && !(el.locked && el.type !== "arrow" && false))
+          .filter((el) => intersects(r, elementBounds(el, st.elements)) && !hiddenByFilter(el))
           .map((el) => el.id);
         const next = expandGroups([...new Set([...g.base, ...hits])]);
         if (next.length !== st.selection.length || next.some((id, i) => id !== st.selection[i])) st.select(next);

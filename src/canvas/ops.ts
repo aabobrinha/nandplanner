@@ -3,6 +3,7 @@ import { YT_CARD, youtubeId } from "../lib/youtube";
 import { makeElement, sortedElements, useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { uid } from "../lib/ids";
+import { clearImageFilter, hiddenByFilter, useImageFilter } from "./imageTags";
 import { ALLOWED_IMAGE, extOf, readAsset, saveAsset } from "../lib/db";
 import { CanvasElement, Endpoint, ID } from "../types";
 import { contains, elementBounds, Pt, Rect, screenToWorld, unionRects } from "./geometry";
@@ -51,6 +52,10 @@ export function fitAll() {
 export function focusElement(id: ID) {
   const el = B().elements[id];
   if (!el) return;
+  // filtro de imagens ligado: garante que o item apareça (original escondido pelo "aproximar" / item esmaecido)
+  const f = useImageFilter.getState();
+  if (hiddenByFilter(el)) useImageFilter.setState({ gather: false });
+  else if (f.tagId && !(el.type === "image" && el.data.tagIds?.includes(f.tagId))) clearImageFilter();
   fitRect(elementBounds(el, B().elements), 120, 1);
   B().select([id]);
   useBoard.setState({ flashId: id });
@@ -69,8 +74,27 @@ export function expandGroups(ids: ID[]): ID[] {
   return [...out];
 }
 
+/** Primeira linha do texto/título de um elemento (para lembretes, toasts...). */
+export function elementTitle(el: CanvasElement): string {
+  let t = "";
+  if (el.type === "sticky" || el.type === "text" || el.type === "shape") t = el.data.text;
+  else if (el.type === "frame") t = el.data.title;
+  else if (el.type === "arrow") t = el.data.label ?? "";
+  else if (el.type === "taskCard") t = useData.getState().tasks[el.data.taskId]?.title ?? "";
+  else if (el.type === "embed" || el.type === "kanban" || el.type === "weekly" || el.type === "calendar" || el.type === "budget" || el.type === "weekGoals" || el.type === "taskTree") t = el.data.title ?? "";
+  else if (el.type === "portal") t = useData.getState().boards[el.data.targetBoardId]?.name ?? "";
+  return t.split("\n")[0].trim().slice(0, 80);
+}
+
+/** Abre o diálogo de lembrete para um elemento (cartão de tarefa → lembrete da tarefa). */
+export async function remindElement(el: CanvasElement) {
+  const { useUi } = await import("../store/ui");
+  const target = el.type === "taskCard" ? { kind: "task" as const, id: el.data.taskId } : { kind: "element" as const, id: el.id, boardId: B().boardId };
+  useUi.getState().openReminder({ target, title: elementTitle(el) || undefined });
+}
+
 export function selectAll() {
-  B().select(Object.keys(B().elements));
+  B().select(Object.values(B().elements).filter((e) => !hiddenByFilter(e)).map((e) => e.id));
 }
 
 export function deleteSelection() {

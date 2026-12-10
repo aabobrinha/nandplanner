@@ -7,7 +7,7 @@ import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { beginTaskDrag, DayField, useTaskDrag } from "../canvas/dnd";
-import { fmt, parseDay, today, toDay, weekStart } from "../lib/dates";
+import { fmt, parseDay, today, toDay, useToday, weekStart } from "../lib/dates";
 import { eventOnDay, isRecurring } from "../lib/events";
 import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, X } from "lucide-react";
 import { taskColor } from "./TaskCardView";
@@ -137,12 +137,12 @@ export const Calendar = memo(function Calendar({ el }: ElementProps<ElementOf<"c
   const allTasks = useData((s) => s.tasks);
   const allEvents = useData((s) => s.events);
   const [openDay, setOpenDay] = useState<string | null>(null);
-  const month = useMemo(() => addMonths(startOfMonth(new Date()), offset), [offset]);
+  const todayStr = useToday();
+  const month = useMemo(() => addMonths(startOfMonth(parseDay(todayStr)), offset), [offset, todayStr]);
   const days = useMemo(() => {
     const s = weekStart(month);
     return Array.from({ length: 42 }, (_, i) => toDay(addDays(s, i)));
   }, [month]);
-  const todayStr = today();
   const setOffset = (n: number) => useBoard.getState().updateData(el.id, { monthOffset: n } as never);
 
   // eventos, depois tarefas planejadas, depois prazos (prazo no mesmo dia em que está planejada não repete)

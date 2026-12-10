@@ -7,7 +7,7 @@ import { addDays } from "date-fns";
 import { ArrowLeftRight, Check, MoreHorizontal, Plus, Repeat, RotateCcw, Trash2 } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
-import { fmt, parseDay, toDay, weekKey } from "../lib/dates";
+import { fmt, parseDay, toDay, useToday, weekKey } from "../lib/dates";
 import { uid } from "../lib/ids";
 import type { ElementProps } from "../canvas/ElementView";
 import type { ElementOf, GoalItem, GoalSection, GoalWeek } from "../types";
@@ -28,7 +28,8 @@ function patch(id: string, fn: (d: GoalsData) => Partial<GoalsData>) {
   if (cur?.type !== "weekGoals") return;
   st.updateData(id, fn(cur.data) as never);
 }
-const patchItem = (elId: string, itemId: string, p: Partial<GoalItem>) =>
+/** Altera um item de uma lista de metas (usado também pelo planner semanal). */
+export const patchItem = (elId: string, itemId: string, p: Partial<GoalItem>) =>
   patch(elId, (d) => ({ items: d.items.map((i) => (i.id === itemId ? { ...i, ...p } : i)) }));
 
 const stopKeys = (e: React.KeyboardEvent) => e.stopPropagation();
@@ -203,9 +204,10 @@ function summary(items: GoalItem[], weekStart: string): GoalWeek {
 
 export const WeekGoals = memo(function WeekGoals({ el }: ElementProps<GoalsEl>) {
   const { items, weekStart, history = [] } = el.data;
-  const thisWeek = weekKey(new Date());
+  const now = parseDay(useToday()); // re-renderiza quando vira o dia
+  const thisWeek = weekKey(now);
   const isCurrentWeek = weekStart === thisWeek;
-  const todayIdx = (new Date().getDay() + 6) % 7;
+  const todayIdx = (now.getDay() + 6) % 7;
   const range = `${fmt(parseDay(weekStart), "d MMM")} – ${fmt(addDays(parseDay(weekStart), 6), "d MMM")}`;
 
   const newWeek = () => {
