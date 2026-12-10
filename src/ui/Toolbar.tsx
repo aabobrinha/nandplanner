@@ -56,28 +56,31 @@ export function Toolbar() {
 
   return (
     <>
-      <div className="np-toolbar np-overlay-ui">
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            className={`np-tool${tool === t.id ? " is-active" : ""}`}
-            title={`${t.label}${t.key ? ` (${t.key})` : ""}`}
-            onClick={() => set(t.id)}
-            draggable={["sticky", "text", "shape", "frame", "table"].includes(t.id)}
-            onDragStart={(e) => {
-              e.dataTransfer.setData("application/x-np-tool", t.id);
-              e.dataTransfer.effectAllowed = "copy";
-            }}
-          >
-            <span className="np-tool-icon">{t.icon}</span>
+      {/* barra de ferramentas e desfazer/refazer empilhados numa coluna só (não se sobrepõem) */}
+      <div className="np-leftbar">
+        <div className="np-toolbar np-overlay-ui">
+          {TOOLS.map((t) => (
+            <button
+              key={t.id}
+              className={`np-tool${tool === t.id ? " is-active" : ""}`}
+              title={`${t.label}${t.key ? ` (${t.key})` : ""}`}
+              onClick={() => set(t.id)}
+              draggable={["sticky", "text", "shape", "frame", "table"].includes(t.id)}
+              onDragStart={(e) => {
+                e.dataTransfer.setData("application/x-np-tool", t.id);
+                e.dataTransfer.effectAllowed = "copy";
+              }}
+            >
+              <span className="np-tool-icon">{t.icon}</span>
+            </button>
+          ))}
+          <div className="np-toolbar-sep" />
+          <button className={`np-tool${widgetsOpen ? " is-active" : ""}`} title="Inserir widget" onClick={() => setWidgetsOpen(!widgetsOpen)}>
+            <span className="np-tool-icon"><LayoutGrid {...IC} /></span>
           </button>
-        ))}
-        <div className="np-toolbar-sep" />
-        <button className={`np-tool${widgetsOpen ? " is-active" : ""}`} title="Inserir widget" onClick={() => setWidgetsOpen(!widgetsOpen)}>
-          <span className="np-tool-icon"><LayoutGrid {...IC} /></span>
-        </button>
+        </div>
+        <UndoRedo />
       </div>
-      <UndoRedo />
 
       {widgetsOpen && (
         <div className="np-tool-options np-widget-menu np-overlay-ui">

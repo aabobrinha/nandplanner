@@ -40,6 +40,7 @@ export function BoardsPanel() {
   const [editing, setEditing] = useState<ID | null>(null);
   const [colorFor, setColorFor] = useState<ID | null>(null);
   const [draft, setDraft] = useState("");
+  const [newName, setNewName] = useState<string | null>(null);
 
   if (panel !== "boards") return null;
 
@@ -54,12 +55,13 @@ export function BoardsPanel() {
     useUi.getState().setPanel(null);
   };
 
+  // quadro novo é independente: não cria portal nem cartão em lugar nenhum (dá para colocar depois, em "Colocar portal aqui")
   const create = () => {
-    const name = window.prompt("Nome do novo quadro:", "Novo quadro")?.trim();
+    const name = newName?.trim();
+    setNewName(null);
     if (!name) return;
     const nb = useData.getState().createBoard(name);
-    dropPortal(nb.id);
-    if (window.confirm(`Quadro "${name}" criado e portal adicionado ao quadro atual. Abrir agora?`)) open(nb.id);
+    open(nb.id);
   };
 
   const remove = async (id: ID) => {
@@ -85,9 +87,32 @@ export function BoardsPanel() {
         </button>
       </div>
       <div className="np-panel-body">
-        <button className="np-btn primary" onClick={create}>
-          + Novo quadro
-        </button>
+        {newName === null ? (
+          <button className="np-btn primary" onClick={() => setNewName("")}>
+            + Novo quadro
+          </button>
+        ) : (
+          <div className="np-board-new">
+            <input
+              className="np-board-input"
+              autoFocus
+              placeholder="Nome do quadro"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") create();
+                if (e.key === "Escape") setNewName(null);
+              }}
+            />
+            <button className="np-btn primary" onClick={create} disabled={!newName.trim()}>
+              Criar
+            </button>
+            <button className="np-icon-btn" title="Cancelar" onClick={() => setNewName(null)}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
         {list.map((b) => {
           const isHome = b.id === homeId || b.kind === "home";
           const isCurrent = b.id === currentId;

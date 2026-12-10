@@ -86,3 +86,12 @@
   display: flex;
   justify-content: center;
 }
+.np-board-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.np-board-new .np-board-input {
+  flex: 1;
+  min-width: 0;
+}
