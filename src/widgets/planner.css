@@ -129,3 +129,5 @@
 /* reordenar no dia: linha de inserção e cartão sendo arrastado */
 .np-wk-drop-line { height: 3px; margin: -2px 4px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); flex: none; }
 .np-wk-task.is-dragging { opacity: 0.35; }
+.np-wk-event { cursor: grab; user-select: none; }
+.np-wk-event.is-dragging { opacity: 0.35; }

@@ -15,7 +15,12 @@ import { screenToWorld } from "./geometry";
 import { viewport } from "./ops";
 
 interface DragState {
+  /** tarefa arrastada ("" quando é um evento sendo reordenado no planner) */
   taskId: ID;
+  /** evento sendo reordenado dentro do dia do planner */
+  eventId?: ID;
+  /** título mostrado no fantasma quando é evento */
+  label?: string;
   x: number;
   y: number;
   w: number;
@@ -23,8 +28,8 @@ interface DragState {
   offsetY: number;
   /** alvo atual (para destacar) */
   over: string | null;
-  /** dia do planner: cartão antes do qual vai entrar ("" = no fim) */
-  before?: ID;
+  /** dia do planner: chave do item antes do qual vai entrar ("" = no fim) */
+  before?: string;
 }
 
 export const useTaskDrag = create<{ drag: DragState | null }>(() => ({ drag: null }));
@@ -111,7 +116,7 @@ export function kanbanColumnAt(x: number, y: number): { status: TaskStatus; befo
   return { status: t.dataset.dropStatus as TaskStatus, beforeId: beforeIdIn(t, x, y) };
 }
 
-const PLANNER_CARD = ".np-wk-task[data-task-id]";
+const PLANNER_CARD = "[data-plan-key]";
 
 /** Posição de soltura num dia do planner (só tarefas planejadas; prazos não têm ordem). */
 function plannerBefore(x: number, y: number, field?: DayField): ID | undefined {
@@ -122,18 +127,66 @@ function plannerBefore(x: number, y: number, field?: DayField): ID | undefined {
 }
 
 /** Cartões do dia (ordem na tela) e o primeiro cuja metade de cima está abaixo do ponteiro. */
-function plannerSlot(col: HTMLElement, y: number): { ids: ID[]; before: ID | null } {
+function plannerSlot(col: HTMLElement, y: number): { keys: string[]; before: string | null } {
   const cards = Array.from(col.querySelectorAll<HTMLElement>(PLANNER_CARD));
   const hit = cards.find((c) => {
     const r = c.getBoundingClientRect();
     return y < r.top + r.height / 2;
   });
-  return { ids: cards.map((c) => c.dataset.taskId!).filter(Boolean), before: hit?.dataset.taskId ?? null };
+  return { keys: cards.map((c) => c.dataset.planKey!).filter(Boolean), before: hit?.dataset.planKey ?? null };
 }
 
-function nextAfter(ids: ID[], id: ID): ID | null {
-  const i = ids.indexOf(id);
-  return i >= 0 && i + 1 < ids.length ? ids[i + 1] : null;
+function nextAfter(keys: string[], key: string): string | null {
+  const i = keys.indexOf(key);
+  return i >= 0 && i + 1 < keys.length ? keys[i + 1] : null;
+}
+
+/** Reordenar um evento dentro do dia do planner (eventos não mudam de dia arrastando). */
+export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: string, label: string, onClick: () => void) {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const startX = e.clientX;
+  const startY = e.clientY;
+  const card = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  let started = false;
+  const key = "e:" + eventId;
+  const finish = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", finish);
+    useTaskDrag.setState({ drag: null });
+  };
+  const move = (ev: PointerEvent) => {
+    if (!started && Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD) return;
+    started = true;
+    const t = findTarget(ev.clientX, ev.clientY);
+    const same = t?.dataset.dropDay === day;
+    useTaskDrag.setState({
+      drag: {
+        taskId: "",
+        eventId,
+        label,
+        x: ev.clientX,
+        y: ev.clientY,
+        w: Math.min(260, card.width),
+        offsetX: Math.min(startX - card.left, 240),
+        offsetY: Math.min(startY - card.top, 40),
+        over: same ? "day:" + day : null,
+        before: same && t ? (plannerSlot(t, ev.clientY).before ?? "") : undefined,
+      },
+    });
+  };
+  const up = (ev: PointerEvent) => {
+    finish();
+    if (!started) return onClick();
+    const t = findTarget(ev.clientX, ev.clientY);
+    if (t?.dataset.dropDay !== day) return;
+    const { keys, before } = plannerSlot(t, ev.clientY);
+    useData.getState().planDay(day, keys, key, before === key ? nextAfter(keys, key) : before);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", finish);
 }
 
 /** Cartão antes do qual inserir (cartões em grade: linha por linha, da esquerda para a direita). */
@@ -162,8 +215,9 @@ export function dropTask(taskId: ID, x: number, y: number, offX = 0, offY = 0, r
     const key = field ?? (t.dataset.dropDay ? "plannedDay" : "due");
     if (key === "plannedDay" && t.dataset.dropDay) {
       // planner: entra na posição em que foi solta
-      const { ids, before } = plannerSlot(t, y);
-      data.planTask(taskId, day, ids, before === taskId ? nextAfter(ids, taskId) : before);
+      const { keys, before } = plannerSlot(t, y);
+      const key = "t:" + taskId;
+      data.planDay(day, keys, key, before === key ? nextAfter(keys, key) : before);
       return;
     }
     // soltar num dia do calendário vira prazo de dia específico

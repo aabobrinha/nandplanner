@@ -56,8 +56,11 @@ interface DataState {
   updateTask(id: ID, patch: Partial<Task>): void;
   deleteTask(id: ID): void;
   moveTask(id: ID, status: TaskStatus, beforeId?: ID | null): void;
-  /** Coloca a tarefa num dia do planner, antes de `beforeId` (null = no fim); `dayIds` = ordem atual do dia. */
-  planTask(id: ID, day: string, dayIds: ID[], beforeId: ID | null): void;
+  /**
+   * Reordena um dia do planner. `keys` = itens do dia na ordem da tela ("t:<tarefa>" / "e:<evento>");
+   * `moved` entra antes de `beforeKey` (null = no fim). Uma tarefa vinda de outro dia passa a ser planejada nele.
+   */
+  planDay(day: string, keys: string[], moved: string, beforeKey: string | null): void;
   /** aplica um estado salvo de tarefas (desfazer/refazer) sem registrar histórico */
   applyTaskSnapshot(snap: Map<ID, Task | null>): void;
 
@@ -243,24 +246,39 @@ export const useData = create<DataState>((set, get) => ({
     recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
     get().reloadReminders();
   },
-  planTask(id, day, dayIds, beforeId) {
-    const rest = dayIds.filter((x) => x !== id);
-    const idx = beforeId ? rest.indexOf(beforeId) : -1;
-    rest.splice(idx === -1 ? rest.length : idx, 0, id);
+  planDay(day, keys, moved, beforeKey) {
+    const rest = keys.filter((k) => k !== moved);
+    const idx = beforeKey ? rest.indexOf(beforeKey) : -1;
+    rest.splice(idx === -1 ? rest.length : idx, 0, moved);
     const prev = get().tasks;
     const tasks = { ...prev };
+    const events = { ...get().events };
     const now = nowSeconds();
     const changed: Task[] = [];
-    rest.forEach((tid, i) => {
-      const cur = tasks[tid];
+    const changedEv: CalEvent[] = [];
+    rest.forEach((k, i) => {
+      const id = k.slice(2);
+      if (k.startsWith("e:")) {
+        const ev = events[id];
+        if (!ev || ev.plannerOrder === i) return;
+        events[id] = { ...ev, plannerOrder: i };
+        changedEv.push(events[id]);
+        return;
+      }
+      const cur = tasks[id];
       if (!cur || (cur.plannerOrder === i && cur.plannedDay === day)) return;
-      tasks[tid] = { ...cur, plannedDay: day, plannerOrder: i, updatedAt: now };
-      changed.push(tasks[tid]);
+      tasks[id] = { ...cur, plannedDay: day, plannerOrder: i, updatedAt: now };
+      changed.push(tasks[id]);
     });
-    if (!changed.length) return;
-    set({ tasks });
-    db.put("tasks", changed).catch(logErr);
-    recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
+    if (changed.length) {
+      set({ tasks });
+      db.put("tasks", changed).catch(logErr);
+      recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
+    }
+    if (changedEv.length) {
+      set({ events });
+      db.put("events", changedEv).catch(logErr);
+    }
   },
   applyTaskSnapshot(snap) {
     const tasks = { ...get().tasks };

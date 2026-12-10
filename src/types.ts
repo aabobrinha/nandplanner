@@ -199,6 +199,8 @@ export interface CalEvent {
   createdAt: string;
   /** repetição (reuniões semanais etc.) */
   repeat?: Repeat;
+  /** posição no dia do planner semanal (mesma escala de Task.plannerOrder) */
+  plannerOrder?: number | null;
   /** último dia em que ainda se repete (inclusive) */
   repeatUntil?: string | null;
   /** ocorrências canceladas ("YYYY-MM-DD") */

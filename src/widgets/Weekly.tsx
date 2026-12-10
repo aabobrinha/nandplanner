@@ -7,7 +7,7 @@ import { addDays, addWeeks } from "date-fns";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { beginTaskDrag, useTaskDrag } from "../canvas/dnd";
+import { beginEventReorder, beginTaskDrag, useTaskDrag } from "../canvas/dnd";
 import { fmt, parseDay, today, toDay, weekStart } from "../lib/dates";
 import { Check, ChevronLeft, ChevronRight, Clock, Plus, Repeat, X } from "lucide-react";
 import { taskColor } from "./TaskCardView";
@@ -17,30 +17,80 @@ import type { CalEvent, ElementOf, Task } from "../types";
 // regra de ocorrência (com repetição) fica em lib/events.ts
 export { eventOnDay };
 
+type DayItem = { key: string; ev?: CalEvent; task?: Task; o: number };
+
 function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; tasks: Task[]; deadlines: Task[]; events: CalEvent[]; isToday: boolean }) {
   const over = useTaskDrag((s) => s.drag?.over === `day:${day}`);
-  // posição de soltura no dia: id do cartão seguinte, "" = no fim
+  // posição de soltura no dia: chave do item seguinte, "" = no fim
   const dropBefore = useTaskDrag((s) => (s.drag?.over === `day:${day}` ? s.drag.before : undefined));
-  const dragging = useTaskDrag((s) => s.drag?.taskId);
+  const dragging = useTaskDrag((s) => (s.drag ? (s.drag.eventId ? "e:" + s.drag.eventId : "t:" + s.drag.taskId) : null));
   const line = <div className="np-wk-drop-line" />;
   const tags = useData((s) => s.tags);
   const todayStr = today();
+  // eventos e tarefas numa lista só; sem posição definida, eventos ficam no topo e tarefas no fim
+  const items = useMemo<DayItem[]>(() => {
+    const list: DayItem[] = [
+      ...events.map((ev, i) => ({ key: "e:" + ev.id, ev, o: ev.plannerOrder ?? -1e9 + i })),
+      ...tasks.map((t, i) => ({ key: "t:" + t.id, task: t, o: t.plannerOrder ?? 1e9 + i })),
+    ];
+    return list.sort((a, b) => a.o - b.o);
+  }, [events, tasks]);
+
+  const renderEvent = (ev: CalEvent) => {
+    const tagId = ev.tagIds?.[0] ?? ev.tagId;
+    const color = ev.color ?? (tagId ? tags[tagId]?.color : undefined) ?? "var(--accent)";
+    return (
+      <div
+        data-plan-key={"e:" + ev.id}
+        className={`np-wk-event${dragging === "e:" + ev.id ? " is-dragging" : ""}`}
+        style={{ borderLeftColor: color }}
+        title="Clique para abrir · arraste para mudar a posição"
+        onPointerDown={(e) => beginEventReorder(e, ev.id, day, ev.title, () => useUi.getState().openEvent({ id: ev.id, date: day }))}
+      >
+        <span className="np-wk-event-time">
+          {isRecurring(ev) && <Repeat size={11} />}
+          {ev.allDay || !ev.start ? "Dia todo" : `${ev.start}${ev.end ? `–${ev.end}` : ""}`}
+        </span>
+        <span className="np-wk-event-title">{ev.title}</span>
+      </div>
+    );
+  };
+
+  const renderTask = (t: Task) => {
+    const done = t.status === "feito";
+    return (
+      <div
+        data-task-id={t.id}
+        data-plan-key={"t:" + t.id}
+        className={`np-wk-task${done ? " is-done" : ""}${dragging === "t:" + t.id ? " is-dragging" : ""}`}
+        style={{ background: taskColor(t) }}
+        onPointerDown={(e) => beginTaskDrag(e, t.id, { field: "plannedDay", onClick: () => useUi.getState().openTask(t.id) })}
+      >
+        <button
+          className="np-wk-check"
+          title={done ? "Reabrir" : "Concluir"}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => useData.getState().moveTask(t.id, done ? "hoje" : "feito")}
+        >
+          {done && <Check size={12} />}
+        </button>
+        <span className="np-wk-task-title">{t.title || "Sem título"}</span>
+        {t.due === day && <Clock size={13} />}
+        <button
+          className="np-wk-remove"
+          title="Tirar do planner"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => useData.getState().updateTask(t.id, { plannedDay: null })}
+        >
+          <X size={16} />
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className={`np-wk-day${isToday ? " is-today" : ""}${over ? " is-over" : ""}`} data-drop-day={day} data-interactive>
       <div className="np-wk-list" data-scroll>
-        {events.map((ev) => {
-          const tagId = ev.tagIds?.[0] ?? ev.tagId;
-          const color = ev.color ?? (tagId ? tags[tagId]?.color : undefined) ?? "var(--accent)";
-          return (
-            <button key={ev.id} className="np-wk-event" style={{ borderLeftColor: color }} onClick={() => useUi.getState().openEvent({ id: ev.id, date: day })}>
-              <span className="np-wk-event-time">
-                {isRecurring(ev) && <Repeat size={11} />}
-                {ev.allDay || !ev.start ? "Dia todo" : `${ev.start}${ev.end ? `–${ev.end}` : ""}`}
-              </span>
-              <span className="np-wk-event-title">{ev.title}</span>
-            </button>
-          );
-        })}
         {deadlines.map((t) => {
           const done = t.status === "feito";
           return (
@@ -57,39 +107,12 @@ function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; ta
             </div>
           );
         })}
-        {tasks.map((t) => {
-          const done = t.status === "feito";
-          return (
-            <Fragment key={t.id}>
-              {dropBefore === t.id && dragging !== t.id && line}
-              <div
-                data-task-id={t.id}
-                className={`np-wk-task${done ? " is-done" : ""}${dragging === t.id ? " is-dragging" : ""}`}
-                style={{ background: taskColor(t) }}
-                onPointerDown={(e) => beginTaskDrag(e, t.id, { field: "plannedDay", onClick: () => useUi.getState().openTask(t.id) })}
-              >
-                <button
-                  className="np-wk-check"
-                  title={done ? "Reabrir" : "Concluir"}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => useData.getState().moveTask(t.id, done ? "hoje" : "feito")}
-                >
-                  {done && <Check size={12} />}
-                </button>
-                <span className="np-wk-task-title">{t.title || "Sem título"}</span>
-                {t.due === day && <Clock size={13} />}
-                <button
-                  className="np-wk-remove"
-                  title="Tirar do planner"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => useData.getState().updateTask(t.id, { plannedDay: null })}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            </Fragment>
-          );
-        })}
+        {items.map((it) => (
+          <Fragment key={it.key}>
+            {dropBefore === it.key && dragging !== it.key && line}
+            {it.ev ? renderEvent(it.ev) : renderTask(it.task!)}
+          </Fragment>
+        ))}
         {dropBefore === "" && line}
         <button className="np-wk-add" title="Nova tarefa neste dia" onClick={() => useUi.getState().newTask({ status: "hoje", plannedDay: day })}>
           <Plus size={16} />
