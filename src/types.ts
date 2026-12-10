@@ -153,6 +153,7 @@ export interface Task {
   /** legado: semana de entrega, convertida em prazo de semana ao carregar */
   deliveryWeek?: string | null;
   plannedDay?: string | null; // dia no planner semanal "YYYY-MM-DD"
+  plannerOrder?: number | null; // ordem dentro do dia no planner (separada da ordem do kanban)
   doneAt?: string | null;
   createdAt: string;
   updatedAt: string;

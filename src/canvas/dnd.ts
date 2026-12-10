@@ -23,6 +23,8 @@ interface DragState {
   offsetY: number;
   /** alvo atual (para destacar) */
   over: string | null;
+  /** dia do planner: cartão antes do qual vai entrar ("" = no fim) */
+  before?: ID;
 }
 
 export const useTaskDrag = create<{ drag: DragState | null }>(() => ({ drag: null }));
@@ -52,6 +54,7 @@ export function beginTaskDrag(e: React.PointerEvent, taskId: ID, opts: { onClick
         offsetX: Math.min(startX - card.left, 240),
         offsetY: Math.min(startY - card.top, 40),
         over: targetKey(ev.clientX, ev.clientY),
+        before: plannerBefore(ev.clientX, ev.clientY, opts.field),
       },
     });
   };
@@ -108,6 +111,31 @@ export function kanbanColumnAt(x: number, y: number): { status: TaskStatus; befo
   return { status: t.dataset.dropStatus as TaskStatus, beforeId: beforeIdIn(t, x, y) };
 }
 
+const PLANNER_CARD = ".np-wk-task[data-task-id]";
+
+/** Posição de soltura num dia do planner (só tarefas planejadas; prazos não têm ordem). */
+function plannerBefore(x: number, y: number, field?: DayField): ID | undefined {
+  if (field === "due") return undefined;
+  const t = findTarget(x, y);
+  if (!t?.dataset.dropDay) return undefined;
+  return plannerSlot(t, y).before ?? "";
+}
+
+/** Cartões do dia (ordem na tela) e o primeiro cuja metade de cima está abaixo do ponteiro. */
+function plannerSlot(col: HTMLElement, y: number): { ids: ID[]; before: ID | null } {
+  const cards = Array.from(col.querySelectorAll<HTMLElement>(PLANNER_CARD));
+  const hit = cards.find((c) => {
+    const r = c.getBoundingClientRect();
+    return y < r.top + r.height / 2;
+  });
+  return { ids: cards.map((c) => c.dataset.taskId!).filter(Boolean), before: hit?.dataset.taskId ?? null };
+}
+
+function nextAfter(ids: ID[], id: ID): ID | null {
+  const i = ids.indexOf(id);
+  return i >= 0 && i + 1 < ids.length ? ids[i + 1] : null;
+}
+
 /** Cartão antes do qual inserir (cartões em grade: linha por linha, da esquerda para a direita). */
 function beforeIdIn(col: HTMLElement, x: number, y: number): ID | null {
   const cards = Array.from(col.querySelectorAll<HTMLElement>("[data-task-id]"));
@@ -132,6 +160,12 @@ export function dropTask(taskId: ID, x: number, y: number, offX = 0, offY = 0, r
   const day = t.dataset.dropDay ?? t.dataset.dropDue;
   if (day) {
     const key = field ?? (t.dataset.dropDay ? "plannedDay" : "due");
+    if (key === "plannedDay" && t.dataset.dropDay) {
+      // planner: entra na posição em que foi solta
+      const { ids, before } = plannerSlot(t, y);
+      data.planTask(taskId, day, ids, before === taskId ? nextAfter(ids, taskId) : before);
+      return;
+    }
     // soltar num dia do calendário vira prazo de dia específico
     data.updateTask(taskId, key === "due" ? { due: day, dueKind: null } : { [key]: day });
     return;

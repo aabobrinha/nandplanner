@@ -56,6 +56,8 @@ interface DataState {
   updateTask(id: ID, patch: Partial<Task>): void;
   deleteTask(id: ID): void;
   moveTask(id: ID, status: TaskStatus, beforeId?: ID | null): void;
+  /** Coloca a tarefa num dia do planner, antes de `beforeId` (null = no fim); `dayIds` = ordem atual do dia. */
+  planTask(id: ID, day: string, dayIds: ID[], beforeId: ID | null): void;
   /** aplica um estado salvo de tarefas (desfazer/refazer) sem registrar histórico */
   applyTaskSnapshot(snap: Map<ID, Task | null>): void;
 
@@ -183,6 +185,8 @@ export const useData = create<DataState>((set, get) => ({
     if (patch.status && patch.status !== cur.status) {
       t.doneAt = patch.status === "feito" ? nowSeconds() : null;
     }
+    // mudou de dia no planner por outro caminho: a ordem do dia antigo não vale mais (vai para o fim)
+    if ("plannedDay" in patch && patch.plannedDay !== cur.plannedDay && !("plannerOrder" in patch)) t.plannerOrder = null;
     set((s) => ({ tasks: { ...s.tasks, [id]: t } }));
     db.put("tasks", [t]).catch(logErr);
     recordTasks(new Map([[id, cur]]));
@@ -222,7 +226,10 @@ export const useData = create<DataState>((set, get) => ({
           doneAt: status === "feito" ? cur.doneAt ?? now : null,
         };
         // ir para "Hoje" (vindo do backlog/fazendo) planeja para hoje: planner e calendário acompanham
-        if (status === "hoje" && cur.status !== "hoje" && cur.status !== "feito") nt.plannedDay = today();
+        if (status === "hoje" && cur.status !== "hoje" && cur.status !== "feito" && cur.plannedDay !== today()) {
+          nt.plannedDay = today();
+          nt.plannerOrder = null;
+        }
         tasks[id] = nt;
         changed.push(nt);
       } else if (t.order !== order) {
@@ -235,6 +242,25 @@ export const useData = create<DataState>((set, get) => ({
     db.put("tasks", changed).catch(logErr);
     recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
     get().reloadReminders();
+  },
+  planTask(id, day, dayIds, beforeId) {
+    const rest = dayIds.filter((x) => x !== id);
+    const idx = beforeId ? rest.indexOf(beforeId) : -1;
+    rest.splice(idx === -1 ? rest.length : idx, 0, id);
+    const prev = get().tasks;
+    const tasks = { ...prev };
+    const now = nowSeconds();
+    const changed: Task[] = [];
+    rest.forEach((tid, i) => {
+      const cur = tasks[tid];
+      if (!cur || (cur.plannerOrder === i && cur.plannedDay === day)) return;
+      tasks[tid] = { ...cur, plannedDay: day, plannerOrder: i, updatedAt: now };
+      changed.push(tasks[tid]);
+    });
+    if (!changed.length) return;
+    set({ tasks });
+    db.put("tasks", changed).catch(logErr);
+    recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
   },
   applyTaskSnapshot(snap) {
     const tasks = { ...get().tasks };

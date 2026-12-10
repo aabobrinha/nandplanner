@@ -2,7 +2,7 @@
 // Mesmos dados do calendário: mover aqui muda lá e vice-versa.
 import { eventOnDay, isRecurring } from "../lib/events";
 import "./planner.css";
-import { memo, useMemo } from "react";
+import { Fragment, memo, useMemo } from "react";
 import { addDays, addWeeks } from "date-fns";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
@@ -19,6 +19,10 @@ export { eventOnDay };
 
 function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; tasks: Task[]; deadlines: Task[]; events: CalEvent[]; isToday: boolean }) {
   const over = useTaskDrag((s) => s.drag?.over === `day:${day}`);
+  // posição de soltura no dia: id do cartão seguinte, "" = no fim
+  const dropBefore = useTaskDrag((s) => (s.drag?.over === `day:${day}` ? s.drag.before : undefined));
+  const dragging = useTaskDrag((s) => s.drag?.taskId);
+  const line = <div className="np-wk-drop-line" />;
   const tags = useData((s) => s.tags);
   const todayStr = today();
   return (
@@ -56,34 +60,37 @@ function DayColumn({ day, tasks, deadlines, events, isToday }: { day: string; ta
         {tasks.map((t) => {
           const done = t.status === "feito";
           return (
-            <div
-              key={t.id}
-              data-task-id={t.id}
-              className={`np-wk-task${done ? " is-done" : ""}`}
-              style={{ background: taskColor(t) }}
-              onPointerDown={(e) => beginTaskDrag(e, t.id, { field: "plannedDay", onClick: () => useUi.getState().openTask(t.id) })}
-            >
-              <button
-                className="np-wk-check"
-                title={done ? "Reabrir" : "Concluir"}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => useData.getState().moveTask(t.id, done ? "hoje" : "feito")}
+            <Fragment key={t.id}>
+              {dropBefore === t.id && dragging !== t.id && line}
+              <div
+                data-task-id={t.id}
+                className={`np-wk-task${done ? " is-done" : ""}${dragging === t.id ? " is-dragging" : ""}`}
+                style={{ background: taskColor(t) }}
+                onPointerDown={(e) => beginTaskDrag(e, t.id, { field: "plannedDay", onClick: () => useUi.getState().openTask(t.id) })}
               >
-                {done && <Check size={12} />}
-              </button>
-              <span className="np-wk-task-title">{t.title || "Sem título"}</span>
-              {t.due === day && <Clock size={13} />}
-              <button
-                className="np-wk-remove"
-                title="Tirar do planner"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => useData.getState().updateTask(t.id, { plannedDay: null })}
-              >
-                <X size={16} />
-              </button>
-            </div>
+                <button
+                  className="np-wk-check"
+                  title={done ? "Reabrir" : "Concluir"}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => useData.getState().moveTask(t.id, done ? "hoje" : "feito")}
+                >
+                  {done && <Check size={12} />}
+                </button>
+                <span className="np-wk-task-title">{t.title || "Sem título"}</span>
+                {t.due === day && <Clock size={13} />}
+                <button
+                  className="np-wk-remove"
+                  title="Tirar do planner"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => useData.getState().updateTask(t.id, { plannedDay: null })}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </Fragment>
           );
         })}
+        {dropBefore === "" && line}
         <button className="np-wk-add" title="Nova tarefa neste dia" onClick={() => useUi.getState().newTask({ status: "hoje", plannedDay: day })}>
           <Plus size={16} />
         </button>
@@ -109,7 +116,9 @@ export const Weekly = memo(function Weekly({ el }: ElementProps<ElementOf<"weekl
       // prazo aparece como marcador quando a tarefa não está planejada no mesmo dia
       if (t.due && days.includes(t.due) && t.plannedDay !== t.due) (deadlines[t.due] ??= []).push(t);
     }
-    for (const k in planned) planned[k].sort((a, b) => a.order - b.order);
+    // ordem arrastada no planner; sem ela, vai para o fim na ordem do kanban
+    const po = (t: Task) => t.plannerOrder ?? 1e9;
+    for (const k in planned) planned[k].sort((a, b) => po(a) - po(b) || a.order - b.order);
     for (const k in deadlines) deadlines[k].sort((a, b) => (a.dueTime ?? "99").localeCompare(b.dueTime ?? "99"));
     return { planned, deadlines };
   }, [allTasks, days]);
