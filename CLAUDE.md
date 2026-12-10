@@ -6,6 +6,7 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 - `npx tsc --noEmit` — checagem de tipos (rode sempre ao terminar uma alteração no frontend)
 - `cd src-tauri && cargo check` — checagem do Rust (Rust em `~/.cargo/bin`)
 - `npm run tauri dev` — roda o app
+- Teste de fumaça (pegue loops/erros de render antes de gerar build): `npx vite --port 1420` em segundo plano + `sh smoke/run.sh`. Monta o app inteiro no Edge headless com backend Tauri falso (`smoke/index.html`) e exercita elementos, widgets, painéis, menu de contexto e filtro de imagens (`smoke/smoke.ts`). Ao criar feature nova, acrescente um passo lá.
 
 ## Arquitetura
 - **Rust (`src-tauri/src`)**: `db.rs` (SQLite: cada coleção é uma tabela `id/parent/data JSON`), `scheduler.rs` (agendador de lembretes, roda a cada 5 s, dispara notificação/janela de alarme/som), `audio.rs` (som via rodio numa thread), `lib.rs` (comandos, bandeja, autostart, fechar = esconder).

@@ -43,10 +43,15 @@ export const ElementView = memo(function ElementView({
 }) {
   const Comp = registry[el.type];
   // filtro por tag de imagem ligado: o que não é imagem da tag esmaece
-  const dimmed = useImageFilter((s) => !!s.tagId && !(el.type === "image" && !!el.data.tagIds?.includes(s.tagId)));
+  // (com "aproximar", as imagens da tag aparecem como cópias juntas e as originais somem da vista)
+  const filterState = useImageFilter((s) => {
+    if (!s.tagId) return "";
+    const match = el.type === "image" && !!el.data.tagIds?.includes(s.tagId);
+    return match ? (s.gather ? " is-ghost" : "") : " is-dimmed";
+  });
   return (
     <div
-      className={`np-el np-el-${el.type}${dimmed ? " is-dimmed" : ""}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${flash ? " is-flash" : ""}${el.locked ? " is-locked" : ""}`}
+      className={`np-el np-el-${el.type}${filterState}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${flash ? " is-flash" : ""}${el.locked ? " is-locked" : ""}`}
       data-el-id={el.id}
       style={{ left: el.x, top: el.y, width: el.w, height: el.h, zIndex: el.z }}
     >

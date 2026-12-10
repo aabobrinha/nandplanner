@@ -152,3 +152,54 @@
 .np-gallery-item:hover img {
   transform: scale(1.03);
 }
+
+/* aproximar: cópias de exibição juntas (o quadro não muda) */
+.np-el.is-ghost {
+  opacity: 0;
+  pointer-events: none;
+}
+.np-cluster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.np-cluster-bg {
+  position: absolute;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  border: 2px dashed var(--border);
+  pointer-events: none;
+}
+.np-cluster-title {
+  position: absolute;
+  left: 28px;
+  top: 14px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--tag);
+  color: #252927;
+  font-size: 22px;
+  font-weight: 900;
+}
+.np-cluster-item {
+  position: absolute;
+  cursor: zoom-in;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  animation: np-cluster-in 0.25s ease-out;
+}
+.np-cluster-item:hover {
+  outline: 3px solid var(--accent);
+}
+@keyframes np-cluster-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.np-ifb-btn.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

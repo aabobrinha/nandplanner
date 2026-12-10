@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="UTF-8" /><title>smoke</title>
+<script>
+// Backend Tauri falso, em memória.
+(function () {
+  const tables = {};
+  const T = (t) => (tables[t] ||= new Map());
+  const cbs = {};
+  let cid = 1;
+  window.__SMOKE = { errors: [], log: [], tables };
+  const origErr = console.error;
+  console.error = function (...a) { window.__SMOKE.errors.push(a.map((x) => (x && x.stack) || String(x)).join(" ").slice(0, 600)); origErr.apply(console, a); };
+  window.addEventListener("error", (e) => window.__SMOKE.errors.push("window.error: " + e.message));
+  window.addEventListener("unhandledrejection", (e) => window.__SMOKE.errors.push("rejection: " + ((e.reason && e.reason.stack) || e.reason)));
+  const svg = (name) => {
+    let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='hsl(${h},60%,60%)'/><text x='20' y='160' font-size='40'>${name}</text></svg>`);
+  };
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+    transformCallback(cb, once) { const id = cid++; cbs[id] = cb; window["_" + id] = cb; return id; },
+    unregisterCallback(id) { delete cbs[id]; },
+    convertFileSrc(p) { return svg(p.split(/[\\/]/).pop()); },
+    async invoke(cmd, args) {
+      window.__SMOKE.log.push(cmd);
+      switch (cmd) {
+        case "db_list": { const rows = [...T(args.table).values()]; return args.parent ? rows.filter((r) => r.boardId === args.parent) : rows; }
+        case "db_put": for (const r of args.rows) T(args.table).set(r.id, JSON.parse(JSON.stringify(r))); return null;
+        case "db_delete": for (const id of args.ids) T(args.table).delete(id); return null;
+        case "db_delete_by_parent": for (const [k, r] of T(args.table)) if (r.boardId === args.parent) T(args.table).delete(k); return null;
+        case "assets_dir": return "C:/fake/assets";
+        case "asset_save": return "saved-" + cid++ + ".png";
+        case "alarms_active": return [];
+        case "reminders_next": return [];
+        case "asset_read": return new ArrayBuffer(8);
+        case "plugin:event|listen": return cid++;
+        default: return null;
+      }
+    },
+  };
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+})();
+</script>
+</head><body><div id="root"></div>
+<pre id="smoke-out">pending</pre>
+<script type="module" src="/src/main.tsx"></script>
+<script type="module" src="/smoke/smoke.ts"></script>
+</body></html>

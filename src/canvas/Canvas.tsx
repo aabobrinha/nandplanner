@@ -1,4 +1,5 @@
 // Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
+import { FilterCluster } from "./FilterCluster";
 import { ImageFilterBar } from "./ImageFilterBar";
 import { useImageFilter } from "./imageTags";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
@@ -980,6 +981,7 @@ export function Canvas() {
         <ErrorBoundary name="setas" silent>
           <ArrowLayer view={cull} zIndex={maxZ + 1} />
         </ErrorBoundary>
+        <FilterCluster zIndex={maxZ + 3} />
         <svg className="np-arrow-layer" style={{ zIndex: maxZ + 2, display: gestureKind === "draw" ? undefined : "none" }} width={1} height={1}>
           <path ref={drawPathRef} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
         </svg>

@@ -2,7 +2,7 @@
 // Filtrar não mexe em nada: o resto do quadro esmaece e a câmera enquadra as imagens da tag.
 import "./ImageFilterBar.css";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Images, LayoutGrid, Maximize, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Images, LayoutGrid, Magnet, Maximize, X } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { assetUrl } from "../lib/db";
@@ -15,6 +15,7 @@ export function ImageFilterBar() {
   const boardId = useBoard((s) => s.boardId);
   const tags = useData((s) => s.settings.imageTags);
   const active = useImageFilter((s) => s.tagId);
+  const gather = useImageFilter((s) => s.gather);
   const [cursor, setCursor] = useState(-1);
   const [gallery, setGallery] = useState(false);
 
@@ -48,6 +49,7 @@ export function ImageFilterBar() {
     if (!list.length) return;
     const i = (cursor + d + list.length) % list.length;
     setCursor(i);
+    if (gather) useImageFilter.setState({ gather: false }); // navegar mostra cada uma no lugar dela
     focusElement(list[i].id);
   };
 
@@ -77,6 +79,9 @@ export function ImageFilterBar() {
             <span className="np-ifb-pos">{cursor >= 0 ? `${cursor + 1}/${list.length}` : `${list.length}`}</span>
             <button className="np-ifb-btn" onClick={() => step(1)} title="Próxima imagem" disabled={!list.length}>
               <ChevronRight size={16} />
+            </button>
+            <button className={`np-ifb-btn${gather ? " is-on" : ""}`} onClick={() => showTag(active, !gather)} title={gather ? "Mostrar cada imagem no lugar dela" : "Juntar as imagens da tag perto umas das outras (só na tela, nada é movido)"}>
+              <Magnet size={15} /> Aproximar
             </button>
             <button className="np-ifb-btn" onClick={() => showTag(active)} title="Enquadrar todas">
               <Maximize size={15} />

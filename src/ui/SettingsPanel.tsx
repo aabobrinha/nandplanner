@@ -88,7 +88,8 @@ function SettingsBody() {
 
   useEffect(() => {
     isEnabled()
-      .then((on) => {
+      .then((v) => {
+        const on = !!v;
         if (on !== useData.getState().settings.autostart) useData.getState().updateSettings({ autostart: on });
       })
       .catch(() => {});
@@ -98,7 +99,7 @@ function SettingsBody() {
     try {
       if (on) await enable();
       else await disable();
-      set({ autostart: await isEnabled() });
+      set({ autostart: !!(await isEnabled()) });
     } catch (e) {
       console.error(e);
       useUi.getState().showToast("Não foi possível alterar a inicialização automática");
