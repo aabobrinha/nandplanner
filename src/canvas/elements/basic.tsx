@@ -1,31 +1,19 @@
 // Elementos básicos: post-it, texto, forma, imagem, traço, frame.
-import { memo, useState } from "react";
+import { memo } from "react";
 import { getStroke } from "perfect-freehand";
-import { useBoard } from "../../store/board";
 import { assetUrl } from "../../lib/db";
 import { countLines, fitFontSize } from "../../lib/fitText";
 import { EditableText } from "../EditableText";
+import { useEditDraft } from "../useEditDraft";
 import { ElementOf } from "../../types";
 
 /** Preto padrão do canvas acompanha o tema (no escuro vira claro); cores escolhidas ficam como estão. */
 const AUTO_INK = new Set(["#1f1f1f", "#2b2b2b", "#252927", "#000", "#000000"]);
 export const inkColor = (c?: string | null) => (!c || AUTO_INK.has(c.toLowerCase()) ? "var(--ink)" : c);
 
-/** Edição com estado local: só grava no fim (um passo de desfazer). */
+/** Edição com estado local: só grava no fim (um passo de desfazer), por qualquer caminho de saída. */
 function useDraftText(id: string, initial: string, editing: boolean) {
-  const [draft, setDraft] = useState(initial);
-  const [wasEditing, setWas] = useState(false);
-  if (editing && !wasEditing) {
-    setWas(true);
-    setDraft(initial);
-  } else if (!editing && wasEditing) setWas(false);
-  const done = () => {
-    const st = useBoard.getState();
-    const el = st.elements[id];
-    if (el && "text" in el.data && el.data.text !== draft) st.updateData(id, { text: draft } as never);
-    st.setEditing(null);
-  };
-  return { draft, setDraft, done };
+  return useEditDraft(id, initial, editing, (d) => (d as { text?: string }).text, (text) => ({ text }));
 }
 
 export const Sticky = memo(function Sticky({ el, editing }: { el: ElementOf<"sticky">; editing: boolean }) {
@@ -140,12 +128,7 @@ export const Ink = memo(function Ink({ el }: { el: ElementOf<"ink"> }) {
 });
 
 export const Frame = memo(function Frame({ el, editing }: { el: ElementOf<"frame">; editing: boolean }) {
-  const [draft, setDraft] = useState(el.data.title);
-  const done = () => {
-    const st = useBoard.getState();
-    if (draft !== el.data.title) st.updateData(el.id, { title: draft } as never);
-    st.setEditing(null);
-  };
+  const { draft, setDraft, done } = useEditDraft(el.id, el.data.title, editing, (d) => (d as { title?: string }).title, (title) => ({ title }));
   return (
     <div className="np-frame" style={{ background: el.data.color }}>
       <div className="np-frame-title">

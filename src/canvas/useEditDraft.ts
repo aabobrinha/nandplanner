@@ -1,0 +1,44 @@
+import { useEffect, useRef, useState } from "react";
+import { useBoard } from "../store/board";
+
+/**
+ * Rascunho de um texto editado no canvas (post-it, texto, forma, título de frame, rótulo de seta).
+ * - ao entrar em edição, o rascunho recomeça do valor atual;
+ * - ao SAIR da edição por qualquer caminho (Esc, perder o foco, clicar no quadro, trocar de ferramenta...),
+ *   o rascunho é salvo. Antes, clicar no quadro encerrava a edição sem passar pelo blur e o texto se perdia.
+ * `read` lê o valor salvo no elemento; `write` grava (um passo de desfazer).
+ */
+export function useEditDraft(id: string, initial: string, editing: boolean, read: (data: unknown) => string | undefined, write: (v: string) => object) {
+  const [draft, setDraft] = useState(initial);
+  const [wasEditing, setWas] = useState(false);
+  if (editing && !wasEditing) {
+    setWas(true);
+    setDraft(initial);
+  } else if (!editing && wasEditing) setWas(false);
+
+  const latest = useRef(draft);
+  latest.current = editing && !wasEditing ? initial : draft;
+  const fns = useRef({ read, write });
+  fns.current = { read, write };
+
+  const save = () => {
+    const st = useBoard.getState();
+    const el = st.elements[id];
+    if (!el) return;
+    const v = latest.current;
+    if ((fns.current.read(el.data) ?? "") !== v) st.updateData(id, fns.current.write(v) as never);
+  };
+
+  // saiu da edição (ou o elemento sumiu durante a edição): salva o que foi digitado
+  useEffect(() => {
+    if (!editing) return;
+    return save;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, id]);
+
+  const done = () => {
+    save();
+    useBoard.getState().setEditing(null);
+  };
+  return { draft, setDraft, done };
+}

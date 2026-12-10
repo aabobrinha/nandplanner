@@ -1,4 +1,5 @@
-import { memo, useState } from "react";
+import { memo } from "react";
+import { useEditDraft } from "./useEditDraft";
 import { useBoard } from "../store/board";
 import { ArrowHead, CanvasElement, ElementOf, ID } from "../types";
 import { arrowGeometry, intersects, Pt, Rect, unionRects } from "./geometry";
@@ -37,12 +38,7 @@ const ArrowView = memo(function ArrowView({
 }) {
   const g = arrowGeometry(el, els);
   const d = el.data;
-  const [draft, setDraft] = useState(d.label ?? "");
-  const finish = () => {
-    const st = useBoard.getState();
-    if ((d.label ?? "") !== draft) st.updateData(el.id, { label: draft } as never);
-    st.setEditing(null);
-  };
+  const { setDraft, done: finish } = useEditDraft(el.id, d.label ?? "", editing, (x) => (x as { label?: string }).label, (label) => ({ label }));
   return (
     <g data-el-id={el.id} className={`np-arrow${selected ? " is-selected" : ""}`}>
       <path d={g.d} className="np-arrow-hit" strokeWidth={Math.max(14, d.width + 10)} />
