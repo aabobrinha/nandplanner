@@ -90,6 +90,10 @@ export function HelpPanel() {
               Imagens: botão direito → tags (ex.: um projeto). A barra de baixo filtra por tag; "Aproximar" junta as imagens da tag na tela, sem mexer no
               quadro. Ctrl+C numa imagem copia a imagem de verdade (cola em outros apps).
             </li>
+            <li>
+              Texto: um clique cria um texto que cresce com o que você digita; arrastar cria um com largura fixa. As laterais mudam a largura (quebra
+              linha), os cantos mudam o tamanho da fonte. O tamanho também pode ser digitado na barra. Texto vazio some.
+            </li>
             <li>Cole um link do YouTube no quadro para criar um cartão de vídeo.</li>
             <li>Tabela: Tab e Enter andam entre células; Enter na última linha cria outra.</li>
             <li>Fechar a janela deixa o app na bandeja; os alarmes continuam funcionando.</li>

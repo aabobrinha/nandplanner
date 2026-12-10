@@ -8,7 +8,15 @@ import { useBoard } from "../store/board";
  *   o rascunho é salvo. Antes, clicar no quadro encerrava a edição sem passar pelo blur e o texto se perdia.
  * `read` lê o valor salvo no elemento; `write` grava (um passo de desfazer).
  */
-export function useEditDraft(id: string, initial: string, editing: boolean, read: (data: unknown) => string | undefined, write: (v: string) => object) {
+export function useEditDraft(
+  id: string,
+  initial: string,
+  editing: boolean,
+  read: (data: unknown) => string | undefined,
+  write: (v: string) => object,
+  /** chamado depois de salvar (ex.: ajustar a caixa do texto ao conteúdo) */
+  after?: (id: string) => void,
+) {
   const [draft, setDraft] = useState(initial);
   const [wasEditing, setWas] = useState(false);
   if (editing && !wasEditing) {
@@ -18,8 +26,8 @@ export function useEditDraft(id: string, initial: string, editing: boolean, read
 
   const latest = useRef(draft);
   latest.current = editing && !wasEditing ? initial : draft;
-  const fns = useRef({ read, write });
-  fns.current = { read, write };
+  const fns = useRef({ read, write, after });
+  fns.current = { read, write, after };
 
   const save = () => {
     const st = useBoard.getState();
@@ -27,6 +35,7 @@ export function useEditDraft(id: string, initial: string, editing: boolean, read
     if (!el) return;
     const v = latest.current;
     if ((fns.current.read(el.data) ?? "") !== v) st.updateData(id, fns.current.write(v) as never);
+    fns.current.after?.(id);
   };
 
   // saiu da edição (ou o elemento sumiu durante a edição): salva o que foi digitado

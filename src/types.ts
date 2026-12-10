@@ -51,7 +51,8 @@ export type Endpoint =
 
 export interface ElementDataMap {
   sticky: { text: string; color: string; fontSize?: number | null; textColor?: string };
-  text: { text: string; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right" };
+  /** autoWidth: largura acompanha a linha mais longa (criado com um clique); puxar a lateral fixa a largura */
+  text: { text: string; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right"; autoWidth?: boolean };
   shape: {
     shape: "rect" | "round" | "ellipse";
     text: string;

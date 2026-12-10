@@ -132,3 +132,25 @@
   align-items: center;
   gap: 8px;
 }
+/* tamanho da fonte do texto: campo digitável */
+.np-fb-size {
+  width: 40px;
+  height: 26px;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+.np-fb-size:hover {
+  border-color: var(--border);
+}
+.np-fb-size:focus {
+  border-color: var(--accent);
+  background: var(--panel-2);
+}

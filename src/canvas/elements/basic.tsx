@@ -3,9 +3,11 @@ import { memo } from "react";
 import { getStroke } from "perfect-freehand";
 import { assetUrl } from "../../lib/db";
 import { useData } from "../../store/data";
+import { useBoard } from "../../store/board";
 import { countLines, fitFontSize } from "../../lib/fitText";
 import { EditableText } from "../EditableText";
 import { useEditDraft } from "../useEditDraft";
+import { fitTextBoxes, textBoxSize } from "../textBox";
 import { ElementOf } from "../../types";
 
 /** Preto padrão do canvas acompanha o tema (no escuro vira claro); cores escolhidas ficam como estão. */
@@ -46,8 +48,16 @@ export const Sticky = memo(function Sticky({ el, editing }: { el: ElementOf<"sti
   );
 });
 
+/** Ao terminar de editar: texto vazio some (como no Miro); senão a caixa se ajusta ao conteúdo. */
+const fitOne = (id: string) => {
+  const st = useBoard.getState();
+  const el = st.elements[id];
+  if (el?.type === "text" && !el.data.text.trim()) st.remove([id]);
+  else fitTextBoxes([id]);
+};
+
 export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"text">; editing: boolean }) {
-  const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
+  const { draft, setDraft, done } = useEditDraft(el.id, el.data.text, editing, (d) => (d as { text?: string }).text, (text) => ({ text }), fitOne);
   const style = {
     fontSize: el.data.fontSize,
     color: inkColor(el.data.color),
@@ -55,9 +65,22 @@ export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"tex
     fontStyle: el.data.italic ? "italic" : "normal",
     textAlign: el.data.align ?? "left",
   } as const;
-  return editing ? (
-    <EditableText value={draft} onChange={setDraft} onDone={done} style={style} placeholder="Digite..." />
-  ) : (
+  if (editing) {
+    // enquanto digita, o campo cresce com o texto (a caixa salva é ajustada ao terminar)
+    const live = textBoxSize(el.data, el.w, draft);
+    const al = el.data.align ?? "left";
+    const left = el.data.autoWidth ? (al === "center" ? (el.w - live.w) / 2 : al === "right" ? el.w - live.w : 0) : 0;
+    return (
+      <EditableText
+        value={draft}
+        onChange={setDraft}
+        onDone={done}
+        style={{ ...style, left, top: 0, right: "auto", bottom: "auto", width: live.w, height: Math.max(live.h, el.h) }}
+        placeholder="Digite..."
+      />
+    );
+  }
+  return (
     <div className="np-text" style={style}>
       {el.data.text || <span className="np-placeholder">Texto</span>}
     </div>

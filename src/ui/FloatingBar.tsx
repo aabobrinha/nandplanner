@@ -18,6 +18,7 @@ import {
   viewport,
 } from "../canvas/ops";
 import { AlignMode, alignSelection, distributeSelection } from "../canvas/align";
+import { fitTextBoxes } from "../canvas/textBox";
 import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../types";
 import { ColorPicker } from "./ColorPicker";
 import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, Square, Trash2 } from "lucide-react";
@@ -47,7 +48,8 @@ function patchArrow(patch: Partial<ElementDataMap["arrow"]>) {
   }
 }
 
-const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 72, 96];
+const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 72, 96, 120, 144, 192, 256, 320, 400, 500, 640, 800];
+const MAX_FONT = 2000;
 const STICKY_SIZES = [12, 14, 16, 18, 20, 24, 32, 40];
 const HEADS: { id: ArrowHead; label: string }[] = [
   { id: "none", label: "Nenhuma" },
@@ -91,6 +93,38 @@ function RouteIcon({ route }: { route: "straight" | "elbow" | "curve" }) {
     <svg width="28" height="16" viewBox="0 0 28 16">
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" />
     </svg>
+  );
+}
+
+/** Tamanho da fonte: digitável (Enter/sair do campo aplica, setas ↑↓ mudam de 1 em 1). */
+function FontSizeInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState(String(Math.round(value)));
+  const apply = () => {
+    const v = Number(draft.replace(",", "."));
+    if (Number.isFinite(v) && v > 0 && Math.round(v) !== Math.round(value)) onChange(v);
+    else setDraft(String(Math.round(value)));
+  };
+  return (
+    <input
+      className="np-fb-size"
+      title="Tamanho da fonte (digite um valor)"
+      inputMode="numeric"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value.replace(/[^\d.,]/g, ""))}
+      onFocus={(e) => e.target.select()}
+      onBlur={apply}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        else if (e.key === "Escape") {
+          setDraft(String(Math.round(value)));
+          (e.target as HTMLInputElement).blur();
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          onChange(value + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1));
+        }
+      }}
+    />
   );
 }
 
@@ -216,19 +250,37 @@ export function FloatingBar() {
 
   // ---- texto ----
   if (text) {
+    const setSize = (v: number) => {
+      const size = Math.min(MAX_FONT, Math.max(4, Math.round(v)));
+      // largura fixa acompanha a fonte na mesma proporção (mantém as quebras de linha, sem partir palavras)
+      st().mutate((d) => {
+        for (const id of st().selection) {
+          const el = d[id];
+          if (el?.type !== "text") continue;
+          const w = el.data.autoWidth ? el.w : Math.max(40, (el.w * size) / el.data.fontSize);
+          d[id] = { ...el, w, data: { ...el.data, fontSize: size } };
+        }
+      });
+      fitTextBoxes(st().selection);
+    };
     const step = (dir: 1 | -1) => {
       const cur = text.data.fontSize;
-      const next = dir > 0 ? FONT_SIZES.find((s) => s > cur) ?? cur : [...FONT_SIZES].reverse().find((s) => s < cur) ?? cur;
-      patchType("text", { fontSize: next });
+      // depois da lista continua subindo (+25%)
+      const next = dir > 0 ? FONT_SIZES.find((s) => s > cur) ?? cur * 1.25 : [...FONT_SIZES].reverse().find((s) => s < cur) ?? Math.max(4, cur - 2);
+      setSize(next);
+    };
+    const fit = (patch: Partial<ElementDataMap["text"]>) => {
+      patchType("text", patch);
+      fitTextBoxes(st().selection);
     };
     const al = text.data.align ?? "left";
     sections.push([
       color("tx-c", text.data.color, (c) => patchType("text", { color: c }), "Cor do texto", "text"),
       <button key="fs-" className="np-fb-btn" title="Diminuir fonte" onClick={() => step(-1)}><Minus size={16} /></button>,
-      <span key="fs" className="np-fb-text">{text.data.fontSize}</span>,
+      <FontSizeInput key={"fs" + text.data.fontSize} value={text.data.fontSize} onChange={setSize} />,
       <button key="fs+" className="np-fb-btn" title="Aumentar fonte" onClick={() => step(1)}><Plus size={16} /></button>,
-      <button key="b" className={`np-fb-btn${text.data.bold ? " is-on" : ""}`} title="Negrito" onClick={() => patchType("text", { bold: !text.data.bold })}><b>B</b></button>,
-      <button key="i" className={`np-fb-btn${text.data.italic ? " is-on" : ""}`} title="Itálico" onClick={() => patchType("text", { italic: !text.data.italic })}><i>I</i></button>,
+      <button key="b" className={`np-fb-btn${text.data.bold ? " is-on" : ""}`} title="Negrito" onClick={() => fit({ bold: !text.data.bold })}><b>B</b></button>,
+      <button key="i" className={`np-fb-btn${text.data.italic ? " is-on" : ""}`} title="Itálico" onClick={() => fit({ italic: !text.data.italic })}><i>I</i></button>,
       ...(["left", "center", "right"] as const).map((a) => (
         <button key={a} className={`np-fb-btn${al === a ? " is-on" : ""}`} title={a === "left" ? "Alinhar à esquerda" : a === "center" ? "Centralizar" : "Alinhar à direita"} onClick={() => patchType("text", { align: a })}>
           {a === "left" ? <AlignLeft size={16} /> : a === "center" ? <AlignCenter size={16} /> : <AlignRight size={16} />}

@@ -210,6 +210,10 @@ textarea,
   line-height: 1.2;
 }
 .np-el-text .np-edit-text {
+  padding: 0;
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
   line-height: 1.2;
 }
 .np-placeholder {

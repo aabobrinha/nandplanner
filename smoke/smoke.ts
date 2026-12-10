@@ -88,12 +88,81 @@ async function main() {
   check("meta marcada na lista", B().elements[ids.weekGoals].data.items[0].done === true);
   check("todos os elementos renderizados", $$(".np-el").length >= Object.keys(ids).length - 1, `${$$(".np-el").length} .np-el`);
 
-  // ---- planner: notas e rodapé de gastos ----
   const typeInto = (el: HTMLTextAreaElement | HTMLInputElement, text: string) => {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, text);
     el.dispatchEvent(new Event("input", { bubbles: true }));
   };
+
+  // ---- caixa de texto ----
+  {
+    const tb = await import("/src/canvas/textBox.ts" as string);
+    ops.focusElement(ids.text);
+    await frames(2);
+    await step("texto: fonte passa de 96", async () => {
+      B().updateData(ids.text, { fontSize: 96 });
+      B().select([ids.text]);
+      await frames(2);
+      click($$(".np-fb-btn").find((b) => b.title === "Aumentar fonte"));
+      await frames(2);
+    });
+    check("fonte > 96", B().elements[ids.text].data.fontSize > 96, String(B().elements[ids.text].data.fontSize));
+    await step("texto: digitar tamanho 300", async () => {
+      const inp = document.querySelector<HTMLInputElement>(".np-fb-size");
+      if (!inp) throw new Error("campo de tamanho não achado");
+      inp.focus();
+      typeInto(inp, "300");
+      inp.blur();
+      await frames(2);
+    });
+    check("fonte = 300", B().elements[ids.text].data.fontSize === 300, String(B().elements[ids.text].data.fontSize));
+    {
+      const el = B().elements[ids.text];
+      const node = document.querySelector(`[data-el-id="${ids.text}"] .np-text`) as HTMLElement;
+      // altura das linhas (scrollHeight soma a sobra dos glifos além do line-height)
+      node.style.height = "auto";
+      const real = node.offsetHeight;
+      node.style.height = "";
+      const cs = getComputedStyle(node);
+      check("altura da caixa = altura do texto", Math.abs(el.h - real) <= 2, `caixa ${el.w}x${el.h} / texto ${real} lh=${cs.lineHeight} ff=${cs.fontFamily} pad=${cs.padding} ws=${cs.whiteSpace} ow=${cs.overflowWrap} wb=${cs.wordBreak} cw=${node.clientWidth} rects=${(() => { const r = document.createRange(); r.selectNodeContents(node); return [...r.getClientRects()].length; })()} probeH=${tb.textHeight(el.data, el.w)} html=${JSON.stringify(node.innerHTML)}`);
+    }
+    await step("texto: largura fixa quebra linha e a altura cresce", async () => {
+      B().updateData(ids.text, { fontSize: 28, autoWidth: false, text: "uma frase bem comprida que precisa quebrar em várias linhas" });
+      B().update(ids.text, { w: 200 });
+      tb.fitTextBoxes([ids.text]);
+    });
+    check("caixa cresceu na altura", B().elements[ids.text].h > 28 * 1.2 * 2, String(B().elements[ids.text].h));
+    await step("texto: largura automática acompanha o texto", async () => {
+      B().updateData(ids.text, { autoWidth: true, text: "curto" });
+      tb.fitTextBoxes([ids.text]);
+    });
+    check("caixa estreita e de uma linha", B().elements[ids.text].w < 150 && B().elements[ids.text].h < 40, `${B().elements[ids.text].w}x${B().elements[ids.text].h}`);
+    await step("texto: vazio some ao sair da edição", async () => {
+      const t = makeElement("text", 0, -400, 120, 34, { text: "", color: "#1f1f1f", fontSize: 28, autoWidth: true });
+      B().add([t]);
+      ids.emptyText = t.id;
+      B().select([t.id]);
+      B().setEditing(t.id);
+      await frames(2);
+      B().setEditing(null);
+      await frames(2);
+    });
+    check("texto vazio removido", !B().elements[ids.emptyText]);
+    if (location.search.includes("stop=text")) {
+      const a = makeElement("text", 0, -900, 300, 120, { text: "Refs visuais aleatorias", color: "#1f1f1f", fontSize: 140, autoWidth: true });
+      const b2 = makeElement("text", 0, -600, 700, 40, { text: "Texto de largura fixa que quebra linha sozinho quando passa da largura", color: "#1f1f1f", fontSize: 40 });
+      const c2 = makeElement("text", 900, -600, 120, 34, { text: "editando agora\nsegunda linha", color: "#1f1f1f", fontSize: 48, autoWidth: true });
+      B().add([a, b2, c2]);
+      tb.fitTextBoxes([a.id, b2.id, c2.id]);
+      ops.fitRect({ x: -50, y: -950, w: 1800, h: 700 }, 40, 1);
+      B().select([a.id]);
+      await frames(3);
+      out.style.display = "none";
+      return;
+    }
+  }
+
+  // ---- planner: notas e rodapé de gastos ----
   const wk = () => document.querySelector(`[data-el-id="${ids.weekly}"]`) as HTMLElement;
   await step("planner: nova nota", async () => {
     ops.focusElement(ids.weekly);

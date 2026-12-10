@@ -2,6 +2,7 @@
 import { FilterCluster } from "./FilterCluster";
 import { ImageFilterBar } from "./ImageFilterBar";
 import { hiddenByFilter, useImageFilter } from "./imageTags";
+import { TEXT_MIN_W, textHeight } from "./textBox";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
@@ -674,9 +675,23 @@ export function Canvas() {
         if (n.type === "ink" && o.type === "ink") {
           n.data = { ...o.data, points: o.data.points.map(([px, py, pr]) => [px * sx, py * sy, pr]) };
         }
-        if (n.type === "text" && o.type === "text" && g.orig.size === 1 && handle.length === 2) {
-          // canto do texto: escala a fonte
-          n.data = { ...o.data, fontSize: Math.max(6, Math.round(o.data.fontSize * Math.min(sx, sy) * 10) / 10) };
+        if (n.type === "text" && o.type === "text") {
+          if (g.orig.size === 1 && handle.length === 2) {
+            // canto: escala a fonte (e a largura junto), a altura segue o texto
+            const k = sx;
+            n.data = { ...o.data, fontSize: Math.max(4, Math.round(o.data.fontSize * k * 10) / 10) };
+            n.w = Math.max(TEXT_MIN_W, o.w * k);
+          } else if (handle === "e" || handle === "w") {
+            // lateral: fixa a largura; o texto quebra linha nela
+            n.data = { ...o.data, autoWidth: false };
+            n.w = Math.max(TEXT_MIN_W, n.w);
+          }
+          n.h = textHeight(n.data, n.w);
+          if (g.orig.size === 1) {
+            if (handle.includes("w")) n.x = o.x + o.w - n.w;
+            if (handle.includes("n")) n.y = o.y + o.h - n.h;
+            else if (handle.length === 2 || handle === "e" || handle === "w") n.y = o.y;
+          }
         }
         d[id] = n;
       }
@@ -793,8 +808,9 @@ export function Canvas() {
         break;
       }
       case "text": {
-        const b = dragged ? r : { x: r.x, y: r.y - 20, w: 300, h: 48 };
-        el = makeElement("text", b.x, b.y, b.w, Math.max(b.h, 40), { text: "", color: "#1f1f1f", fontSize: 28, align: "left" });
+        // arrastado: largura fixa (quebra linha); um clique: a largura acompanha o texto
+        const b = dragged ? r : { x: r.x, y: r.y - 20, w: 120, h: 34 };
+        el = makeElement("text", b.x, b.y, Math.max(b.w, TEXT_MIN_W), 34, { text: "", color: "#1f1f1f", fontSize: 28, align: "left", autoWidth: !dragged });
         break;
       }
       case "shape": {
@@ -1053,7 +1069,8 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
   }
 
   if (showHandles && selRect) {
-    for (const h of HANDLES) {
+    // texto sozinho: a altura segue o conteúdo, então não tem alça de cima/baixo
+    for (const h of single?.type === "text" ? HANDLES.filter((x) => x !== "n" && x !== "s") : HANDLES) {
       const x = selRect.x + (h.includes("w") ? 0 : h.includes("e") ? selRect.w : selRect.w / 2);
       const y = selRect.y + (h.includes("n") ? 0 : h.includes("s") ? selRect.h : selRect.h / 2);
       items.push(<div key={h} data-handle={h} className={`np-handle np-handle-${h}`} style={{ left: x, top: y }} />);
