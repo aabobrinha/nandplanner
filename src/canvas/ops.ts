@@ -1,4 +1,5 @@
 // Operações sobre o quadro usadas por atalhos, barras e menus.
+import { YT_CARD, youtubeId } from "../lib/youtube";
 import { makeElement, sortedElements, useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { uid } from "../lib/ids";
@@ -219,6 +220,13 @@ export async function pasteFromClipboard(e?: ClipboardEvent): Promise<boolean> {
   if (link) {
     const { useUi } = await import("../store/ui");
     await useUi.getState().openBoard(link[1], { focusElementId: link[2] });
+    return true;
+  }
+  // link do YouTube vira cartão de vídeo
+  if (youtubeId(text) && !/\s/.test(text.trim())) {
+    const el = makeElement("embed", at.x - YT_CARD.w / 2, at.y - YT_CARD.h / 2, YT_CARD.w, YT_CARD.h, { kind: "youtube", src: text.trim() });
+    B().add([el]);
+    B().select([el.id]);
     return true;
   }
   if (text.trim()) {
