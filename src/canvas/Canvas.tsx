@@ -856,10 +856,19 @@ export function Canvas() {
   }
 
   const onDoubleClick = (e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest("[data-interactive]")) return;
+    // o canvas captura o ponteiro no pointerdown, então e.target pode ser o próprio canvas:
+    // o que vale é o que está de fato embaixo do mouse
+    const target = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null) ?? (e.target as HTMLElement);
+    if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui, [data-handle], [data-connect]")) return;
     const st = useBoard.getState();
-    const id = (target.closest("[data-el-id]") as HTMLElement | null)?.dataset.elId;
+    let id = (target.closest("[data-el-id]") as HTMLElement | null)?.dataset.elId;
+    if (!id) {
+      // dentro da caixa do elemento selecionado (ex.: área vazia de um texto) também conta
+      const p = toWorld(e.clientX, e.clientY);
+      id = st.selection
+        .map((x) => st.elements[x])
+        .find((x) => x && x.type !== "arrow" && p.x >= x.x && p.x <= x.x + x.w && p.y >= x.y && p.y <= x.y + x.h)?.id;
+    }
     const el = id ? st.elements[id] : null;
     if (el) {
       if (el.locked) return;
