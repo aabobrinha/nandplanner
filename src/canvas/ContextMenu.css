@@ -76,41 +76,73 @@
 .np-ctx-tag {
   display: inline-flex;
   align-items: center;
-  border: 1.5px solid var(--tag);
+  gap: 4px;
+  padding: 3px 10px 3px 7px;
+  border: 1.5px dashed var(--tag);
   border-radius: 999px;
-  overflow: hidden;
-}
-.np-ctx-tag button {
-  border: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--text-2);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  padding: 2px 4px 2px 9px;
   cursor: pointer;
 }
-.np-ctx-tag .np-ctx-tag-x {
-  display: grid;
-  place-items: center;
-  padding: 2px 6px 2px 2px;
-  color: var(--text-2);
-  opacity: 0;
-}
-.np-ctx-tag:hover .np-ctx-tag-x {
-  opacity: 1;
-}
-.np-ctx-tag .np-ctx-tag-x:hover {
-  color: var(--danger);
+.np-ctx-tag:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--tag) 18%, transparent);
 }
 .np-ctx-tag.is-some {
+  border-style: solid;
+  color: var(--text);
   background: color-mix(in srgb, var(--tag) 25%, transparent);
 }
 .np-ctx-tag.is-on {
+  border-style: solid;
   background: var(--tag);
-}
-.np-ctx-tag.is-on button {
   color: #252927;
+}
+.np-ctx-hint {
+  padding: 0 8px 4px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.np-ctx-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 4px;
+}
+.np-ctx-manage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  font-weight: 700;
+}
+.np-ctx-manage-row span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.np-ctx-del {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--danger);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.np-ctx-del:hover {
+  background: var(--danger);
+  color: #fff;
 }
 .np-ctx-new {
   display: flex;
@@ -140,23 +172,26 @@
   position: relative;
   width: 100%;
   height: 100%;
+  container-type: size;
 }
 .np-img-tags {
   position: absolute;
-  left: 6px;
-  bottom: 6px;
+  left: max(8px, 2.5cqmin);
+  bottom: max(8px, 2.5cqmin);
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  max-width: calc(100% - 12px);
+  gap: max(5px, 1.5cqmin);
+  max-width: calc(100% - 16px);
   pointer-events: none;
 }
 .np-img-tag {
-  padding: 2px 8px;
+  /* cresce com a imagem: legível tanto numa foto pequena quanto numa grande */
+  padding: 0.25em 0.8em;
   border-radius: 999px;
   background: var(--tag);
   color: #252927;
-  font-size: 12px;
-  font-weight: 800;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  font-size: max(16px, 6cqmin);
+  font-weight: 900;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }

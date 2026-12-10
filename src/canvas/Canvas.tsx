@@ -1,4 +1,6 @@
 // Motor do canvas: câmera, ferramentas, seleção, mover/redimensionar, desenhar, setas.
+import { ImageFilterBar } from "./ImageFilterBar";
+import { useImageFilter } from "./imageTags";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
@@ -937,6 +939,7 @@ export function Canvas() {
   const zoomLevel = Math.pow(2, Math.round(Math.log2(camera.zoom) * 3) / 3);
   const selSet = new Set(selection);
 
+  const filtering = useImageFilter((s) => !!s.tagId);
   const cursor =
     gestureKind === "pan"
       ? "grabbing"
@@ -954,7 +957,7 @@ export function Canvas() {
   return (
     <div
       ref={ref}
-      className="np-canvas"
+      className={`np-canvas${filtering ? " is-filtering" : ""}`}
       data-canvas
       style={{ cursor }}
       onPointerDownCapture={onPointerDownCapture}
@@ -982,6 +985,7 @@ export function Canvas() {
         </svg>
       </div>
       <ContextMenu />
+      <ImageFilterBar />
       <Overlay arrowGesture={gesture.current?.kind === "arrow" || gesture.current?.kind === "arrowEnd"} />
     </div>
   );

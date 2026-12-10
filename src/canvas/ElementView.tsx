@@ -1,4 +1,5 @@
 import { ComponentType, memo } from "react";
+import { useImageFilter } from "./imageTags";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { CanvasElement, ElementType } from "../types";
 import { Frame, ImageEl, Ink, Shape, Sticky, TextEl } from "./elements/basic";
@@ -41,9 +42,11 @@ export const ElementView = memo(function ElementView({
   zoom: number;
 }) {
   const Comp = registry[el.type];
+  // filtro por tag de imagem ligado: o que não é imagem da tag esmaece
+  const dimmed = useImageFilter((s) => !!s.tagId && !(el.type === "image" && !!el.data.tagIds?.includes(s.tagId)));
   return (
     <div
-      className={`np-el np-el-${el.type}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${flash ? " is-flash" : ""}${el.locked ? " is-locked" : ""}`}
+      className={`np-el np-el-${el.type}${dimmed ? " is-dimmed" : ""}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${flash ? " is-flash" : ""}${el.locked ? " is-locked" : ""}`}
       data-el-id={el.id}
       style={{ left: el.x, top: el.y, width: el.w, height: el.h, zIndex: el.z }}
     >

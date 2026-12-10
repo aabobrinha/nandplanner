@@ -2,12 +2,12 @@
 import "./ContextMenu.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { ClipboardPaste, Copy, CopyPlus, LayoutGrid, Plus, Tag, Trash2, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, CopyPlus, Filter, Plus, Settings2, Tag, Trash2 } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { copyImageElement, copySelection, deleteSelection, duplicateSelection, pasteFromClipboard, setLastPointerWorld } from "./ops";
-import { boardImageTagCounts, createImageTag, deleteImageTag, gatherByTag, toggleImageTag } from "./imageTags";
+import { boardImageTagCounts, createImageTag, deleteImageTag, showTag, toggleImageTag } from "./imageTags";
 import type { ID } from "../types";
 
 const NO_TAGS: never[] = [];
@@ -26,10 +26,12 @@ export function ContextMenu() {
   const ref = useRef<HTMLDivElement>(null);
   const [newTag, setNewTag] = useState("");
   const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [manage, setManage] = useState(false);
 
   useEffect(() => {
     if (!menu) return;
     setNewTag("");
+    setManage(false);
     const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) close();
     };
@@ -49,7 +51,7 @@ export function ContextMenu() {
     if (!menu || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
     setPos({ x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
-  }, [menu, selection, tags.length]);
+  }, [menu, selection, tags.length, manage]);
 
   if (!menu) return null;
   const sel = selection.map((id) => elements[id]).filter(Boolean);
@@ -71,7 +73,7 @@ export function ContextMenu() {
     setNewTag("");
   };
   const removeTagEverywhere = (id: ID, name: string) => {
-    if (window.confirm(`Excluir a tag de imagem "${name}"? Ela sai de todas as imagens.`)) deleteImageTag(id);
+    if (window.confirm(`Apagar a tag "${name}"?\n\nEla deixa de existir e sai de TODAS as imagens. Isso não dá para desfazer.`)) deleteImageTag(id);
   };
 
   return (
@@ -86,17 +88,20 @@ export function ContextMenu() {
               const all = images.every((e) => e.type === "image" && e.data.tagIds?.includes(t.id));
               const some = !all && tagsOnSel.has(t.id);
               return (
-                <span key={t.id} className={`np-ctx-tag${all ? " is-on" : some ? " is-some" : ""}`} style={{ ["--tag" as string]: t.color }}>
-                  <button onClick={() => toggleImageTag(imageIds, t.id)} title={all ? "Tirar a tag" : "Pôr a tag"}>
-                    {t.name}
-                  </button>
-                  <button className="np-ctx-tag-x" title="Excluir esta tag de todas as imagens" onClick={() => removeTagEverywhere(t.id, t.name)}>
-                    <X size={11} />
-                  </button>
-                </span>
+                <button
+                  key={t.id}
+                  className={`np-ctx-tag${all ? " is-on" : some ? " is-some" : ""}`}
+                  style={{ ["--tag" as string]: t.color }}
+                  onClick={() => toggleImageTag(imageIds, t.id)}
+                  title={all ? "Tirar a tag desta imagem (a tag continua existindo)" : "Pôr a tag nesta imagem"}
+                >
+                  {all ? <Check size={12} strokeWidth={3} /> : <Plus size={12} />}
+                  {t.name}
+                </button>
               );
             })}
           </div>
+          <div className="np-ctx-hint">Clique para pôr ou tirar da imagem.</div>
           <div className="np-ctx-new">
             <Plus size={13} />
             <input
@@ -117,15 +122,37 @@ export function ContextMenu() {
       {boardTags.length > 0 && (
         <div className="np-ctx-section">
           <div className="np-ctx-label">
-            <LayoutGrid size={12} /> Juntar imagens da tag
+            <Filter size={12} /> Ver só as imagens da tag
           </div>
           {boardTags.map(({ tag, count }) => (
-            <button key={tag.id} className="np-ctx-item" onClick={run(() => gatherByTag(tag.id))} title="Organiza todas as imagens com esta tag numa grade, dentro de um frame com o nome dela">
+            <button key={tag.id} className="np-ctx-item" onClick={run(() => showTag(tag.id))} title="Esmaece o resto do quadro e enquadra as imagens da tag (não move nada)">
               <i className="np-ctx-dot" style={{ background: tag.color }} />
               {tag.name}
               {count > 0 && <small>{count}</small>}
             </button>
           ))}
+        </div>
+      )}
+
+      {tags.length > 0 && (
+        <div className="np-ctx-section">
+          <button className="np-ctx-item" onClick={() => setManage((m) => !m)}>
+            <Settings2 size={14} /> Gerenciar tags de imagem
+          </button>
+          {manage && (
+            <div className="np-ctx-manage">
+              <div className="np-ctx-hint">Apagar uma tag tira ela de <b>todas</b> as imagens, de todos os quadros.</div>
+              {tags.map((t) => (
+                <div key={t.id} className="np-ctx-manage-row">
+                  <i className="np-ctx-dot" style={{ background: t.color }} />
+                  <span>{t.name}</span>
+                  <button className="np-ctx-del" onClick={() => removeTagEverywhere(t.id, t.name)}>
+                    <Trash2 size={12} /> Apagar tag
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
