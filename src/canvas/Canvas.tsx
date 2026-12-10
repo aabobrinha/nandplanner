@@ -15,6 +15,7 @@ import { arrowGeometry, elementBounds, endpointBox, intersects, normRect, Pt, Re
 import { cloneElements, expandGroups, frameChildren, pickImage, setLastPointerWorld, viewport, zoomAt } from "./ops";
 import { Guide, snapMove } from "./snap";
 import { kanbanColumnAt } from "./dnd";
+import { ContextMenu, openCtxMenu } from "./ContextMenu";
 import { taskRectsOf, useTaskRects } from "./taskRects";
 
 type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -888,6 +889,19 @@ export function Canvas() {
     }
   };
 
+  // ---------- botão direito ----------
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const target = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null) ?? (e.target as HTMLElement);
+    if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui")) return;
+    const st = useBoard.getState();
+    if (st.editingId) st.setEditing(null);
+    const id = (target.closest("[data-el-id]") as HTMLElement | null)?.dataset.elId;
+    if (id && st.elements[id] && !st.selection.includes(id)) st.select(expandGroups([id]));
+    if (!id) st.select([]);
+    openCtxMenu(e.clientX, e.clientY, toWorld(e.clientX, e.clientY));
+  };
+
   // ---------- arrastar arquivos (imagens) ----------
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault();
@@ -953,7 +967,7 @@ export function Canvas() {
       onDoubleClick={onDoubleClick}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={onContextMenu}
       onAuxClick={(e) => e.preventDefault()}
     >
       <div className="np-world" ref={worldRef}>
@@ -967,6 +981,7 @@ export function Canvas() {
           <path ref={drawPathRef} fill={(useBoard.getState().toolOptions.penColor as string) ?? "#1f1f1f"} />
         </svg>
       </div>
+      <ContextMenu />
       <Overlay arrowGesture={gesture.current?.kind === "arrow" || gesture.current?.kind === "arrowEnd"} />
     </div>
   );

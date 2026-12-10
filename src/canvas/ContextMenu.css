@@ -1,0 +1,162 @@
+/* Menu do botão direito */
+.np-ctx {
+  position: fixed;
+  z-index: 60;
+  min-width: 220px;
+  max-width: 300px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.np-ctx-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+.np-ctx-section + .np-ctx-section {
+  border-top: 1px solid var(--border);
+}
+.np-ctx-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.np-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.np-ctx-item svg {
+  color: var(--text-2);
+}
+.np-ctx-item:hover {
+  background: var(--panel-2);
+}
+.np-ctx-item.is-danger:hover,
+.np-ctx-item.is-danger:hover svg {
+  color: var(--danger);
+}
+.np-ctx-item small {
+  margin-left: auto;
+  color: var(--text-2);
+  font-weight: 700;
+}
+.np-ctx-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.np-ctx-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 6px 4px;
+}
+.np-ctx-tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--tag);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.np-ctx-tag button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 4px 2px 9px;
+  cursor: pointer;
+}
+.np-ctx-tag .np-ctx-tag-x {
+  display: grid;
+  place-items: center;
+  padding: 2px 6px 2px 2px;
+  color: var(--text-2);
+  opacity: 0;
+}
+.np-ctx-tag:hover .np-ctx-tag-x {
+  opacity: 1;
+}
+.np-ctx-tag .np-ctx-tag-x:hover {
+  color: var(--danger);
+}
+.np-ctx-tag.is-some {
+  background: color-mix(in srgb, var(--tag) 25%, transparent);
+}
+.np-ctx-tag.is-on {
+  background: var(--tag);
+}
+.np-ctx-tag.is-on button {
+  color: #252927;
+}
+.np-ctx-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px 2px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-2);
+}
+.np-ctx-new:focus-within {
+  border-color: var(--accent);
+}
+.np-ctx-new input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+/* tags na própria imagem */
+.np-img-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.np-img-tags {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: calc(100% - 12px);
+  pointer-events: none;
+}
+.np-img-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tag);
+  color: #252927;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}

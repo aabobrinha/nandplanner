@@ -87,6 +87,16 @@ fn asset_delete(dir: State<AssetsDir>, name: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Bytes de um arquivo de assets (ex.: copiar uma imagem do quadro para a área de transferência).
+#[tauri::command]
+fn asset_read(dir: State<AssetsDir>, name: String) -> Result<tauri::ipc::Response, String> {
+    if name.contains(['/', '\\']) || name.contains("..") {
+        return Err("nome inválido".into());
+    }
+    let bytes = std::fs::read(dir.0.join(&name)).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[tauri::command]
 fn assets_dir(dir: State<AssetsDir>) -> String {
     dir.0.to_string_lossy().to_string()
@@ -298,6 +308,7 @@ pub fn run() {
             asset_save,
             asset_import,
             asset_delete,
+            asset_read,
             assets_dir,
             sound_preview,
             sound_stop,

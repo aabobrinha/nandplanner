@@ -61,7 +61,8 @@ export interface ElementDataMap {
     textColor: string;
     fontSize?: number | null;
   };
-  image: { file: string; naturalW?: number; naturalH?: number };
+  /** tagIds: tags de imagem (Settings.imageTags), separadas das tags de tarefa */
+  image: { file: string; naturalW?: number; naturalH?: number; tagIds?: ID[] };
   /** points relativos a (x, y), em coordenadas do mundo: [x, y, pressão] */
   ink: { points: number[][]; color: string; size: number };
   arrow: {
@@ -321,6 +322,14 @@ export interface Settings {
   recentColors: string[];
   /** último estilo de seta usado */
   lastArrowStyle?: Partial<ElementDataMap["arrow"]>;
+  /** tags de imagem (projetos/ideias, ex.: "darkheart"); não são as tags de tarefa */
+  imageTags?: ImageTag[];
+}
+
+export interface ImageTag {
+  id: ID;
+  name: string;
+  color: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

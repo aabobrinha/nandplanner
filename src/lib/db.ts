@@ -28,6 +28,11 @@ export async function initAssets() {
   assetsDirCache = await invoke<string>("assets_dir");
 }
 
+/** Bytes de um arquivo salvo em assets. */
+export async function readAsset(file: string): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("asset_read", { name: file });
+}
+
 /** URL para exibir um arquivo salvo em assets (imagens, sons). */
 export function assetUrl(file: string): string {
   if (!assetsDirCache) return "";

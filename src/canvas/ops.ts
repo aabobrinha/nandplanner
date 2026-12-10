@@ -3,7 +3,7 @@ import { YT_CARD, youtubeId } from "../lib/youtube";
 import { makeElement, sortedElements, useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { uid } from "../lib/ids";
-import { ALLOWED_IMAGE, extOf, saveAsset } from "../lib/db";
+import { ALLOWED_IMAGE, extOf, readAsset, saveAsset } from "../lib/db";
 import { CanvasElement, Endpoint, ID } from "../types";
 import { contains, elementBounds, Pt, Rect, screenToWorld, unionRects } from "./geometry";
 
@@ -168,11 +168,71 @@ export function duplicateSelection() {
   B().select(clones.map((c) => c.id));
 }
 
+/** PNG da imagem salva (a área de transferência do sistema só aceita PNG). */
+async function imagePng(file: string): Promise<Blob> {
+  const ext = file.split(".").pop()?.toLowerCase() ?? "png";
+  const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "svg" ? "image/svg+xml" : `image/${ext}`;
+  const raw = new Blob([await readAsset(file)], { type: mime });
+  if (mime === "image/png") return raw;
+  const url = URL.createObjectURL(raw);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = url;
+    });
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth || 800;
+    c.height = img.naturalHeight || 600;
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/png"));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Dimensões do último PNG que copiamos: ao colar uma imagem igual de volta, cola o elemento (com tags e
+ * tamanho) em vez de criar outro arquivo. (O navegador recodifica o PNG, então os bytes mudam; as dimensões não.)
+ */
+let ownImageCopy: { w: number; h: number } | null = null;
+
+async function pngSize(b: Blob): Promise<{ w: number; h: number } | null> {
+  try {
+    const bmp = await createImageBitmap(b);
+    const r = { w: bmp.width, h: bmp.height };
+    bmp.close();
+    return r;
+  } catch {
+    return null;
+  }
+}
+
+/** Copia uma imagem do quadro como imagem de verdade (cola no Discord, Paint, navegador...). */
+export async function copyImageElement(file: string): Promise<boolean> {
+  try {
+    const png = imagePng(file);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    ownImageCopy = await pngSize(await png);
+    return true;
+  } catch (err) {
+    console.error("[nandplanner] não deu para copiar a imagem", err);
+    return false;
+  }
+}
+
 export async function copySelection(cut = false) {
   const els = B().elements;
   const src = expandGroups(B().selection).map((id) => els[id]).filter(Boolean);
   if (!src.length) return;
   internalClip = structuredClone(src);
+  // uma imagem sozinha vai como imagem (para colar fora do app também)
+  if (src.length === 1 && src[0].type === "image" && (await copyImageElement(src[0].data.file))) {
+    if (cut) deleteSelection();
+    return;
+  }
+  ownImageCopy = null;
   try {
     await navigator.clipboard.writeText(CLIP_MARK + JSON.stringify(src));
   } catch {
@@ -190,11 +250,33 @@ export async function pasteFromClipboard(e?: ClipboardEvent): Promise<boolean> {
     for (const it of Array.from(items)) {
       if (it.kind === "file" && it.type.startsWith("image/")) {
         const f = it.getAsFile();
+        if (f && ownImageCopy && internalClip.length === 1 && internalClip[0].type === "image") {
+          const sz = await pngSize(f);
+          if (sz && sz.w === ownImageCopy.w && sz.h === ownImageCopy.h) break; // é a nossa: cola o elemento
+        }
         if (f) {
           await insertImageFile(f, at);
           return true;
         }
       }
+    }
+  }
+  if (!e) {
+    // sem evento (menu "Colar aqui"): lê imagens pela API assíncrona
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        if (ownImageCopy && internalClip.length === 1 && internalClip[0].type === "image") {
+          const sz = await pngSize(blob);
+          if (sz && sz.w === ownImageCopy.w && sz.h === ownImageCopy.h) break;
+        }
+        await insertImageFile(new File([blob], "colada." + (type.split("/")[1] || "png"), { type }), at);
+        return true;
+      }
+    } catch {
+      /* sem permissão: segue com texto */
     }
   }
   const text = e?.clipboardData?.getData("text/plain") ?? (await navigator.clipboard.readText().catch(() => ""));

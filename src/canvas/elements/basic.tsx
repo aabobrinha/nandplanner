@@ -2,6 +2,7 @@
 import { memo } from "react";
 import { getStroke } from "perfect-freehand";
 import { assetUrl } from "../../lib/db";
+import { useData } from "../../store/data";
 import { countLines, fitFontSize } from "../../lib/fitText";
 import { EditableText } from "../EditableText";
 import { useEditDraft } from "../useEditDraft";
@@ -101,7 +102,22 @@ export const Shape = memo(function Shape({ el, editing }: { el: ElementOf<"shape
 });
 
 export const ImageEl = memo(function ImageEl({ el }: { el: ElementOf<"image"> }) {
-  return <img className="np-image" src={assetUrl(el.data.file)} draggable={false} alt="" />;
+  const allTags = useData((s) => s.settings.imageTags);
+  const tags = (el.data.tagIds ?? []).map((id) => allTags?.find((t) => t.id === id)).filter((t) => !!t);
+  const img = <img className="np-image" src={assetUrl(el.data.file)} draggable={false} alt="" />;
+  if (!tags.length) return img;
+  return (
+    <div className="np-img-wrap">
+      {img}
+      <div className="np-img-tags">
+        {tags.map((t) => (
+          <span key={t.id} className="np-img-tag" style={{ ["--tag" as string]: t.color }}>
+            {t.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 });
 
 export function inkPath(points: number[][], size: number): string {

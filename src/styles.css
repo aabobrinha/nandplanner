@@ -1175,6 +1175,8 @@ textarea,
   border: 2px solid var(--accent);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  /* tudo escala com o tamanho do cartão (cqmin = 1% do menor lado; 340×160 → 1,6px) */
+  container-type: size;
 }
 .np-portal.is-missing {
   display: grid;
@@ -1189,6 +1191,10 @@ textarea,
   place-items: center;
   overflow: hidden;
 }
+.np-portal-thumb svg {
+  width: max(28px, 30cqmin);
+  height: max(28px, 30cqmin);
+}
 .np-portal-thumb img {
   width: 100%;
   height: 100%;
@@ -1196,14 +1202,17 @@ textarea,
 }
 .np-portal-info {
   flex: 1;
-  padding: 14px;
+  min-width: 0;
+  padding: max(10px, 8.75cqmin);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 .np-portal-name {
   font-weight: 900;
-  font-size: 22px;
+  font-size: max(16px, 13.75cqmin);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .np-portal-info button {
   display: inline-flex;
@@ -1214,8 +1223,14 @@ textarea,
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
-  border-radius: var(--radius-sm);
-  padding: 6px 12px;
+  font-size: max(12px, 8.75cqmin);
+  border-radius: max(6px, 3.75cqmin);
+  padding: max(5px, 3.75cqmin) max(10px, 7.5cqmin);
+  gap: max(6px, 3.75cqmin);
+}
+.np-portal-info button svg {
+  width: 1em;
+  height: 1em;
 }
 
 /* ---------------- painéis e diálogos (compartilhado) ---------------- */
