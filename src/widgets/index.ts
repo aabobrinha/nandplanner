@@ -1,4 +1,5 @@
 // Registra os widgets no canvas. Importado uma vez em main.tsx.
+import { WeekGoals } from "./WeekGoals";
 import { registerElement } from "../canvas/ElementView";
 import { Kanban } from "./Kanban";
 import { TaskCard } from "./TaskCard";
@@ -19,3 +20,4 @@ registerElement("table", Table);
 registerElement("embed", Embed);
 registerElement("taskTree", TaskTree);
 registerElement("budget", Budget);
+registerElement("weekGoals", WeekGoals);

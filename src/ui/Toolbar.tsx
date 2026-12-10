@@ -1,9 +1,10 @@
 // Barra de ferramentas lateral. As ferramentas podem ser arrastadas direto pro quadro.
+import { weekKey } from "../lib/dates";
 import { ReactNode, useState } from "react";
 import { makeElement, Tool, useBoard } from "../store/board";
 import { useUi } from "../store/ui";
 import { fitAll, zoomBy, zoomAt, viewport, viewportCenterWorld } from "../canvas/ops";
-import { CalendarDays, CalendarRange, Eraser, Frame, Hand, HelpCircle, Image, LayoutGrid, Maximize, MousePointer2, Minus, Network, PenLine, Plus, Shapes, SquareKanban, StickyNote, Table, Type, MoveUpRight, Wallet, TvMinimalPlay } from "lucide-react";
+import { CalendarDays, CalendarRange, Eraser, Frame, Hand, HelpCircle, Image, LayoutGrid, Maximize, MousePointer2, Minus, Network, PenLine, Plus, Shapes, SquareKanban, StickyNote, Table, Type, MoveUpRight, Wallet, TvMinimalPlay, ListChecks } from "lucide-react";
 import { CanvasElement, EMPTY_FILTERS } from "../types";
 import { UndoRedo } from "./UndoRedo";
 
@@ -22,10 +23,11 @@ const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
   { id: "image", icon: <Image {...IC} />, label: "Imagem", key: "I" },
 ];
 
-const WIDGETS: { icon: ReactNode; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" | "budget" | "embed" }[] = [
+const WIDGETS: { icon: ReactNode; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" | "budget" | "embed" | "weekGoals" }[] = [
   { type: "kanban", icon: <SquareKanban size={18} />, label: "Kanban", make: () => [1400, 820, { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true }] },
   { type: "weekly", icon: <CalendarRange size={18} />, label: "Planner semanal", make: () => [1400, 560, { weekOffset: 0, title: "Planner semanal" }] },
   { type: "calendar", icon: <CalendarDays size={18} />, label: "Calendário", make: () => [900, 820, { monthOffset: 0, title: "Calendário" }] },
+  { type: "weekGoals", icon: <ListChecks size={18} />, label: "Metas da semana", make: () => [1100, 620, { title: "Metas da semana", weekStart: weekKey(new Date()), items: [] }] },
   { type: "budget", icon: <Wallet size={18} />, label: "Gastos do mês", make: () => [1480, 1180, { title: "Gastos do mês", currency: "€", periods: [], currentId: null }] },
   { type: "embed", icon: <TvMinimalPlay size={18} />, label: "Vídeo do YouTube", make: () => [400, 340, { kind: "youtube", src: "" }] },
   { type: "taskTree", icon: <Network size={18} />, label: "Árvore de tarefas", make: () => [1600, 900, { title: "Árvore de tarefas", tagIds: [], showDone: false }] },

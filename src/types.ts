@@ -89,6 +89,29 @@ export interface ElementDataMap {
   embed: { kind: "video" | "pdf" | "youtube" | "vimeo" | "link"; src: string; title?: string };
   /** planejamento de gastos: períodos (ex.: 15 → 14) com orçamento diário */
   budget: { title?: string; currency: string; periods: BudgetPeriod[]; currentId: ID | null; view?: "month" | "history" };
+  /** metas da semana: listas próprias (obrigações / quero fazer / se sobrar tempo), reiniciadas a cada semana */
+  weekGoals: { title?: string; weekStart: string; items: GoalItem[]; history?: GoalWeek[] };
+}
+
+export type GoalSection = "must" | "want" | "extra";
+
+export interface GoalItem {
+  id: ID;
+  text: string;
+  section: GoalSection;
+  done: boolean;
+  /** prazo dentro da semana: 0 = segunda … 6 = domingo */
+  day?: number | null;
+  tagId?: ID | null;
+  /** volta (desmarcada) em toda semana nova */
+  recurring?: boolean;
+}
+
+/** resumo de uma semana encerrada (para o histórico) */
+export interface GoalWeek {
+  weekStart: string;
+  done: Record<GoalSection, number>;
+  total: Record<GoalSection, number>;
 }
 
 /** Linha de valor (gasto do dia, adição ao budget, despesa fixa). */
