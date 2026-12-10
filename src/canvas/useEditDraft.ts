@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useBoard } from "../store/board";
+import { editFlush, useBoard } from "../store/board";
 
 /**
  * Rascunho de um texto editado no canvas (post-it, texto, forma, título de frame, rótulo de seta).
@@ -39,9 +39,15 @@ export function useEditDraft(
   };
 
   // saiu da edição (ou o elemento sumiu durante a edição): salva o que foi digitado
+  // também registra o salvamento para o board chamar na hora em que a edição termina (ver editFlush)
   useEffect(() => {
     if (!editing) return;
-    return save;
+    const fn = () => save();
+    editFlush.fn = fn;
+    return () => {
+      if (editFlush.fn === fn) editFlush.fn = null;
+      save();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, id]);
 

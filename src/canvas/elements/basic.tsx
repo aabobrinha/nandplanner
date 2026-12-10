@@ -1,5 +1,5 @@
 // Elementos básicos: post-it, texto, forma, imagem, traço, frame.
-import { memo } from "react";
+import { memo, useLayoutEffect } from "react";
 import { getStroke } from "perfect-freehand";
 import { assetUrl } from "../../lib/db";
 import { useData } from "../../store/data";
@@ -7,7 +7,7 @@ import { useBoard } from "../../store/board";
 import { countLines, fitFontSize } from "../../lib/fitText";
 import { EditableText } from "../EditableText";
 import { useEditDraft } from "../useEditDraft";
-import { fitTextBoxes, textBoxSize } from "../textBox";
+import { fitTextBoxes, textBoxSize, useLiveTextBox } from "../textBox";
 import { ElementOf } from "../../types";
 
 /** Preto padrão do canvas acompanha o tema (no escuro vira claro); cores escolhidas ficam como estão. */
@@ -65,17 +65,31 @@ export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"tex
     fontStyle: el.data.italic ? "italic" : "normal",
     textAlign: el.data.align ?? "left",
   } as const;
-  if (editing) {
-    // enquanto digita, o campo cresce com o texto (a caixa salva é ajustada ao terminar)
-    const live = textBoxSize(el.data, el.w, draft);
-    const al = el.data.align ?? "left";
-    const left = el.data.autoWidth ? (al === "center" ? (el.w - live.w) / 2 : al === "right" ? el.w - live.w : 0) : 0;
+  // enquanto digita, o campo e a moldura de seleção crescem com o texto (a caixa salva é ajustada ao terminar)
+  const live = editing ? textBoxSize(el.data, el.w, draft) : null;
+  const al = el.data.align ?? "left";
+  const left = live && el.data.autoWidth ? (al === "center" ? (el.w - live.w) / 2 : al === "right" ? el.w - live.w : 0) : 0;
+  const liveH = live ? Math.max(live.h, el.data.minH ?? 0) : 0;
+  useLayoutEffect(() => {
+    if (!live) return;
+    const cur = useLiveTextBox.getState().box;
+    const next = { id: el.id, x: el.x + left, y: el.y, w: live.w, h: liveH };
+    if (!cur || cur.id !== next.id || cur.x !== next.x || cur.y !== next.y || cur.w !== next.w || cur.h !== next.h) useLiveTextBox.setState({ box: next });
+  });
+  useLayoutEffect(() => {
+    if (!editing) return;
+    return () => {
+      if (useLiveTextBox.getState().box?.id === el.id) useLiveTextBox.setState({ box: null });
+    };
+  }, [editing, el.id]);
+  if (live) {
     return (
       <EditableText
         value={draft}
         onChange={setDraft}
         onDone={done}
-        style={{ ...style, left, top: 0, right: "auto", bottom: "auto", width: live.w, height: Math.max(live.h, el.h) }}
+        // +2px: o campo editável reserva espaço para o cursor no fim da linha e quebraria antes do texto exibido
+        style={{ ...style, left, top: 0, right: "auto", bottom: "auto", width: live.w + 2, height: liveH }}
         placeholder="Digite..."
       />
     );

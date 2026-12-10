@@ -92,7 +92,7 @@ export function HelpPanel() {
             </li>
             <li>
               Texto: um clique cria um texto que cresce com o que você digita; arrastar cria um com largura fixa. As laterais mudam a largura (quebra
-              linha), os cantos mudam o tamanho da fonte. O tamanho também pode ser digitado na barra. Texto vazio some.
+              linha), cima/baixo deixam a caixa mais alta (nunca menor que o texto), os cantos mudam o tamanho da fonte. O tamanho também pode ser digitado na barra. Texto vazio some.
             </li>
             <li>Cole um link do YouTube no quadro para criar um cartão de vídeo.</li>
             <li>Tabela: Tab e Enter andam entre células; Enter na última linha cria outra.</li>

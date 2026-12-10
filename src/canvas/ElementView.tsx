@@ -53,7 +53,8 @@ export const ElementView = memo(function ElementView({
     <div
       className={`np-el np-el-${el.type}${filterState}${selected ? " is-selected" : ""}${editing ? " is-editing" : ""}${flash ? " is-flash" : ""}${el.locked ? " is-locked" : ""}`}
       data-el-id={el.id}
-      style={{ left: el.x, top: el.y, width: el.w, height: el.h, zIndex: el.z }}
+      // frame fica sempre atrás do conteúdo (mesmo criado depois, por cima de itens que já existiam)
+      style={{ left: el.x, top: el.y, width: el.w, height: el.h, zIndex: el.type === "frame" ? el.z - 1_000_000 : el.z }}
     >
       <ErrorBoundary name={el.type} silent>
         {Comp ? <Comp el={el} selected={selected} editing={editing} zoom={zoom} /> : <div className="np-missing">{el.type}</div>}

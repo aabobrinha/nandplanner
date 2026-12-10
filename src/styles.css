@@ -211,7 +211,9 @@ textarea,
 }
 .np-el-text .np-edit-text {
   padding: 0;
-  overflow: visible;
+  /* sem barra de rolagem: ela roubaria largura e o texto quebraria diferente do medido (a caixa já cresce) */
+  overflow: hidden;
+  scrollbar-width: none;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   line-height: 1.2;

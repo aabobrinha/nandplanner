@@ -2,7 +2,7 @@
 import { FilterCluster } from "./FilterCluster";
 import { ImageFilterBar } from "./ImageFilterBar";
 import { hiddenByFilter, useImageFilter } from "./imageTags";
-import { TEXT_MIN_W, textHeight } from "./textBox";
+import { TEXT_MIN_W, textHeight, useLiveTextBox } from "./textBox";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
@@ -336,7 +336,7 @@ export function Canvas() {
       if (target.closest(".np-overlay-ui") || target.closest("[data-arrow-end], [data-bend]")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (st.editingId) st.setEditing(null);
+      if (st.editingId) st.setEditing(null); // salva o rascunho; daqui em diante lê o estado novo
       ref.current!.setPointerCapture(e.pointerId);
       const w = toWorld(e.clientX, e.clientY);
       const hit = attachTargetAt(w, new Set(), e.ctrlKey);
@@ -359,10 +359,12 @@ export function Canvas() {
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement;
     if (target.closest("[data-interactive]") || target.closest(".np-overlay-ui")) return;
+    if (e.button !== 0) return;
+    // encerra (e salva) a edição ANTES de ler o estado: o gesto abaixo copia os elementos, e uma cópia
+    // feita antes guardaria o texto antigo e o gravaria por cima do que foi digitado
+    if (useBoard.getState().editingId) useBoard.getState().setEditing(null);
     const st = useBoard.getState();
     const w = toWorld(e.clientX, e.clientY);
-    if (e.button !== 0) return;
-    if (st.editingId) st.setEditing(null);
 
     const handleEl = target.closest("[data-handle]") as HTMLElement | null;
     const endEl = target.closest("[data-arrow-end]") as HTMLElement | null;
@@ -681,12 +683,17 @@ export function Canvas() {
             const k = sx;
             n.data = { ...o.data, fontSize: Math.max(4, Math.round(o.data.fontSize * k * 10) / 10) };
             n.w = Math.max(TEXT_MIN_W, o.w * k);
+            if (o.data.minH) n.data.minH = o.data.minH * k;
           } else if (handle === "e" || handle === "w") {
             // lateral: fixa a largura; o texto quebra linha nela
             n.data = { ...o.data, autoWidth: false };
             n.w = Math.max(TEXT_MIN_W, n.w);
+          } else if (handle === "n" || handle === "s") {
+            // cima/baixo: altura escolhida à mão (espaço extra abaixo do texto); nunca menor que o texto
+            n.w = o.w;
+            n.data = { ...o.data, minH: n.h };
           }
-          n.h = textHeight(n.data, n.w);
+          n.h = Math.max(textHeight(n.data, n.w), n.data.minH ?? 0);
           if (g.orig.size === 1) {
             if (handle.includes("w")) n.x = o.x + o.w - n.w;
             if (handle.includes("n")) n.y = o.y + o.h - n.h;
@@ -1043,7 +1050,9 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
   const toS = (p: Pt) => worldToScreen(camera, p.x, p.y);
   const sel = selection.map((id) => elements[id]).filter(Boolean);
   const single = sel.length === 1 ? sel[0] : null;
-  const box = unionRects(sel.map((el) => elementBounds(el, elements)));
+  const liveText = useLiveTextBox((s) => s.box);
+  // texto em edição: a moldura acompanha o que está sendo digitado
+  const box = single && liveText?.id === single.id ? liveText : unionRects(sel.map((el) => elementBounds(el, elements)));
   const moving = gestureKind === "move" || gestureKind === "draw";
   const showHandles = box && !moving && tool === "select" && !(single?.type === "arrow") && !sel.every((el) => el.locked);
 
@@ -1069,8 +1078,7 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
   }
 
   if (showHandles && selRect) {
-    // texto sozinho: a altura segue o conteúdo, então não tem alça de cima/baixo
-    for (const h of single?.type === "text" ? HANDLES.filter((x) => x !== "n" && x !== "s") : HANDLES) {
+    for (const h of HANDLES) {
       const x = selRect.x + (h.includes("w") ? 0 : h.includes("e") ? selRect.w : selRect.w / 2);
       const y = selRect.y + (h.includes("n") ? 0 : h.includes("s") ? selRect.h : selRect.h / 2);
       items.push(<div key={h} data-handle={h} className={`np-handle np-handle-${h}`} style={{ left: x, top: y }} />);

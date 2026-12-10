@@ -3,6 +3,7 @@
 // - com `autoWidth` (texto criado com um clique) a largura cresce com a linha mais longa;
 //   puxar a lateral fixa a largura e o texto passa a quebrar linha.
 // Mede com um elemento escondido com o mesmo CSS de `.np-text`, então bate com o que aparece na tela.
+import { create } from "zustand";
 import { useBoard } from "../store/board";
 import type { ElementOf, ID } from "../types";
 
@@ -61,8 +62,12 @@ export function textHeight(d: TextData, w: number, text = d.text): number {
 /** Tamanho que a caixa deve ter para o texto (largura só muda com autoWidth). */
 export function textBoxSize(d: TextData, w: number, text = d.text): { w: number; h: number } {
   const nw = d.autoWidth ? naturalTextWidth(d, text) : w;
-  return { w: nw, h: textHeight(d, nw, text) };
+  // altura puxada à mão (minH) vale, mas nunca menor que o texto
+  return { w: nw, h: Math.max(textHeight(d, nw, text), d.minH ?? 0) };
 }
+
+/** Caixa do texto em edição, enquanto digita (a seleção acompanha sem gravar nada até terminar). */
+export const useLiveTextBox = create<{ box: { id: ID; x: number; y: number; w: number; h: number } | null }>(() => ({ box: null }));
 
 /** Ajusta a caixa dos textos `ids` ao conteúdo (junta no mesmo passo de desfazer da mudança que o causou). */
 export function fitTextBoxes(ids: ID[]) {

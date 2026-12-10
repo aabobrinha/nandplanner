@@ -84,6 +84,18 @@ interface BoardState {
 
 const MAX_HISTORY = 200;
 
+/**
+ * Salva o rascunho do texto em edição AGORA (registrado por useEditDraft). Chamado antes de qualquer coisa
+ * que encerre a edição: sem isso o rascunho só era salvo depois do próximo render, e um gesto que começou
+ * no mesmo clique (redimensionar, mover) guardava a versão antiga do elemento e a gravava por cima do texto.
+ */
+export const editFlush: { fn: (() => void) | null } = { fn: null };
+function flushEdit() {
+  const f = editFlush.fn;
+  editFlush.fn = null;
+  f?.();
+}
+
 // ---------- autosave ----------
 let dirty = new Set<ID>();
 let deleted = new Set<ID>();
@@ -162,8 +174,20 @@ export const useBoard = create<BoardState>((set, get) => ({
   flashId: null,
 
   async load(boardId) {
+    flushEdit();
     await get().flushSave();
     const rows = await db.list<CanvasElement>("elements", boardId);
+    // textos antigos com a caixa menor que o texto: cresce para conter (não grava até a próxima mudança)
+    const { textBoxSize } = await import("../canvas/textBox");
+    for (const r of rows) {
+      if (r.type !== "text") continue;
+      try {
+        const h = textBoxSize(r.data, r.w).h;
+        if (h > r.h + 0.5) r.h = h;
+      } catch {
+        /* medir falhou: mantém */
+      }
+    }
     const board = useData.getState().boards[boardId];
     set({
       boardId,
@@ -186,6 +210,7 @@ export const useBoard = create<BoardState>((set, get) => ({
   },
 
   setTool(tool) {
+    flushEdit();
     set({ tool, editingId: null });
   },
   setToolOption(key, value) {
@@ -195,6 +220,7 @@ export const useBoard = create<BoardState>((set, get) => ({
     set({ selection: ids });
   },
   setEditing(id) {
+    if (id !== get().editingId) flushEdit();
     set({ editingId: id });
   },
 

@@ -148,6 +148,93 @@ async function main() {
       await frames(2);
     });
     check("texto vazio removido", !B().elements[ids.emptyText]);
+
+    // ---- bug relatado: editar e, sem sair, puxar uma alça → o texto digitado se perdia ----
+    // eventos sintéticos não têm ponteiro ativo: captura de ponteiro vira no-op aqui
+    Element.prototype.setPointerCapture = function () {};
+    Element.prototype.releasePointerCapture = function () {};
+    const canvasEl = document.querySelector(".np-canvas") as HTMLElement;
+    const drag = async (handle: string, dx: number, dy: number) => {
+      const h = document.querySelector<HTMLElement>(`.np-handle-${handle}`);
+      if (!h) throw new Error("alça não achada: " + handle);
+      const r = h.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const opt = (cx: number, cy: number) => ({ bubbles: true, button: 0, buttons: 1, pointerId: 1, clientX: cx, clientY: cy });
+      h.dispatchEvent(new PointerEvent("pointerdown", opt(x, y)));
+      await frames(1);
+      for (let i = 1; i <= 4; i++) {
+        canvasEl.dispatchEvent(new PointerEvent("pointermove", opt(x + (dx * i) / 4, y + (dy * i) / 4)));
+        await frames(1);
+      }
+      canvasEl.dispatchEvent(new PointerEvent("pointerup", opt(x + dx, y + dy)));
+      await frames(2);
+    };
+    const editAndType = async (id: string, text: string) => {
+      ops.focusElement(id);
+      await frames(2);
+      B().select([id]);
+      B().setEditing(id);
+      await frames(2);
+      const ta = document.querySelector<HTMLTextAreaElement>(`[data-el-id="${id}"] textarea`);
+      if (!ta) throw new Error("textarea não abriu");
+      typeInto(ta, text);
+      await frames(2);
+    };
+    for (const [kind, handle, dx, dy] of [
+      ["text", "e", 80, 0],
+      ["text", "se", 60, 60],
+      ["text", "s", 0, 60],
+      ["sticky", "se", 60, 60],
+      ["sticky", "e", 60, 0],
+    ] as [string, string, number, number][]) {
+      await step(`editar ${kind} e puxar a alça ${handle} sem sair`, async () => {
+        await editAndType(ids[kind], `novo texto ${kind} ${handle}`);
+        await drag(handle, dx, dy);
+      });
+      check(`${kind}/${handle}: texto digitado ficou`, B().elements[ids[kind]].data.text === `novo texto ${kind} ${handle}`, JSON.stringify(B().elements[ids[kind]].data.text) + ` editing=${B().editingId} sel=${B().selection} handles=${$$(".np-handle").length} w=${B().elements[ids[kind]].w}`);
+    }
+    await step("mover logo depois de digitar", async () => {
+      await editAndType(ids.text, "texto antes de mover");
+      const node = document.querySelector(`[data-el-id="${ids.text}"]`) as HTMLElement;
+      const r = node.getBoundingClientRect();
+      // clique no quadro vazio encerra a edição; depois arrasta o texto
+      canvasEl.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 500 }));
+      canvasEl.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 500 }));
+      await frames(2);
+      void r;
+    });
+    check("clicar no vazio salva o texto", B().elements[ids.text].data.text === "texto antes de mover", JSON.stringify(B().elements[ids.text].data.text));
+
+    // ---- altura da caixa ----
+    await step("texto: puxar para baixo deixa a caixa mais alta", async () => {
+      B().updateData(ids.text, { text: "duas\nlinhas", fontSize: 30, autoWidth: false, minH: null });
+      tb.fitTextBoxes([ids.text]);
+      B().select([ids.text]);
+      await frames(2);
+      ids.textH0 = String(B().elements[ids.text].h);
+      await drag("s", 0, 120);
+    });
+    check("altura aumentou", B().elements[ids.text].h > Number(ids.textH0) + 50, `${ids.textH0} → ${B().elements[ids.text].h}`);
+    await step("texto: puxar para cima não deixa menor que o texto", async () => {
+      await drag("s", 0, -600);
+    });
+    check("altura nunca menor que o texto", Math.abs(B().elements[ids.text].h - tb.textHeight(B().elements[ids.text].data, B().elements[ids.text].w)) < 1, String(B().elements[ids.text].h));
+    await step("texto: digitar além da caixa aumenta a moldura", async () => {
+      await editAndType(ids.text, "1\n2\n3\n4\n5\n6");
+      const box = document.querySelector(".np-sel-box") as HTMLElement;
+      const ta = document.querySelector(`[data-el-id="${ids.text}"] textarea`) as HTMLElement;
+      const a = box.getBoundingClientRect();
+      const t = ta.getBoundingClientRect();
+      if (t.bottom > a.bottom + 2) throw new Error(`texto passa da moldura: ${t.bottom} > ${a.bottom}`);
+      B().setEditing(null);
+    });
+    if (location.search.includes("stop=edit")) {
+      await editAndType(ids.text, "editando um texto\nque cresce enquanto digito\ncom várias linhas\ne a moldura acompanha");
+      out.style.display = "none";
+      return;
+    }
+    check("caixa salva com 6 linhas", B().elements[ids.text].h >= 30 * 1.2 * 6 - 1, String(B().elements[ids.text].h));
     if (location.search.includes("stop=text")) {
       const a = makeElement("text", 0, -900, 300, 120, { text: "Refs visuais aleatorias", color: "#1f1f1f", fontSize: 140, autoWidth: true });
       const b2 = makeElement("text", 0, -600, 700, 40, { text: "Texto de largura fixa que quebra linha sozinho quando passa da largura", color: "#1f1f1f", fontSize: 40 });
