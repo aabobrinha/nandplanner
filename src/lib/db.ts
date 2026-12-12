@@ -1,5 +1,6 @@
 // Acesso ao backend (Rust). Todas as coleções são JSON; ver src-tauri/src/db.rs.
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { queueCloudWrite } from "../store/cloud";
 
 export type Table = "boards" | "elements" | "tasks" | "tags" | "events" | "reminders" | "sounds" | "settings";
 
@@ -9,14 +10,15 @@ export const db = {
   },
   put<T extends { id: string }>(table: Table, rows: T[]): Promise<void> {
     if (rows.length === 0) return Promise.resolve();
-    return invoke("db_put", { table, rows });
+    const snapshot = structuredClone(rows);
+    return queueCloudWrite(() => invoke("db_put", { table, rows: snapshot }));
   },
   delete(table: Table, ids: string[]): Promise<void> {
     if (ids.length === 0) return Promise.resolve();
-    return invoke("db_delete", { table, ids });
+    return queueCloudWrite(() => invoke("db_delete", { table, ids: [...ids] }));
   },
   deleteByParent(table: Table, parent: string): Promise<void> {
-    return invoke("db_delete_by_parent", { table, parent });
+    return queueCloudWrite(() => invoke("db_delete_by_parent", { table, parent }));
   },
 };
 

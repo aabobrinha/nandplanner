@@ -112,6 +112,7 @@ async function main() {
       if (!inp) throw new Error("campo de tamanho não achado");
       inp.focus();
       typeInto(inp, "300");
+      await frames(1); // onChange precisa renderizar o rascunho antes do blur.
       inp.blur();
       await frames(2);
     });
@@ -278,6 +279,7 @@ async function main() {
     await frames(2);
     const ta = wk().querySelector<HTMLTextAreaElement>(".np-wk-note-edit");
     if (!ta) throw new Error("edição não abriu");
+    ta.focus();
     typeInto(ta, "fazer receita Y");
     await frames(1);
     ta.blur();
@@ -561,6 +563,75 @@ async function main() {
   await step("tema escuro", () => D().updateSettings({ theme: "dark" }));
   await step("zoom/fit", () => ops.fitAll());
 
+  await step("nuvem: falha de rede mantém a fila e retoma na ordem", async () => {
+    await B().flushSave();
+    const { db } = await import("/src/lib/db.ts" as string);
+    const { useCloud, retryCloudWrites, waitForCloudWrites } = await import("/src/store/cloud.ts" as string);
+    await waitForCloudWrites();
+    const mock = (window as any).__SMOKE;
+    mock.failWrites = true;
+    const row = { ...D().tasks[ids.task], title: "Antes" };
+    const first = db.put("tasks", [row]);
+    row.title = "Depois";
+    const second = db.put("tasks", [row]);
+    await wait(100);
+    check("nuvem sinaliza gravações pendentes e falha", useCloud.getState().pending === 2 && !!useCloud.getState().error);
+    check("nuvem mostra falha na interface", !!document.querySelector(".cloud-status.is-error"));
+    mock.failWrites = false;
+    await retryCloudWrites(); await Promise.all([first, second]);
+    check("nuvem preserva ordem das alterações", mock.tables.tasks.get(row.id).title === "Depois");
+    check("fila concluída só após confirmação", useCloud.getState().pending === 0 && !useCloud.getState().error);
+    D().updateTask(row.id, { title: "Tarefa A" });
+    await waitForCloudWrites();
+  });
+  await step("nuvem: atualiza registros externos e protege edição local", async () => {
+    const { waitForCloudWrites } = await import("/src/store/cloud.ts" as string);
+    await B().flushSave(); await waitForCloudWrites();
+    const mock = (window as any).__SMOKE;
+    const task = { ...mock.tables.tasks.get(ids.task), title: "Alterada em outro dispositivo" };
+    mock.tables.tasks.set(task.id, task);
+    await D().refresh();
+    check("tarefa remota aparece sem recarregar app", D().tasks[ids.task].title === task.title);
+    const el = Object.values(B().elements)[0] as any;
+    if (el) {
+      B().begin(); B().update(el.id, { x: el.x + 15 });
+      const accepted = B().applyRemote([]);
+      check("gesto em andamento não é sobrescrito", !accepted && !!B().elements[el.id]);
+      B().commit(); await B().flushSave(); await waitForCloudWrites();
+    }
+    useUi.getState().setPanel("settings"); await frames();
+    check("configurações mostram a conta e a nuvem", !!document.querySelector(".cloud-account"));
+    useUi.getState().setPanel(null);
+  });
+  await step("atualizador: consulta, falhas e instalação sem perder pendências", async () => {
+    const updates = await import("/src/store/updates.ts" as string);
+    const cloud = await import("/src/store/cloud.ts" as string);
+    const mock = (window as any).__SMOKE;
+    await B().flushSave(); await cloud.waitForCloudWrites();
+    mock.updateMode = "404"; await updates.checkForUpdates();
+    check("canal ainda não publicado tem mensagem própria", updates.useUpdates.getState().phase === "unpublished");
+    mock.updateMode = "error"; await updates.checkForUpdates();
+    check("erro de consulta não trava o app", updates.useUpdates.getState().phase === "error");
+    mock.updateMode = null; await updates.checkForUpdates();
+    check("sem nova versão não oferece instalação", updates.useUpdates.getState().phase === "current");
+    mock.updateMode = "update"; await updates.checkForUpdates(); await frames();
+    check("nova versão aparece na interface", updates.useUpdates.getState().version === "0.3.0" && !!document.querySelector(".update-notice"));
+    mock.failDownload = true; await updates.downloadUpdate();
+    check("falha na assinatura impede instalação", updates.useUpdates.getState().phase === "available" && !mock.installCalls);
+    mock.failDownload = false; await updates.downloadUpdate();
+    check("download concluído aguarda ação do usuário", updates.useUpdates.getState().phase === "ready" && !mock.installCalls);
+    const el = Object.values(B().elements)[0] as any;
+    mock.failWrites = true; B().update(el.id, { x: el.x + 2 });
+    await updates.installUpdate();
+    check("gravação pendente impede reinício", !mock.installCalls && updates.useUpdates.getState().phase === "ready" && !!updates.useUpdates.getState().error);
+    mock.failWrites = false; await cloud.retryCloudWrites(); await cloud.waitForCloudWrites();
+    mock.failInstall = true; await updates.installUpdate();
+    check("falha do instalador libera nova consulta e download", !mock.installCalls && updates.useUpdates.getState().phase === "error");
+    mock.failInstall = false; await updates.checkForUpdates(); await updates.downloadUpdate();
+    await updates.installUpdate();
+    check("instala só depois de confirmar os dados", mock.installCalls === 1 && cloud.useCloud.getState().pending === 0 && B().saveStatus === "saved");
+    updates.useUpdates.setState({ phase: "current", dismissed: true, error: null });
+  });
   await wait(500);
   const loops = S.errors.filter((e) => /Maximum update depth|#185|getSnapshot should be cached/.test(e));
   check("sem loop de render", loops.length === 0, loops[0] ?? "");

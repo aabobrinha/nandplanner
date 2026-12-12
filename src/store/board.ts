@@ -56,6 +56,8 @@ interface BoardState {
   flashId: ID | null;
 
   load(boardId: ID): Promise<void>;
+  /** Reconciliação remota sem criar histórico nem reenviar os registros. */
+  applyRemote(rows: CanvasElement[]): boolean;
   setCamera(c: Camera): void;
   setTool(t: Tool): void;
   setToolOption(key: string, value: unknown): void;
@@ -90,6 +92,11 @@ const MAX_HISTORY = 200;
  * no mesmo clique (redimensionar, mover) guardava a versão antiga do elemento e a gravava por cima do texto.
  */
 export const editFlush: { fn: (() => void) | null } = { fn: null };
+export async function flushBoardForExit() {
+  flushEdit();
+  saveCameraNow();
+  await useBoard.getState().flushSave();
+}
 function flushEdit() {
   const f = editFlush.fn;
   editFlush.fn = null;
@@ -181,6 +188,15 @@ export const useBoard = create<BoardState>((set, get) => ({
   undoStack: [],
   redoStack: [],
   flashId: null,
+
+  applyRemote(rows) {
+    if (dirty.size || deleted.size || txBefore || get().editingId || get().saveStatus !== "saved") return false;
+    const elements = Object.fromEntries(rows.map((r) => [r.id, r]));
+    if (JSON.stringify(elements) !== JSON.stringify(get().elements)) {
+      set((s) => ({ elements, selection: s.selection.filter((id) => elements[id]), undoStack: [], redoStack: [] }));
+    }
+    return true;
+  },
 
   async load(boardId) {
     flushEdit();

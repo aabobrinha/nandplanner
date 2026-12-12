@@ -1,5 +1,11 @@
 // Painel de configurações (useUi.panel === "settings").
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCloud } from "../store/cloud";
+import { signOutCloud } from "./CloudGate";
+import "./CloudGate.css";
+import { quitApp } from "../lib/lifecycle";
+import { flushBoardForExit } from "../store/board";
+import { UpdateSettings } from "./AppUpdates";
 import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useData } from "../store/data";
@@ -78,6 +84,15 @@ export function SettingsPanel() {
 }
 
 function SettingsBody() {
+  const email = useCloud((s) => s.email);
+  const pending = useCloud((s) => s.pending);
+  const [accountError, setAccountError] = useState("");
+  const logout = async () => {
+    try {
+      await flushBoardForExit();
+      await signOutCloud();
+    } catch (e) { setAccountError(String(e)); }
+  };
   const settings = useData((s) => s.settings);
   const sounds = useData((s) => s.sounds);
   const tags = useData((s) => s.tags);
@@ -128,6 +143,14 @@ function SettingsBody() {
         </button>
       </div>
       <div className="np-panel-body">
+        <UpdateSettings />
+        <section className="sp-section cloud-account">
+          <h3>Conta e nuvem</h3>
+          <span>{email || "Conta de teste"}</span>
+          <span>{pending ? `${pending} gravação(ões) pendente(s)` : "Alterações enviadas ao Supabase"}</span>
+          <button className="np-btn" disabled={pending > 0} onClick={() => void logout()}>Sair da conta</button>
+          {accountError && <p role="alert">{accountError}</p>}
+        </section>
         <section className="sp-section">
           <h3>Aparência</h3>
           <div className="sp-seg">
@@ -262,7 +285,7 @@ function SettingsBody() {
             botão abaixo para encerrar de verdade.
           </div>
           <div>
-            <button className="sp-btn sp-danger" onClick={() => invoke("quit_app")}>
+            <button className="sp-btn sp-danger" onClick={() => void quitApp()}>
               Sair do app
             </button>
           </div>

@@ -322,8 +322,7 @@ fn sound_path(app: &AppHandle, db: &Db, rem: &Value) -> Option<PathBuf> {
     let snd = db.get("sounds", &sound_id).ok()??;
     let file = s(&snd, "file")?;
     let dir = &app.state::<AssetsDir>().0;
-    let p = dir.join(file);
-    p.exists().then_some(p)
+    db.asset(dir, file).ok()
 }
 
 pub fn volume(db: &Db) -> f32 {
@@ -379,6 +378,11 @@ pub fn after_alarm_removed(app: &AppHandle) {
 
 fn fire(app: &AppHandle, db: &Db, mut rem: Value, occ: NaiveDateTime, snooze: bool) {
     let id = s(&rem, "id").unwrap_or_default().to_string();
+    match db.claim_reminder(&rem, &occ.format(FMT).to_string(), snooze) {
+        Ok(true) => {},
+        Ok(false) => return,
+        Err(e) => { eprintln!("[alarme] não foi possível registrar o disparo: {e}"); return; }
+    }
     // Marca como disparado antes de qualquer outra coisa (evita disparo duplo).
     if let Some(obj) = rem.as_object_mut() {
         if snooze {
@@ -387,7 +391,6 @@ fn fire(app: &AppHandle, db: &Db, mut rem: Value, occ: NaiveDateTime, snooze: bo
             obj.insert("lastFired".into(), Value::String(occ.format(FMT).to_string()));
         }
     }
-    let _ = db.put("reminders", &[rem.clone()]);
 
     let target = rem.get("target").cloned().unwrap_or(Value::Null);
     let kind = s(&target, "kind").unwrap_or("none");
@@ -558,8 +561,7 @@ mod event_tests {
     use super::*;
 
     fn temp_db() -> Db {
-        let p = std::env::temp_dir().join(format!("np-test-{}.db", uuid::Uuid::new_v4()));
-        Db::open(&p).unwrap()
+        Db::memory()
     }
 
     #[test]

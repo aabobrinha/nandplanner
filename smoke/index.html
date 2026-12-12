@@ -24,8 +24,22 @@
     async invoke(cmd, args) {
       window.__SMOKE.log.push(cmd);
       switch (cmd) {
+        case "plugin:app|version": return "0.2.0";
+        case "plugin:updater|check": {
+          if (window.__SMOKE.updateMode === "404") throw new Error("Could not fetch a valid release JSON from the remote");
+          if (window.__SMOKE.updateMode === "error") throw new Error("offline");
+          return window.__SMOKE.updateMode === "update" ? { rid: 900, currentVersion: "0.2.0", version: "0.3.0", body: "Atualização de teste", rawJson: {} } : null;
+        }
+        case "plugin:updater|download": {
+          if (window.__SMOKE.failDownload) throw new Error("assinatura inválida (teste)");
+          args.onEvent.onmessage({ event: "Started", data: { contentLength: 1024 } });
+          args.onEvent.onmessage({ event: "Progress", data: { chunkLength: 1024 } });
+          args.onEvent.onmessage({ event: "Finished" });
+          return 901;
+        }
+        case "plugin:updater|install": if (window.__SMOKE.failInstall) throw new Error("instalador bloqueado (teste)"); window.__SMOKE.installCalls = (window.__SMOKE.installCalls || 0) + 1; return null;
         case "db_list": { const rows = [...T(args.table).values()]; return args.parent ? rows.filter((r) => r.boardId === args.parent) : rows; }
-        case "db_put": for (const r of args.rows) T(args.table).set(r.id, JSON.parse(JSON.stringify(r))); return null;
+        case "db_put": if (window.__SMOKE.failWrites) throw new Error("Conexão indisponível (teste)"); for (const r of args.rows) T(args.table).set(r.id, JSON.parse(JSON.stringify(r))); return null;
         case "db_delete": for (const id of args.ids) T(args.table).delete(id); return null;
         case "db_delete_by_parent": for (const [k, r] of T(args.table)) if (r.boardId === args.parent) T(args.table).delete(k); return null;
         case "assets_dir": return "C:/fake/assets";

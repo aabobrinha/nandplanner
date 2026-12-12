@@ -4,6 +4,7 @@ import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
+import { useCloud } from "../store/cloud";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
 const STATUS_SHORT = { saved: "Salvo", pending: "Salvando…", saving: "Salvando…", error: "Erro" };
@@ -19,6 +20,9 @@ export function TopBar() {
   const boards = useData((s) => s.boards);
   const theme = useData((s) => s.settings.theme);
   const save = useBoard((s) => s.saveStatus);
+  const cloudPending = useCloud((s) => s.pending);
+  const cloudError = useCloud((s) => s.error);
+  const visibleSave = cloudError ? "error" : cloudPending ? "saving" : save;
   const boardId = useBoard((s) => s.boardId);
   const board = boardId ? boards[boardId] : null;
   const [editing, setEditing] = useState(false);
@@ -86,9 +90,9 @@ export function TopBar() {
             );
           })}
         </div>
-        <span className={`np-save np-save-${save}`} title={STATUS_LABEL[save]}>
+        <span className={`np-save np-save-${visibleSave}`} title={STATUS_LABEL[visibleSave]}>
           <span className="np-save-dot" />
-          {STATUS_SHORT[save]}
+          {STATUS_SHORT[visibleSave]}
         </span>
         <div className="np-menu-wrap" ref={menuRef}>
           <button className="np-icon-btn" title="Mais opções" onClick={() => setMenu((v) => !v)}>
