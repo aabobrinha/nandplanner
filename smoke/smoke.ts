@@ -469,6 +469,38 @@ async function main() {
     await wait(200);
   });
   check("filtro zerado ao trocar de quadro", !tagsMod.useImageFilter.getState().tagId);
+
+  // câmera: mexer e trocar de quadro antes de salvar não pode levar a câmera para o outro quadro
+  await step("câmera: troca de quadro logo depois de mexer", async () => {
+    const homeId = B().boardId;
+    ids.homeCam = JSON.stringify(D().boards[homeId].camera);
+    await useUi.getState().openBoard(ids.subBoard);
+    await wait(100);
+    const c = B().camera;
+    B().setCamera({ ...c, x: c.x + 321, zoom: 0.37 });
+    ids.subCam = JSON.stringify(B().camera);
+    useUi.getState().goBack();
+    await wait(1200);
+    ids.homeCamAfter = JSON.stringify(D().boards[homeId].camera);
+  });
+  check("quadro anterior guardou a própria câmera", JSON.stringify(D().boards[ids.subBoard].camera) === ids.subCam);
+  check("quadro aberto não recebeu a câmera do outro", ids.homeCamAfter !== ids.subCam);
+  await step("câmera salva olhando para o vazio: enquadra ao abrir", async () => {
+    const homeId = B().boardId;
+    D().updateBoard(homeId, { camera: { x: 99999, y: -99999, zoom: 0.3 } });
+    await useUi.getState().openBoard(ids.subBoard);
+    await wait(100);
+    useUi.getState().goBack();
+    await wait(300);
+  });
+  check(
+    "itens visíveis depois de abrir",
+    $$(".np-el").some((e) => {
+      const r = e.getBoundingClientRect();
+      return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+    }),
+    `board=${B().boardId === D().settings.homeBoardId ? "home" : B().boardId} cam=${JSON.stringify(B().camera)} els=${$$(".np-el").length}`,
+  );
   await step("tema escuro", () => D().updateSettings({ theme: "dark" }));
   await step("zoom/fit", () => ops.fitAll());
 

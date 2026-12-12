@@ -30,3 +30,6 @@ dist-ssr
 # dados pessoais (não versionar)
 *.xlsx
 *.ics
+
+# dados pessoais para testes locais (nunca no git)
+smoke/local-data/

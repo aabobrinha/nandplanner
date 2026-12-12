@@ -41,6 +41,19 @@ export function fitRect(r: Rect, padding = 80, maxZoom = 1.5) {
   B().setCamera({ zoom: z, x: viewport.w / 2 - (r.x + r.w / 2) * z, y: viewport.h / 2 - (r.y + r.h / 2) * z });
 }
 
+/** Se a câmera não mostra nenhum item do quadro (ex.: câmera salva olhando para o vazio), enquadra tudo. */
+export function ensureContentVisible() {
+  const { camera: c, elements } = B();
+  const els = Object.values(elements);
+  if (!els.length) return;
+  const view: Rect = { x: -c.x / c.zoom, y: -c.y / c.zoom, w: viewport.w / c.zoom, h: viewport.h / c.zoom };
+  const visible = els.some((el) => {
+    const b = elementBounds(el, elements);
+    return b.x < view.x + view.w && b.x + b.w > view.x && b.y < view.y + view.h && b.y + b.h > view.y;
+  });
+  if (!visible) fitAll();
+}
+
 export function fitAll() {
   const els = B().elements;
   const r = unionRects(Object.values(els).map((el) => elementBounds(el, els)));

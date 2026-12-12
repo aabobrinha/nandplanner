@@ -49,11 +49,10 @@ export const useUi = create<UiState>((set, get) => ({
     else next = [...trail, id];
     set({ trail: next });
     if (useBoard.getState().boardId !== id) await useBoard.getState().load(id);
-    if (opts?.focusElementId) {
-      const { focusElement } = await import("../canvas/ops");
-      // espera o canvas medir o viewport
-      requestAnimationFrame(() => focusElement(opts.focusElementId!));
-    }
+    const { ensureContentVisible, focusElement } = await import("../canvas/ops");
+    // espera o canvas medir o viewport
+    if (opts?.focusElementId) requestAnimationFrame(() => focusElement(opts.focusElementId!));
+    else window.setTimeout(ensureContentVisible, 60);
   },
   goBack() {
     const trail = get().trail;

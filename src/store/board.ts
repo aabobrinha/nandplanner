@@ -149,6 +149,15 @@ function scheduleSave() {
 }
 
 let cameraTimer: number | undefined;
+/** câmera ainda não gravada: guarda o quadro E a câmera do momento (gravar a câmera "atual" depois de
+ *  trocar de quadro levava a câmera de um quadro para o outro → quadro aberto olhando para o vazio) */
+let pendingCamera: { boardId: ID; camera: Camera } | null = null;
+function saveCameraNow() {
+  window.clearTimeout(cameraTimer);
+  const p = pendingCamera;
+  pendingCamera = null;
+  if (p && useData.getState().boards[p.boardId]) useData.getState().updateBoard(p.boardId, { camera: p.camera });
+}
 
 const clone = (el: CanvasElement | null | undefined): CanvasElement | null =>
   el ? (structuredClone(el) as CanvasElement) : null;
@@ -175,6 +184,7 @@ export const useBoard = create<BoardState>((set, get) => ({
 
   async load(boardId) {
     flushEdit();
+    saveCameraNow(); // a câmera pendente é do quadro que está saindo
     await get().flushSave();
     const rows = await db.list<CanvasElement>("elements", boardId);
     // textos antigos com a caixa menor que o texto: cresce para conter (não grava até a próxima mudança)
@@ -201,12 +211,15 @@ export const useBoard = create<BoardState>((set, get) => ({
 
   setCamera(c) {
     const zoom = Math.min(4, Math.max(0.01, c.zoom));
-    set({ camera: { ...c, zoom } });
+    const camera = { ...c, zoom };
+    if (![camera.x, camera.y, camera.zoom].every(Number.isFinite)) return; // nunca grava câmera quebrada
+    set({ camera });
     const id = get().boardId;
+    if (!id) return;
+    if (pendingCamera && pendingCamera.boardId !== id) saveCameraNow();
+    pendingCamera = { boardId: id, camera };
     window.clearTimeout(cameraTimer);
-    cameraTimer = window.setTimeout(() => {
-      if (id) useData.getState().updateBoard(id, { camera: get().camera });
-    }, 800);
+    cameraTimer = window.setTimeout(saveCameraNow, 800);
   },
 
   setTool(tool) {
