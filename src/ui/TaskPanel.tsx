@@ -11,6 +11,7 @@ import { TagChips } from "./TagChips";
 import { ID, Reminder, ReminderPreset, TASK_STATUSES, Task } from "../types";
 import { Bell, MapPin, Monitor, Plus, Trash2, Volume2, X } from "lucide-react";
 import "./TaskPanel.css";
+import { confirmDialog } from "./ConfirmDialog";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 
@@ -243,8 +244,8 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
       sound: true,
     });
 
-  const remove = () => {
-    if (!confirm(`Excluir a tarefa "${task.title || "Sem título"}"?`)) return;
+  const remove = async () => {
+    if (!(await confirmDialog(`Excluir a tarefa "${task.title || "Sem título"}"?`))) return;
     useData.getState().deleteTask(task.id);
     onClose();
   };

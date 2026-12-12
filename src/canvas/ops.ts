@@ -373,7 +373,8 @@ export async function insertImageFile(file: File | Blob, at: Pt) {
   let ext = extOf(name) || (file.type.split("/")[1] ?? "png");
   if (ext === "jpeg") ext = "jpg";
   if (!ALLOWED_IMAGE.includes(ext)) {
-    alert("Tipo de imagem não suportado: " + ext);
+    const { useUi } = await import("../store/ui");
+    useUi.getState().showToast("Tipo de imagem não suportado: " + ext);
     return;
   }
   const stored = await saveAsset(file, ext);

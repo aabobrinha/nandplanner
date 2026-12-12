@@ -514,6 +514,30 @@ async function main() {
     await step("painel " + p, () => useUi.getState().setPanel(p));
     await step("fechar painel " + p, () => useUi.getState().setPanel(null));
   }
+  {
+    const { confirmDialog } = await import("/src/ui/ConfirmDialog.tsx" as string);
+    let r1: unknown = "pendente", r2: unknown = "pendente";
+    const alvo = add("confirm", "sticky", 9000, 9000, 200, 200, { text: "alvo", color: "#ffe066" });
+    B().select([alvo.id]);
+    await step("confirmação: Esc cancela", async () => {
+      confirmDialog("Excluir teste?", "Detalhe.").then((v: boolean) => (r1 = v));
+      await frames(2);
+      check("confirmação: diálogo do app aparece", !!document.querySelector(".np-confirm.is-danger h2"));
+      const tecla = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      tecla("Delete"); // com o diálogo aberto não apaga a seleção
+      tecla("Escape");
+      await frames(2);
+    });
+    check("confirmação: Esc responde não e não vaza para o canvas", r1 === false && !document.querySelector(".np-confirm") && B().selection.length === 1 && !!B().elements[alvo.id], JSON.stringify({ r1, sel: B().selection.length, existe: !!B().elements[alvo.id] }));
+    await step("confirmação: botão confirma", async () => {
+      confirmDialog("Começar?", undefined, "Começar", false).then((v: boolean) => (r2 = v));
+      await frames(2);
+      click(document.querySelector(".np-confirm-ok"));
+      await frames(2);
+    });
+    check("confirmação: botão responde sim", r2 === true && !document.querySelector(".np-confirm"), String(r2));
+    B().select([]);
+  }
   await step("diálogo de tarefa", async () => {
     useUi.getState().openTask(ids.task);
     await frames(3);

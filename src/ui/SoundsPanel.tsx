@@ -9,6 +9,7 @@ import { uid } from "../lib/ids";
 import { nowSeconds } from "../lib/dates";
 import "./reminders.css";
 import { Pencil, Play, Square, Trash2, X } from "lucide-react";
+import { confirmDialog } from "./ConfirmDialog";
 
 export function SoundsPanel() {
   const panel = useUi((s) => s.panel);
@@ -156,8 +157,8 @@ export function SoundsPanel() {
               <button
                 className="np-icon-btn"
                 title="Excluir"
-                onClick={() => {
-                  if (!confirm(`Excluir o som "${s.name}"?`)) return;
+                onClick={async () => {
+                  if (!(await confirmDialog(`Excluir o som "${s.name}"?`))) return;
                   useData.getState().deleteSound(s.id);
                   deleteAsset(s.file).catch(console.error);
                 }}

@@ -17,6 +17,7 @@ import "./SettingsPanel.css";
 import { ChevronDown, ChevronUp, Moon, Plus, Sun, Trash2, X } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
 import { ReminderPresetsEditor } from "./TaskPanel";
+import { confirmDialog } from "./ConfirmDialog";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 const SWATCHES = ["#ff9f9f", "#ffb86b", "#ffe670", "#79e08f", "#7fd8e6", "#8fb4ff", "#c2b5ff", "#f3a6e0", "#ddebe2", "#dddddd"];
@@ -33,10 +34,10 @@ function TagRow({ t, siblings, i, onAddSub }: { t: Tag; siblings: Tag[]; i: numb
       if (x.order !== order) upsertTag({ id: x.id, name: x.name, order });
     });
   };
-  const remove = () => {
+  const remove = async () => {
     const subs = Object.values(useData.getState().tags).filter((x) => x.parentId === t.id).length;
-    const msg = subs ? `Excluir a tag "${t.name}" e suas ${subs} subtag(s)? Elas serão removidas das tarefas.` : `Excluir a tag "${t.name}"? Ela será removida das tarefas.`;
-    if (confirm(msg)) useData.getState().deleteTag(t.id);
+    const title = subs ? `Excluir a tag "${t.name}" e suas ${subs} subtag(s)?` : `Excluir a tag "${t.name}"?`;
+    if (await confirmDialog(title, subs ? "Elas serão removidas das tarefas." : "Ela será removida das tarefas.")) useData.getState().deleteTag(t.id);
   };
   return (
     <div className={"sp-tag" + (t.parentId ? " is-sub" : "")}>

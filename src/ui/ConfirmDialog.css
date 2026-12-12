@@ -1,0 +1,84 @@
+.np-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 10, 20, 0.35);
+  animation: np-confirm-fade 0.12s ease-out;
+}
+.np-confirm {
+  width: min(400px, calc(100vw - 32px));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  padding: 22px 22px 16px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: np-confirm-pop 0.14s ease-out;
+}
+.np-confirm-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.np-confirm.is-danger .np-confirm-icon {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.np-confirm-text h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.np-confirm-text p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-2);
+  white-space: pre-line;
+}
+.np-confirm-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.np-confirm-actions .np-btn {
+  padding: 0 16px;
+  border: 1px solid var(--border);
+}
+.np-confirm-actions .np-confirm-ok {
+  border-color: var(--accent);
+}
+.np-confirm-actions .np-confirm-ok:hover {
+  background: color-mix(in srgb, var(--accent) 85%, #000);
+}
+.np-confirm.is-danger .np-confirm-ok {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+.np-confirm.is-danger .np-confirm-ok:hover {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
+}
+.np-confirm-actions .np-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@keyframes np-confirm-fade {
+  from { opacity: 0; }
+}
+@keyframes np-confirm-pop {
+  from { opacity: 0; transform: scale(0.96); }
+}
