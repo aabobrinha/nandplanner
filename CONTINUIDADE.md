@@ -365,3 +365,11 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 4. Para distribuição, revisar o workflow/manifesto/notas e preparar os arquivos finais para aprovação de publicação. Não embutir token GitHub ou chave administrativa Supabase no app. Manter a chave de assinatura original.
 5. Depois de uma release publicada, criar a próxima versão com a mesma chave e testar atualização instalada N → N+1, preservando sessão/dados e bloqueando instalação enquanto houver gravações pendentes.
 6. Android depende de SDK/NDK ainda ausentes. Não prometer APK pronto ou atualizador Android baseado no plugin desktop.
+
+### 12/12/2026 — instalador 0.2.0 regenerado com as mudanças de interface
+
+- Pedido do usuário: deixar o app instalado com o código atual e commitar. Incluídos os commits `b99e561` (imagens: cortar, remover fundo branco, borracha; autostart só no app instalado) e `06f22d6` (diálogo de confirmação próprio no lugar do `window.confirm`).
+- Versão **mantida em 0.2.0** (sem release publicada, não havia por que avançar a linha de versões). O pacote 0.2.0 em D foi sobrescrito: `D:\nandplanner-build\release\bundle\nsis\nandplanner_0.2.0_x64-setup.exe`, 3,95 MiB, SHA-256 `64cadbc7a19bb98cdae2676147e09bc1000bb9f46bb672dc0a4d7bc8c9fef6e4` (confere com `checksums.txt`). O SHA da entrada anterior deixou de valer para este arquivo.
+- Antes de instalar, o app instalado já não estava em execução (encerrado durante o build, não por esta sessão). Instalador `/S`: código 0; `nandplanner.exe` instalado com data do build (20:06); registro HKCU 0.2.0. App reaberto e respondendo.
+- **Achado a investigar:** o app reaberto pediu login. A pasta do WebView (`%LOCALAPPDATA%\com.nandplanner.app\EBWebView`) foi preservada, mas `Default\Local Storage\leveldb` não tem gravações desde 09/12, embora o usuário tenha entrado no app instalado hoje. Hipótese: a sessão do Supabase (localStorage) não está sendo persistida em disco no app instalado, e o login se perde a cada reinício. Não confirmado; testar entrar, fechar pelo **Sair do app** e reabrir.
+- Teste de fumaça e `tsc` passaram antes do build. Nada publicado; sem push nesta etapa.
