@@ -35,7 +35,7 @@ O usuário autorizou continuar a implementação e pediu este Markdown detalhado
 | Android/APK | Pendente | Não houve compilação nem teste Android | Ambiente, dependências, UI, gestos e lembretes nativos |
 | Atualizador Android | Pendente | Não testado | Definir distribuição e implementar o fluxo correspondente |
 
-**Etapa atual:** usuário autorizou publicar o canal, e a release estável **v0.2.0 foi publicada**. Manifesto e instalador estão acessíveis publicamente, com assinatura conferida. A validação simultânea com dois clientes e a atualização instalada N → N+1 continuam pendentes. Para próximas alterações distribuídas, avançar a versão; não substituir os arquivos públicos de 0.2.0.
+**Etapa atual:** canal estável 0.2.0 publicado. A pedido do usuário, preparando **0.2.1**, com a mesma lógica e chave de assinatura, para ele testar 0.2.0 → 0.2.1 pelo app. Não instalar manualmente a nova versão nesta máquina antes desse teste. Validação simultânea entre clientes continua pendente.
 
 ## 3. O que foi implementado na migração Supabase
 
@@ -387,3 +387,11 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 - O app instalado estava fechado, portanto não foi confirmada uma nova consulta nativa pela UI nesta etapa. A versão instalada 0.2.0 deve indicar nenhuma versão mais nova, e não oferecer reinstalação do mesmo número. O teste completo N → N+1 exige uma próxima versão real.
 - A versão pública 0.1.0 não recebe automaticamente 0.2.0 porque não tinha updater. Requer instalação manual inicial.
 - A partir desta publicação, **não sobrescrever o pacote 0.2.0 nem mover sua tag**. Incrementar versão em package.json, Cargo.toml, Cargo.lock e tauri.conf.json ao preparar a próxima release; assinar com a chave original.
+
+### 12/12/2026 — preparação de 0.2.1 para teste pelo usuário
+
+- Pedido explícito: publicar uma versão maior para o usuário testar a atualização no próprio app.
+- Versão avançada de 0.2.0 para 0.2.1 em package.json/package-lock.json, Cargo.toml/Cargo.lock e tauri.conf.json. Sem alteração funcional, de esquema, de identificador ou de chave de assinatura.
+- Notas da release explicam o propósito do teste e a conferência de Versão 0.2.1 após reiniciar.
+- `npm run test:release`: 2 testes passaram. Build da interface/TypeScript passou. Build release Rust assinado em D concluído em aproximadamente 4m15s, gerando instalador 0.2.1, assinatura, manifesto e checksums.
+- Não executar o novo instalador manualmente nesta máquina: o usuário vai iniciar a atualização pela versão instalada 0.2.0.

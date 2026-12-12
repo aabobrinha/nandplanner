@@ -1,6 +1,6 @@
 [package]
 name = "nandplanner"
-version = "0.2.0"
+version = "0.2.1"
 description = "nandplanner - organizador pessoal em canvas"
 authors = ["you"]
 edition = "2024"
