@@ -31,11 +31,11 @@ O usuário autorizou continuar a implementação e pediu este Markdown detalhado
 | Fila de gravação/erro de rede | Implementada em memória | Falha simulada, reenvio e ordem de gravações passaram | Validar perda e retorno de conexão em sessão real |
 | Lembretes Windows | Adaptados ao Supabase | Cálculos Rust e funções SQL de disparo/adiamento passaram | Testar notificação, áudio e bandeja com conta real e conexão interrompida |
 | Instalador Windows | NSIS 0.2.0 gerado e instalado por usuário | Instalador código 0; versão 0.2.0; usuário entrou e o quadro carregou em `http://tauri.localhost/`, com estado Salvo | Bandeja/autostart e atualização sobre versão anterior |
-| Atualizador Windows | Implementado e canal público 0.2.0 publicado | Manifesto/instalador/assinatura HTTP 200 sem login; SHA-256 e assinaturas criptográficas conferidos | Testar N → N+1 instalado e configurar segredos do CI para builds futuros |
+| Atualizador Windows | Implementado e canal público 0.2.1 publicado | Manifesto/instalador/assinatura HTTP 200 sem login; SHA-256 e assinaturas criptográficas conferidos | Usuário testar 0.2.0 → 0.2.1 e configurar segredos do CI para builds futuros |
 | Android/APK | Pendente | Não houve compilação nem teste Android | Ambiente, dependências, UI, gestos e lembretes nativos |
 | Atualizador Android | Pendente | Não testado | Definir distribuição e implementar o fluxo correspondente |
 
-**Etapa atual:** canal estável 0.2.0 publicado. A pedido do usuário, preparando **0.2.1**, com a mesma lógica e chave de assinatura, para ele testar 0.2.0 → 0.2.1 pelo app. Não instalar manualmente a nova versão nesta máquina antes desse teste. Validação simultânea entre clientes continua pendente.
+**Etapa atual:** **0.2.1 publicada e marcada Latest**, com a mesma lógica e chave de assinatura, para o usuário testar 0.2.0 → 0.2.1 pelo app. Instalador novo não foi executado nesta máquina; versão instalada confirmada em 0.2.0 antes da publicação. Aguardando resultado do teste pelo usuário. Validação simultânea entre clientes continua pendente.
 
 ## 3. O que foi implementado na migração Supabase
 
@@ -395,3 +395,12 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 - Notas da release explicam o propósito do teste e a conferência de Versão 0.2.1 após reiniciar.
 - `npm run test:release`: 2 testes passaram. Build da interface/TypeScript passou. Build release Rust assinado em D concluído em aproximadamente 4m15s, gerando instalador 0.2.1, assinatura, manifesto e checksums.
 - Não executar o novo instalador manualmente nesta máquina: o usuário vai iniciar a atualização pela versão instalada 0.2.0.
+
+### 12/12/2026 — 0.2.1 publicada para teste de atualização
+
+- Release estável [nandplanner 0.2.1](https://github.com/aabobrinha/nandplanner/releases/tag/v0.2.1), marcada Latest, publicada às **20:50 de Brasília**. Tag aponta para `fd1a61f110d85956a1581956e9b5505ede95485c`; commit enviado à branch `igor`.
+- Artefatos: `nandplanner_0.2.1_x64-setup.exe`, `.exe.sig`, `latest.json`, `checksums.txt`. Instalador com 4.142.251 bytes e SHA-256 `263b4f3b1018e10b677516e996237feffcd86a89fdc35203c81d83db83e138be`.
+- Assinatura do instalador e comentário autenticado `version:0.2.1` verificados com a chave pública original. Identificador, endpoint e configuração de assinatura mantidos; nenhuma dependência ou funcionalidade alterada.
+- Consulta anônima ao endpoint Latest retornou manifesto 0.2.1 HTTP 200. Instalador e assinatura HTTP 200; hash dos bytes baixados e assinatura conferem com os originais. Release 0.2.0 permanece preservada.
+- Confirmado executável instalado ainda em **0.2.0**; nenhum instalador novo foi iniciado pelo agente. O usuário fará o teste em Configurações → Atualizações do aplicativo → Verificar atualizações → Baixar → Instalar e reiniciar.
+- Resultado real da atualização, persistência de sessão e dados após reinício **ainda não confirmado**. Registrar o relato/observação quando o usuário terminar; não marcar N → N+1 como aprovado só porque o canal retorna a versão nova.
