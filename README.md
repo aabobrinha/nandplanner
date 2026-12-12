@@ -49,6 +49,8 @@ Os lembretes continuam sendo calculados pelo processo Rust, inclusive na bandeja
 
 A versão atual de distribuição é **0.2.0**. `npm run release:setup` prepara a assinatura fora do repositório; `npm run release:windows` gera o instalador NSIS, a assinatura, `latest.json` e o SHA-256. É preciso preservar a chave privada original para atualizar instalações existentes.
 
+A [release estável 0.2.0](https://github.com/aabobrinha/nandplanner/releases/tag/v0.2.0) e o [manifesto público de atualização](https://github.com/aabobrinha/nandplanner/releases/latest/download/latest.json) estão publicados. Quem usa 0.1.0 precisa instalar 0.2.0 manualmente uma vez, pois a versão antiga não tinha updater. Novas releases devem ter versão maior e usar a mesma chave de assinatura; não sobrescreva um pacote já publicado. O teste real de atualização N → N+1 ainda está pendente.
+
 O atualizador consulta o canal público de releases, permite baixar sem interromper o trabalho e só instala depois de salvar as alterações na nuvem. O workflow `.github/workflows/windows-release.yml` prepara releases em rascunho, com variáveis públicas Supabase e a chave de assinatura guardada em GitHub Secrets. A configuração, os testes reais ainda pendentes e os caminhos dos artefatos estão detalhados em [CONTINUIDADE.md](CONTINUIDADE.md#10-distribuição-windows--operação-e-pendências-desta-etapa).
 
 ## Verificação de desenvolvimento

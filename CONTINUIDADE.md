@@ -31,11 +31,11 @@ O usuário autorizou continuar a implementação e pediu este Markdown detalhado
 | Fila de gravação/erro de rede | Implementada em memória | Falha simulada, reenvio e ordem de gravações passaram | Validar perda e retorno de conexão em sessão real |
 | Lembretes Windows | Adaptados ao Supabase | Cálculos Rust e funções SQL de disparo/adiamento passaram | Testar notificação, áudio e bandeja com conta real e conexão interrompida |
 | Instalador Windows | NSIS 0.2.0 gerado e instalado por usuário | Instalador código 0; versão 0.2.0; usuário entrou e o quadro carregou em `http://tauri.localhost/`, com estado Salvo | Bandeja/autostart e atualização sobre versão anterior |
-| Atualizador Windows | Implementado, pacote assinado gerado, ainda sem canal publicado | TypeScript, Cargo check, 2 testes de manifesto, smoke e build release passaram | Revisar CI/segredos, publicar versão e testar N → N+1 instalado |
+| Atualizador Windows | Implementado e canal público 0.2.0 publicado | Manifesto/instalador/assinatura HTTP 200 sem login; SHA-256 e assinaturas criptográficas conferidos | Testar N → N+1 instalado e configurar segredos do CI para builds futuros |
 | Android/APK | Pendente | Não houve compilação nem teste Android | Ambiente, dependências, UI, gestos e lembretes nativos |
 | Atualizador Android | Pendente | Não testado | Definir distribuição e implementar o fluxo correspondente |
 
-**Etapa atual:** instalador Windows 0.2.0 gerado, instalado e aberto; usuário entrou e os dados reais carregaram no app instalado. A validação simultânea com dois clientes e a atualização instalada N → N+1 continuam pendentes. Próximo passo de distribuição: revisar os artefatos e preparar a release em rascunho; publicação pública precisa ser tratada explicitamente com o usuário.
+**Etapa atual:** usuário autorizou publicar o canal, e a release estável **v0.2.0 foi publicada**. Manifesto e instalador estão acessíveis publicamente, com assinatura conferida. A validação simultânea com dois clientes e a atualização instalada N → N+1 continuam pendentes. Para próximas alterações distribuídas, avançar a versão; não substituir os arquivos públicos de 0.2.0.
 
 ## 3. O que foi implementado na migração Supabase
 
@@ -114,7 +114,8 @@ O usuário autorizou continuar a implementação e pediu este Markdown detalhado
 | `npm run build` | Passou | Vite avisa sobre chunk grande e imports dinâmicos que também são estáticos; não bloqueou o build |
 | `cargo test --lib` | 10 testes passaram | Cálculo dos lembretes, validação de coleções/nomes, estrutura dos registros e bloqueio sem sessão |
 | `cargo build` | Passou; executável abriu | Era build de desenvolvimento, não um instalador release |
-| `npm run release:windows` | Build final 0.2.0 passou; NSIS e assinatura gerados em D | Artefatos locais; não publicados |
+| `npm run release:windows` | Build final 0.2.0 passou; NSIS e assinatura gerados em D e publicados | Não comprova atualização instalada N → N+1 |
+| Canal público 0.2.0 | Manifesto, instalador e assinatura HTTP 200 sem autenticação; download com SHA-256 correto | App estava fechado nesta verificação; consulta nativa e troca N → N+1 ainda pendentes |
 | Instalador 0.2.0 `/S` | Código 0; instalado em `%LOCALAPPDATA%\nandplanner`; executável e registro 0.2.0 | Não foi teste sobre instalação antiga |
 | App instalado | Usuário entrou; quadro/tarefas/widgets carregaram em `http://tauri.localhost/`; Configurações mostra 0.2.0 e alterações enviadas | Sessão da origem de desenvolvimento não é transferida automaticamente; não houve dois clientes simultâneos |
 | PNG real privado | Upload, remoção controlada apenas do cache e download passaram; SHA-256 idêntico | Mesmo cliente autenticado, não prova segundo aparelho nem áudio |
@@ -137,7 +138,7 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 4. **Uma ocorrência de alarme é reivindicada por um dispositivo.** Não prometer notificação duplicada em todos os dispositivos sem mudar essa decisão técnica.
 5. **Supabase gratuito tem cotas e pausa por inatividade.** Acompanhar uso real antes de afirmar que será gratuito para qualquer escala.
 6. **O envio padrão de e-mail do Supabase não é uma solução de distribuição ampla.** Revisar SMTP, limites e URLs permitidas antes de liberar cadastro para outras pessoas.
-7. **APK e canal de atualização operacional ainda não estão prontos.** O instalador release 0.2.0 já foi instalado, o usuário entrou e os dados carregaram. A UI/plugin e o pacote assinado de atualização existem; isso não equivale a um teste de atualização instalada N → N+1.
+7. **APK e teste de atualização instalada N → N+1 continuam pendentes.** O canal público 0.2.0 foi publicado e os downloads foram conferidos. Isso não comprova a troca de versão pelo instalador automático, nem resolve a investigação de persistência de sessão registrada no diário.
 
 ## 7. Próximas etapas e critérios de conclusão
 
@@ -166,7 +167,7 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 
 - Concluído: plugins oficiais updater/process registrados no desktop e capability restrita à janela principal.
 - Concluído: par de assinatura original criado fora do repositório; chave pública configurada e `requireSignedVersion: true`.
-- Concluído localmente: endpoint HTTPS GitHub Releases configurado e instalador, assinatura e manifesto gerados. Falta publicar esses artefatos.
+- Concluído: endpoint HTTPS GitHub Releases configurado e instalador, assinatura e manifesto 0.2.0 publicados; acesso anônimo validado.
 - Conferir acesso ao repositório/artefatos: um endpoint de release privado não pode ser assumido público nem usar token administrativo embutido.
 - Concluído: UI em português para verificar atualização, mostrar versão/notas, baixar e pedir reinício.
 - Antes de instalar, salvar edição/câmera/canvas e aguardar a fila da nuvem. Uma atualização não pode descartar pendências.
@@ -311,7 +312,7 @@ Configuração necessária no repositório, por alguém com permissão suficient
 | `TAURI_SIGNING_PRIVATE_KEY` | Repository secret | Conteúdo da chave privada original, transferido com segurança; nunca colar em MD/commit |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret opcional | Senha adicional da chave, se existir; a chave local inicial foi gerada sem senha adicional |
 
-O CLI autenticado atualmente tem push, mas não admin/maintain. O workflow e os arquivos ainda precisam ser revisados/enviados; nenhum segredo foi cadastrado por esta sessão e nenhuma release 0.2.0 foi publicada.
+O CLI autenticado atualmente tem push, mas não admin/maintain. O workflow já consta na branch `igor` e na tag pública v0.2.0; os segredos/variáveis do Actions ainda não foram configurados nesta sessão. A release 0.2.0 foi publicada manualmente com os artefatos do build local, sem depender do CI.
 
 ### O que valida uma entrega completa
 
@@ -360,10 +361,10 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 #### Próximo passo exato para outro agente
 
 1. Ler este MD, os dois guias do projeto e `git status`; preservar todas as alterações locais.
-2. O app instalado 0.2.0 está autenticado. Confirmar as janelas/processos atuais antes de controlar a UI; não reutilizar IDs de janelas desta sessão.
+2. Confirmar as janelas/processos e a sessão atuais antes de controlar a UI; não reutilizar IDs de janelas desta sessão. Na publicação do canal o app estava fechado. Investigar a possível perda de login ao reiniciar, descrita abaixo.
 3. Para concluir a nuvem, executar o roteiro de dois clientes independentes e áudio da seção 7.1. Um cliente de desenvolvimento e um instalado carregarem os dados em momentos distintos não comprova Realtime simultâneo.
-4. Para distribuição, revisar o workflow/manifesto/notas e preparar os arquivos finais para aprovação de publicação. Não embutir token GitHub ou chave administrativa Supabase no app. Manter a chave de assinatura original.
-5. Depois de uma release publicada, criar a próxima versão com a mesma chave e testar atualização instalada N → N+1, preservando sessão/dados e bloqueando instalação enquanto houver gravações pendentes.
+4. Canal 0.2.0 já publicado. Não sobrescrever seus artefatos nem mover sua tag. Não embutir token GitHub ou chave administrativa Supabase no app. Manter a chave de assinatura original.
+5. Criar a próxima versão com a mesma chave e testar atualização instalada N → N+1, preservando sessão/dados e bloqueando instalação enquanto houver gravações pendentes. Configuração do CI permanece separada da publicação manual já concluída.
 6. Android depende de SDK/NDK ainda ausentes. Não prometer APK pronto ou atualizador Android baseado no plugin desktop.
 
 ### 12/12/2026 — instalador 0.2.0 regenerado com as mudanças de interface
@@ -373,3 +374,16 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 - Antes de instalar, o app instalado já não estava em execução (encerrado durante o build, não por esta sessão). Instalador `/S`: código 0; `nandplanner.exe` instalado com data do build (20:06); registro HKCU 0.2.0. App reaberto e respondendo.
 - **Achado a investigar:** o app reaberto pediu login. A pasta do WebView (`%LOCALAPPDATA%\com.nandplanner.app\EBWebView`) foi preservada, mas `Default\Local Storage\leveldb` não tem gravações desde 09/12, embora o usuário tenha entrado no app instalado hoje. Hipótese: a sessão do Supabase (localStorage) não está sendo persistida em disco no app instalado, e o login se perde a cada reinício. Não confirmado; testar entrar, fechar pelo **Sair do app** e reabrir.
 - Teste de fumaça e `tsc` passaram antes do build. Nada publicado; sem push nesta etapa.
+
+### 12/12/2026 — canal público de atualização publicado
+
+- Autorização explícita do usuário: **Publique o canal de atualização**.
+- Publicada a release estável [nandplanner 0.2.0](https://github.com/aabobrinha/nandplanner/releases/tag/v0.2.0), marcada Latest. Tag `v0.2.0` aponta para `df8c16c624ac196c8c7466b6801769849baccccb`, já existente no remoto, incluindo as mudanças mais recentes da interface.
+- Publicação às **20:39 de Brasília**, com quatro arquivos: instalador NSIS, `.exe.sig`, `latest.json` e `checksums.txt`. Foi preparada em rascunho, conferida e depois publicada; sem executar o workflow nem cadastrar segredos.
+- Publicado o pacote regenerado de 20:06, com 4.139.656 bytes e SHA-256 `64cadbc7a19bb98cdae2676147e09bc1000bb9f46bb672dc0a4d7bc8c9fef6e4`. Não confundir com o build anterior de mesmo número, que não chegou a ser publicado.
+- Verificados criptograficamente a assinatura Ed25519 do instalador e o comentário autenticado com `version:0.2.0`, usando a chave pública configurada no app. Nenhuma chave privada foi enviada à release.
+- Endpoint que o app já consulta: `https://github.com/aabobrinha/nandplanner/releases/latest/download/latest.json`. Verificação com `fetch` sem token/cookies: manifesto HTTP 200, instalador HTTP 200, assinatura HTTP 200, manifesto idêntico ao local, assinatura correspondente e hash do pacote baixado idêntico ao original.
+- `npm run test:release`: 2 testes passaram. Não houve alteração do código frontend/Rust nesta publicação.
+- O app instalado estava fechado, portanto não foi confirmada uma nova consulta nativa pela UI nesta etapa. A versão instalada 0.2.0 deve indicar nenhuma versão mais nova, e não oferecer reinstalação do mesmo número. O teste completo N → N+1 exige uma próxima versão real.
+- A versão pública 0.1.0 não recebe automaticamente 0.2.0 porque não tinha updater. Requer instalação manual inicial.
+- A partir desta publicação, **não sobrescrever o pacote 0.2.0 nem mover sua tag**. Incrementar versão em package.json, Cargo.toml, Cargo.lock e tauri.conf.json ao preparar a próxima release; assinar com a chave original.
