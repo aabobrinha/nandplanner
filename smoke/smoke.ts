@@ -331,6 +331,63 @@ async function main() {
   await step("enquadrar imagens", () => ops.fitRect({ x: 4400, y: -100, w: 3000, h: 3200 }, 40, 1));
   check("rótulos de tag nas imagens", $$(".np-img-tag").length === 4, `${$$(".np-img-tag").length}`);
 
+  // ---- edição de imagem: recorte, fundo branco, borracha (img2 = 480×300 em 4500,1400) ----
+  const IE = await import("/src/canvas/imageEdit.ts" as string);
+  const { eraseSegment } = await import("/src/canvas/eraser.ts" as string);
+  const px = new Uint8ClampedArray([255, 255, 255, 255, 230, 230, 230, 255, 0, 0, 0, 255]);
+  IE.removeWhite(px, 0);
+  check("fundo: força 0 tira só o branco puro", px[3] === 0 && px[7] === 255 && px[11] === 255);
+  IE.removeWhite(px, 20);
+  check("fundo: força 20 tira o cinza claro e mantém o preto", px[7] === 0 && px[11] === 255);
+  // a imagem falsa tem 40 px: canvas com outra largura = ainda não pintado (-1)
+  const imgCanvas = () => document.querySelector<HTMLCanvasElement>(`[data-el-id="${ids.img2}"] canvas.np-image`);
+  const alphaAt = (fx: number, fy: number) => {
+    const c = imgCanvas();
+    if (!c || c.width !== 40) return -1;
+    return c.getContext("2d")!.getImageData(Math.floor(fx * c.width), Math.floor(fy * c.height), 1, 1).data[3];
+  };
+  const painted = async () => {
+    for (let i = 0; i < 100 && imgCanvas()?.width !== 40; i++) await wait(50);
+  };
+  await step("imagem: modo de recorte", () => {
+    B().select([ids.img2]);
+    IE.setCropping(ids.img2);
+  });
+  check("recorte mostra a imagem inteira apagada atrás", !!document.querySelector(`[data-el-id="${ids.img2}"] .np-img-ghost`));
+  await step("imagem: cortar", () => {
+    const el = B().elements[ids.img2];
+    B().mutate((d: any) => void (d[el.id] = IE.cropTo(el, el.x + 10, el.y + 10, el.x + el.w / 2, el.y + el.h + 500)));
+  });
+  {
+    const el = B().elements[ids.img2];
+    check("cortar: caixa e frações do recorte", Math.round(el.w) === 230 && Math.round(el.h) === 290 && Math.abs(el.data.crop.x - 10 / 480) < 1e-6, JSON.stringify({ w: el.w, h: el.h, crop: el.data.crop }));
+  }
+  await step("imagem: remover fundo", async () => {
+    B().updateData(ids.img2, { bgCut: 20 });
+    await painted();
+  });
+  check("fundo branco some e o quadrado preto fica", alphaAt(0.05, 0.05) === 0 && alphaAt(0.4, 0.5) === 255, `canto=${alphaAt(0.05, 0.05)} meio=${alphaAt(0.4, 0.5)}`);
+  await step("imagem: borracha", async () => {
+    B().begin();
+    const p = { x: 4500 + 0.4 * 480, y: 1400 + 0.5 * 300 };
+    const r = eraseSegment(B().elements, p, p, 40);
+    B().mutate((d: any) => {
+      for (const u of r.upserts) d[u.id] = u;
+    });
+    B().commit();
+    await wait(200);
+  });
+  check("borracha apaga o pixel na imagem", B().elements[ids.img2].data.erase?.length === 1 && alphaAt(0.4, 0.5) === 0, `erase=${JSON.stringify(B().elements[ids.img2].data.erase)} alfa=${alphaAt(0.4, 0.5)}`);
+  await step("imagem: restaurar original", () => {
+    IE.setCropping(null);
+    const el = B().elements[ids.img2];
+    B().mutate((d: any) => void (d[el.id] = IE.restoreImage(el)));
+  });
+  {
+    const el = B().elements[ids.img2];
+    check("restaurar: tamanho e edições originais", Math.round(el.w) === 480 && Math.round(el.x) === 4500 && !IE.isEdited(el), JSON.stringify({ x: el.x, w: el.w, data: el.data }));
+  }
+
   await step("menu de contexto (imagem com tag)", () => {
     B().select([ids.img0]);
     openCtxMenu(300, 300, { x: 0, y: 0 });

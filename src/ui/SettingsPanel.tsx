@@ -143,9 +143,15 @@ function SettingsBody() {
         <section className="sp-section">
           <h3>Inicialização</h3>
           <label className="np-toggle">
-            <input type="checkbox" checked={settings.autostart} onChange={(e) => toggleAutostart(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={settings.autostart}
+              disabled={import.meta.env.DEV && !settings.autostart}
+              onChange={(e) => toggleAutostart(e.target.checked)}
+            />
             Iniciar com o Windows
           </label>
+          {import.meta.env.DEV && <div className="sp-note">Só no app instalado: a versão de desenvolvimento precisa do Vite rodando.</div>}
         </section>
 
         <section className="sp-section">

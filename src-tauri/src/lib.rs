@@ -240,6 +240,14 @@ pub fn run() {
             Some(vec!["--hidden"]),
         ))
         .setup(|app| {
+            // Versão de desenvolvimento aberta pelo Windows (autostart ligado num `tauri dev`):
+            // sem o Vite ela não funciona e abre um terminal. Apaga o registro e sai.
+            #[cfg(debug_assertions)]
+            if std::env::args().any(|a| a == "--hidden") {
+                use tauri_plugin_autostart::ManagerExt;
+                let _ = app.autolaunch().disable();
+                std::process::exit(0);
+            }
             let data = app.path().app_data_dir()?;
             let assets = data.join("assets");
             std::fs::create_dir_all(&assets)?;

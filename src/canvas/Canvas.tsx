@@ -15,6 +15,7 @@ import { ElementView } from "./ElementView";
 import { ArrowLayer } from "./ArrowLayer";
 import { inkPath } from "./elements/basic";
 import { eraseSegment } from "./eraser";
+import { cropTo, setCropping, useImageCrop } from "./imageEdit";
 import { arrowGeometry, elementBounds, endpointBox, intersects, normRect, Pt, Rect, screenToWorld, unionRects, viewportWorld, worldToScreen } from "./geometry";
 import { cloneElements, expandGroups, frameChildren, pickImage, setLastPointerWorld, viewport, zoomAt } from "./ops";
 import { Guide, snapMove } from "./snap";
@@ -28,7 +29,7 @@ type Gesture =
   | { kind: "pan"; sx: number; sy: number; cx: number; cy: number }
   | { kind: "marquee"; start: Pt; cur: Pt; base: ID[] }
   | { kind: "move"; start: Pt; orig: Map<ID, CanvasElement>; moved: boolean; ids: ID[]; clientX: number; clientY: number; altCloned: boolean }
-  | { kind: "resize"; handle: Handle; box: Rect; orig: Map<ID, CanvasElement>; start: Pt; keepRatio: boolean }
+  | { kind: "resize"; handle: Handle; box: Rect; orig: Map<ID, CanvasElement>; start: Pt; keepRatio: boolean; crop?: ID }
   | { kind: "draw"; points: number[][] }
   | { kind: "erase"; last: Pt }
   | { kind: "create"; start: Pt; cur: Pt }
@@ -396,13 +397,16 @@ export function Canvas() {
       const box = unionRects(st.selection.map((id) => st.elements[id]).filter(Boolean).map((el) => elementBounds(el, st.elements)));
       if (!box) return;
       st.begin();
+      // imagem em modo de recorte: as alças cortam em vez de redimensionar
+      const crop = useImageCrop.getState().id === st.selection[0] ? st.selection[0] : undefined;
       gesture.current = {
         kind: "resize",
         handle: handleEl.dataset.handle as Handle,
         box,
         orig: new Map(st.selection.map((id) => [id, structuredClone(st.elements[id])])),
         start: w,
-        keepRatio: st.selection.some((id) => st.elements[id]?.type === "image"),
+        keepRatio: !crop && st.selection.some((id) => st.elements[id]?.type === "image"),
+        crop,
       };
       return;
     }
@@ -661,6 +665,11 @@ export function Canvas() {
         else x2 = x1 + ww;
       }
     }
+    if (g.crop) {
+      const o = g.orig.get(g.crop);
+      if (o?.type === "image") st.mutate((d) => void (d[o.id] = cropTo(o, x1, y1, x2, y2)));
+      return;
+    }
     const sx = (x2 - x1) / (box.w || 1);
     const sy = (y2 - y1) / (box.h || 1);
     const mapX = (x: number) => x1 + (x - box.x) * sx;
@@ -904,6 +913,10 @@ export function Canvas() {
         st.setEditing(el.id);
       } else if (el.type === "taskCard") useUi.getState().openTask(el.data.taskId);
       else if (el.type === "portal") useUi.getState().openBoard(el.data.targetBoardId);
+      else if (el.type === "image") {
+        st.select([el.id]);
+        setCropping(el.id);
+      }
       return;
     }
     if (st.tool === "select") {

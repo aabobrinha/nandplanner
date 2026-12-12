@@ -12,6 +12,20 @@
   content-visibility: auto;
 }
 
+/* ---- edição de imagem (recorte, fundo, borracha) ---- */
+.np-img-crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.np-img-ghost {
+  opacity: 0.3;
+}
+.np-img-wrap.is-cropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: 0;
+}
+
 /* ---- setas: alvo e âncoras ---- */
 .np-attach-hint.is-auto {
   background: transparent;

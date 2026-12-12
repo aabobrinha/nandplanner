@@ -21,7 +21,8 @@ import { AlignMode, alignSelection, distributeSelection } from "../canvas/align"
 import { fitTextBoxes } from "../canvas/textBox";
 import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../types";
 import { ColorPicker } from "./ColorPicker";
-import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, Square, Trash2 } from "lucide-react";
+import { isEdited, restoreImage, setCropping, useImageCrop } from "../canvas/imageEdit";
+import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Crop, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, RotateCcw, Square, Trash2, WandSparkles } from "lucide-react";
 import "./FloatingBar.css";
 
 const st = () => useBoard.getState();
@@ -137,6 +138,7 @@ export function FloatingBar() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [open, setOpen] = useState<string | null>(null);
+  const cropId = useImageCrop((s) => s.id);
 
   const els = selection.map((id) => elements[id]).filter(Boolean);
   const visible = els.length > 0 && !editingId;
@@ -184,6 +186,7 @@ export function FloatingBar() {
   const arrow = first("arrow");
   const frame = first("frame");
   const task = first("taskCard");
+  const image = els.length === 1 ? first("image") : undefined;
 
   const pop = (id: string, label: ReactNode, title: string, body: (close: () => void) => ReactNode, cls = "") => (
     <div className="np-fb-wrap" key={id}>
@@ -397,6 +400,47 @@ export function FloatingBar() {
     sections.push([
       color("fr-c", frame.data.color, (c) => patchType("frame", { color: c }), "Cor do frame", "fill", true),
       <button key="ft" className="np-fb-btn" title="Editar título" onClick={() => st().setEditing(frame.id)}>Título</button>,
+    ]);
+  }
+
+  // ---- imagem ----
+  if (image && !image.locked) {
+    const cut = image.data.bgCut;
+    sections.push([
+      <button
+        key="crop"
+        className={`np-fb-btn${cropId === image.id ? " is-on" : ""}`}
+        title="Cortar (arraste as alças; duplo clique na imagem também)"
+        onClick={() => setCropping(cropId === image.id ? null : image.id)}
+      >
+        <Crop size={18} />
+      </button>,
+      pop(
+        "bg",
+        <WandSparkles size={18} />,
+        "Remover fundo branco",
+        () => (
+          <div className="np-fb-bg">
+            <label className="np-toggle">
+              <input type="checkbox" checked={cut != null} onChange={(e) => patchType("image", { bgCut: e.target.checked ? 20 : undefined })} />
+              Remover fundo branco
+            </label>
+            <label className={"np-fb-bg-force" + (cut == null ? " is-off" : "")}>
+              Força
+              <input type="range" min={0} max={100} value={cut ?? 20} disabled={cut == null} onChange={(e) => patchType("image", { bgCut: Number(e.target.value) })} />
+              <span>{cut ?? 20}</span>
+            </label>
+          </div>
+        ),
+        cut != null ? "is-on" : "",
+      ),
+      ...(isEdited(image)
+        ? [
+            <button key="rst" className="np-fb-btn" title="Restaurar original (desfaz recorte, fundo e borracha)" onClick={() => st().mutate((d) => void (d[image.id] = restoreImage(image)))}>
+              <RotateCcw size={18} />
+            </button>,
+          ]
+        : []),
     ]);
   }
 

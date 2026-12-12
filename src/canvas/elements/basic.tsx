@@ -1,5 +1,5 @@
 // Elementos básicos: post-it, texto, forma, imagem, traço, frame.
-import { memo, useLayoutEffect } from "react";
+import { CSSProperties, memo, useEffect, useLayoutEffect, useRef } from "react";
 import { getStroke } from "perfect-freehand";
 import { assetUrl } from "../../lib/db";
 import { useData } from "../../store/data";
@@ -9,6 +9,7 @@ import { EditableText } from "../EditableText";
 import { useEditDraft } from "../useEditDraft";
 import { fitTextBoxes, textBoxSize, useLiveTextBox } from "../textBox";
 import { ElementOf } from "../../types";
+import { fullRect, imageBase, isEdited, paintImage, useImageCrop } from "../imageEdit";
 
 /** Preto padrão do canvas acompanha o tema (no escuro vira claro); cores escolhidas ficam como estão. */
 const AUTO_INK = new Set(["#1f1f1f", "#2b2b2b", "#252927", "#000", "#000000"]);
@@ -138,13 +139,42 @@ export const Shape = memo(function Shape({ el, editing }: { el: ElementOf<"shape
   );
 });
 
+/** Imagem com fundo removido e/ou borracha: desenhada num canvas a partir do original. */
+function PaintedImage({ el, style }: { el: ElementOf<"image">; style?: CSSProperties }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { file, bgCut, erase } = el.data;
+  useEffect(() => {
+    let alive = true;
+    imageBase(file, bgCut).then((base) => alive && base && ref.current && paintImage(ref.current, base, erase));
+    return () => {
+      alive = false;
+    };
+  }, [file, bgCut, erase]);
+  return <canvas ref={ref} className="np-image" style={style} />;
+}
+
 export const ImageEl = memo(function ImageEl({ el }: { el: ElementOf<"image"> }) {
   const allTags = useData((s) => s.settings.imageTags);
+  const cropping = useImageCrop((s) => s.id === el.id);
   const tags = (el.data.tagIds ?? []).map((id) => allTags?.find((t) => t.id === id)).filter((t) => !!t);
-  const img = <img className="np-image" src={assetUrl(el.data.file)} draggable={false} decoding="async" alt="" />;
-  if (!tags.length) return img;
+  let img = <img className="np-image" src={assetUrl(el.data.file)} draggable={false} decoding="async" alt="" />;
+  if (isEdited(el) || cropping) {
+    // a imagem inteira, posicionada atrás da janela do recorte
+    const f = fullRect(el);
+    const pos: CSSProperties = { position: "absolute", left: f.x - el.x, top: f.y - el.y, width: f.w, height: f.h };
+    const painted = el.data.bgCut != null || !!el.data.erase?.length;
+    img = (
+      <>
+        {cropping && <img className="np-image np-img-ghost" src={assetUrl(el.data.file)} style={pos} draggable={false} alt="" />}
+        <div className="np-img-crop">
+          {painted ? <PaintedImage el={el} style={pos} /> : <img className="np-image" src={assetUrl(el.data.file)} style={pos} draggable={false} decoding="async" alt="" />}
+        </div>
+      </>
+    );
+  }
+  if (!tags.length) return isEdited(el) || cropping ? <div className={"np-img-wrap" + (cropping ? " is-cropping" : "")}>{img}</div> : img;
   return (
-    <div className="np-img-wrap">
+    <div className={"np-img-wrap" + (cropping ? " is-cropping" : "")}>
       {img}
       <div className="np-img-tags">
         {tags.map((t) => (

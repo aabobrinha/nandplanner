@@ -32,7 +32,8 @@
         case "asset_save": return "saved-" + cid++ + ".png";
         case "alarms_active": return [];
         case "reminders_next": return [];
-        case "asset_read": return new ArrayBuffer(8);
+        // imagem de 40×40: fundo branco com um quadrado preto no meio (10..30)
+        case "asset_read": return await new Promise((res) => { const c = document.createElement("canvas"); c.width = c.height = 40; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 40, 40); x.fillStyle = "#000"; x.fillRect(10, 10, 20, 20); c.toBlob((b) => b.arrayBuffer().then(res), "image/png"); });
         case "plugin:event|listen": return cid++;
         default: return null;
       }

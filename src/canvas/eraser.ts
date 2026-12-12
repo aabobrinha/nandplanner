@@ -3,6 +3,7 @@
 import { makeElement } from "../store/board";
 import { CanvasElement, ID } from "../types";
 import { distToSegment, intersects, Pt } from "./geometry";
+import { eraseOnImage } from "./imageEdit";
 
 type Ink = Extract<CanvasElement, { type: "ink" }>;
 
@@ -71,6 +72,15 @@ export function eraseSegment(els: Record<ID, CanvasElement>, a: Pt, b: Pt, r: nu
     const kept = pieces.filter((p) => p.length >= 2);
     kept.forEach((p, i) => upserts.push(inkFromAbsolute(el, p, i === 0)));
     if (kept.length && kept[0]) removed.pop(); // o primeiro pedaço reaproveita o id
+  }
+  // sem traço de caneta no caminho: apaga a imagem do topo sob o cursor
+  // (itens vazados — texto, forma, frame, seta — não protegem a imagem embaixo; post-it, cartão e widget sim)
+  if (!removed.length && !upserts.length) {
+    const seeThrough = ["frame", "arrow", "ink", "text", "shape"];
+    const top = Object.values(els)
+      .filter((el) => !seeThrough.includes(el.type) && b.x >= el.x && b.x <= el.x + el.w && b.y >= el.y && b.y <= el.y + el.h)
+      .sort((p, q) => q.z - p.z)[0];
+    if (top?.type === "image" && !top.locked) upserts.push(eraseOnImage(top, a, b, r));
   }
   return { removed, upserts };
 }
