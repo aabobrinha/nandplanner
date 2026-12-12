@@ -2,6 +2,8 @@
 
 App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização pessoal. Interface em **português (pt-BR)**. Plano e fases: `../PLANO.md`.
 
+> **Par com `AGENTS.md`:** ao consultar este arquivo, leia também o `AGENTS.md` (o mesmo guia para outros agentes) e siga o que estiver lá. Ao mudar uma regra aqui, faça a mesma mudança lá.
+
 ## Comandos
 - `npx tsc --noEmit` — checagem de tipos (rode sempre ao terminar uma alteração no frontend)
 - `cd src-tauri && cargo check` — checagem do Rust (Rust em `~/.cargo/bin`)
