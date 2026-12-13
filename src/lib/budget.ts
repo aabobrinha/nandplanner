@@ -69,6 +69,24 @@ export const dayLines = (p: BudgetPeriod, date: string): BudgetLine[] =>
 
 export const line = (label = "", amount: number | null = null): BudgetLine => ({ id: uid(), label, amount });
 
+export const MAX_PERIOD_DAYS = 366;
+
+/**
+ * Novo início e/ou fim do período. Os gastos ficam nas datas deles; os dias marcados como "passou"
+ * continuam os mesmos (a contagem é a partir do início, então é recalculada).
+ */
+export function setPeriodRange(p: BudgetPeriod, start: string, end: string): BudgetPeriod | null {
+  const days = differenceInCalendarDays(parseDay(end), parseDay(start)) + 1;
+  if (days < 1 || days > MAX_PERIOD_DAYS) return null;
+  // último dia marcado como passou (data) → posição no novo período
+  let passedUntil = 0;
+  if (p.passedUntil > 0) {
+    const lastPassed = periodDate(p, p.passedUntil - 1);
+    passedUntil = Math.min(days, Math.max(0, differenceInCalendarDays(parseDay(lastPassed), parseDay(start)) + 1));
+  }
+  return { ...p, start, days, passedUntil };
+}
+
 /** Duração padrão: do dia de início até a véspera do mesmo dia no mês seguinte. */
 export const defaultDays = (start: string) => differenceInCalendarDays(addMonths(parseDay(start), 1), parseDay(start));
 

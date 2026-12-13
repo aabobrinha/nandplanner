@@ -311,6 +311,50 @@ async function main() {
     const todayCell = wk().querySelector(".np-wkb-day.is-today b")?.textContent ?? "";
     check("hoje: 20 − 5 = +15", /\+15,00/.test(todayCell), todayCell);
   }
+  // ---- gastos: início e fim exatos ----
+  {
+    const { addDays } = await import("/node_modules/date-fns/index.js" as string).catch(() => ({ addDays: null as any }));
+    const plus = (d: string, n: number) => toDay(addDays ? addDays(new Date(d + "T12:00"), n) : new Date(new Date(d + "T12:00").getTime() + n * 864e5));
+    const bel = () => document.querySelector(`[data-el-id="${ids.budget}"]`) as HTMLElement;
+    const period = () => B().elements[ids.budget].data.periods[0];
+    const dateInputs = () => [...bel().querySelectorAll<HTMLInputElement>('input[type="date"]')];
+    await step("gastos: marcar 3 dias como passou", () => {
+      B().updateData(ids.budget, { periods: [{ ...period(), passedUntil: 3 }] });
+    });
+    await step("gastos: escolher o fim", async () => {
+      ops.focusElement(ids.budget);
+      B().select([]);
+      await frames(2);
+      const [, end] = dateInputs();
+      if (!end) throw new Error("campo Fim não achado (" + dateInputs().length + " campos de data)");
+      typeInto(end, plus(monday, 9));
+      await frames(2);
+    });
+    check("fim exato → 10 dias", period().days === 10 && period().start === monday, `${period().start} +${period().days}`);
+    await step("gastos: mudar o início mantém o fim", async () => {
+      const [start] = dateInputs();
+      typeInto(start, plus(monday, 1));
+      await frames(2);
+    });
+    check("início novo, mesmo fim", period().start === plus(monday, 1) && period().days === 9, `${period().start} +${period().days}`);
+    check("dias marcados como passou continuam os mesmos", period().passedUntil === 2, String(period().passedUntil));
+    check("gasto continua na data dele", !!period().entries[today]);
+    await step("gastos: fim antes do início é recusado", async () => {
+      const [, end] = dateInputs();
+      typeInto(end, plus(monday, -5));
+      await frames(2);
+    });
+    check("período não mudou e aviso aparece", period().days === 9 && !!bel().querySelector(".np-bd-range-hint.is-error"));
+  }
+
+  if (location.search.includes("stop=budget")) {
+    const r = document.querySelector(`[data-el-id="${ids.budget}"] .np-bd-range-hint`)!.closest("section")!;
+    r.scrollIntoView();
+    const b = B().elements[ids.budget];
+    ops.fitRect({ x: b.x + b.w * 0.7, y: b.y, w: b.w * 0.3, h: b.h * 0.45 }, 20, 3);
+    out.style.display = "none";
+    return;
+  }
   if (location.search.includes("stop=planner")) {
     D().upsertEvent({ title: "ideia: ligar pro João", date: today, allDay: true, note: true, plannerOrder: 1e6 });
     ops.focusElement(ids.weekly);

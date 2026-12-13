@@ -526,3 +526,13 @@
 .np-bd-stat-bar i.is-bad {
   background: var(--danger);
 }
+/* duração do período, abaixo de início/fim */
+.np-bd-range-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  text-align: right;
+}
+.np-bd-range-hint.is-error {
+  color: var(--danger);
+}

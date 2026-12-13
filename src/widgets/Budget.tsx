@@ -7,7 +7,7 @@ import { addDays } from "date-fns";
 import { Check, ChevronLeft, ChevronRight, History, Plus, Trash2, X } from "lucide-react";
 import { useBoard } from "../store/board";
 import { fmt, parseDay, today, toDay, useToday, weekStart } from "../lib/dates";
-import { BudgetDay, computePeriod, dayLines, defaultDays, line, money, newPeriod, parseMoney, periodEnd, periodLabel } from "../lib/budget";
+import { BudgetDay, computePeriod, dayLines, line, MAX_PERIOD_DAYS, money, newPeriod, parseMoney, periodEnd, periodLabel, setPeriodRange } from "../lib/budget";
 import type { BudgetLine, BudgetPeriod, ElementOf } from "../types";
 import type { ElementProps } from "../canvas/ElementView";
 
@@ -172,6 +172,35 @@ function Row({ label, value, tone, strong }: { label: string; value: number; ton
 }
 
 /** Dias no verde/vermelho (só os que já passaram) e a média de cada lado. */
+/** Início e fim do período (datas exatas). Mudar o início mantém o fim; o fim não pode vir antes do início. */
+function RangeFields({ period, onChange }: { period: BudgetPeriod; onChange: (p: BudgetPeriod) => void }) {
+  const end = periodEnd(period);
+  const [error, setError] = useState<string | null>(null);
+  const apply = (start: string, endDay: string) => {
+    if (!start || !endDay) return;
+    const next = setPeriodRange(period, start, endDay);
+    if (!next) {
+      setError(endDay < start ? "O fim precisa ser no início ou depois dele." : `O período pode ter no máximo ${MAX_PERIOD_DAYS} dias.`);
+      return;
+    }
+    setError(null);
+    onChange(next);
+  };
+  return (
+    <>
+      <div className="np-bd-field">
+        <span>Início</span>
+        <input type="date" value={period.start} max={end} onChange={(e) => apply(e.target.value, end)} onKeyDown={(e) => e.stopPropagation()} />
+      </div>
+      <div className="np-bd-field">
+        <span>Fim</span>
+        <input type="date" value={end} min={period.start} onChange={(e) => apply(period.start, e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+      </div>
+      <div className={`np-bd-range-hint${error ? " is-error" : ""}`}>{error ?? `${period.days} ${period.days === 1 ? "dia" : "dias"} · ${periodLabel(period)}`}</div>
+    </>
+  );
+}
+
 function DayStats({ days }: { days: BudgetDay[] }) {
   const passed = days.filter((d) => d.passed);
   const green = passed.filter((d) => d.left >= -0.004);
@@ -231,29 +260,7 @@ function Panel({ el, period, s }: { el: BudgetEl; period: BudgetPeriod; s: Retur
       </div>
       <section>
         <h4>Período</h4>
-        <div className="np-bd-field">
-          <span>Início</span>
-          <input
-            type="date"
-            value={period.start}
-            onChange={(e) => e.target.value && set({ start: e.target.value, days: defaultDays(e.target.value) })}
-            onKeyDown={(e) => e.stopPropagation()}
-          />
-        </div>
-        <div className="np-bd-field">
-          <span>Dias</span>
-          <input
-            type="number"
-            min={1}
-            max={62}
-            value={period.days}
-            onChange={(e) => {
-              const v = Math.round(Number(e.target.value));
-              if (v >= 1 && v <= 62) set({ days: v, passedUntil: Math.min(period.passedUntil, v) });
-            }}
-            onKeyDown={(e) => e.stopPropagation()}
-          />
-        </div>
+        <RangeFields period={period} onChange={(p) => patchPeriod(el.id, period.id, () => p)} />
       </section>
       <section>
         <h4>Budget</h4>
