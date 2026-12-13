@@ -347,6 +347,69 @@ async function main() {
     check("período não mudou e aviso aparece", period().days === 9 && !!bel().querySelector(".np-bd-range-hint.is-error"));
   }
 
+  {
+    const tel = () => document.querySelector(`[data-el-id="${ids.table}"]`) as HTMLElement;
+    const tdata = () => B().elements[ids.table].data as { rows: string[][]; colWidths: number[] };
+    const cell = (r: number, c: number) => tel().querySelector(`[data-tbl="${ids.table}:${r}:${c}"]`)!.parentElement as HTMLElement;
+    const menuBtn = (label: string) =>
+      [...tel().querySelectorAll<HTMLButtonElement>(".np-tbl-menu button")].find((b) => b.textContent!.includes(label));
+    const rightClick = async (r: number, c: number) => {
+      const el = cell(r, c);
+      const b = el.getBoundingClientRect();
+      el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left + 5, clientY: b.top + 5 }));
+      await frames(2);
+    };
+    await step("tabela: 4 linhas x 3 colunas", async () => {
+      B().updateData(ids.table, { rows: [["h1", "h2", "h3"], ["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]], colWidths: [1, 1, 1] });
+      ops.focusElement(ids.table);
+      B().select([]);
+      await frames(2);
+    });
+    await step("tabela: botão direito na linha 2 → menu", () => rightClick(2, 1));
+    check("menu da tabela abre com excluir linha/coluna", !!menuBtn("Excluir esta linha") && !!menuBtn("Excluir esta coluna"));
+    check("menu do quadro não abriu junto", !useCtxMenu.getState().menu);
+    await step("tabela: excluir esta linha", async () => {
+      menuBtn("Excluir esta linha")!.click();
+      await frames(2);
+    });
+    check("linha do meio excluída", JSON.stringify(tdata().rows.map((r) => r[0])) === '["h1","a","g"]', JSON.stringify(tdata().rows));
+    check("menu fecha depois", !tel().querySelector(".np-tbl-menu"));
+    await step("tabela: excluir a coluna do meio", async () => {
+      await rightClick(1, 1);
+      menuBtn("Excluir esta coluna")!.click();
+      await frames(2);
+    });
+    check("coluna do meio excluída", JSON.stringify(tdata().rows) === '[["h1","h3"],["a","c"],["g","i"]]' && tdata().colWidths.length === 2, JSON.stringify(tdata().rows));
+    await step("tabela: inserir linha acima e coluna à esquerda", async () => {
+      await rightClick(1, 0);
+      menuBtn("Inserir linha acima")!.click();
+      await frames(2);
+      await rightClick(0, 1);
+      menuBtn("Inserir coluna à esquerda")!.click();
+      await frames(2);
+    });
+    check("inseriu nos lugares certos", JSON.stringify(tdata().rows) === '[["h1","","h3"],["","",""],["a","","c"],["g","","i"]]', JSON.stringify(tdata().rows));
+    await step("tabela: barra exclui a linha da célula focada", async () => {
+      (tel().querySelector(`[data-tbl="${ids.table}:1:0"]`) as HTMLTextAreaElement).focus();
+      await frames(2);
+      const del = [...tel().querySelectorAll<HTMLButtonElement>(".np-tbl-tools .np-tbl-del")][0];
+      del.click();
+      await frames(2);
+    });
+    check("barra excluiu a linha vazia", tdata().rows.length === 3 && tdata().rows[1][0] === "a", JSON.stringify(tdata().rows));
+  }
+
+  if (location.search.includes("stop=table")) {
+    await (async () => {
+      const el = document.querySelector(`[data-tbl="${ids.table}:1:1"]`)!.parentElement as HTMLElement;
+      const b = el.getBoundingClientRect();
+      el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left + 20, clientY: b.top + 10 }));
+      await frames(2);
+      (document.querySelectorAll(".np-tbl-menu button")[4] as HTMLElement).dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    })();
+    out.style.display = "none";
+    return;
+  }
   if (location.search.includes("stop=budget")) {
     const r = document.querySelector(`[data-el-id="${ids.budget}"] .np-bd-range-hint`)!.closest("section")!;
     r.scrollIntoView();

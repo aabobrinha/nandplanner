@@ -2,7 +2,7 @@
 // A barra de cima arrasta o elemento; as células são editadas direto com um clique.
 import "./Table.css";
 import { memo, useEffect, useRef, useState } from "react";
-import { Eraser, Minus, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, Eraser, Plus, Trash2 } from "lucide-react";
 import { useBoard } from "../store/board";
 import { STICKY_COLORS } from "../ui/Toolbar";
 import type { ElementProps } from "../canvas/ElementView";
@@ -62,6 +62,9 @@ function deleteCol(d: TableData, at: number): Partial<TableData> {
   };
 }
 
+type Menu = { r: number; c: number; x: number; y: number };
+type Mark = { kind: "row" | "col"; i: number } | null;
+
 function CellInput({ elId, r, c, value, onFocus }: { elId: string; r: number; c: number; value: string; onFocus: () => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const save = (text: string) => {
@@ -115,19 +118,45 @@ function CellInput({ elId, r, c, value, onFocus }: { elId: string; r: number; c:
 export const Table = memo(function Table({ el, selected, zoom }: ElementProps<TableEl>) {
   const { rows, colWidths, cellColors } = el.data;
   const [cur, setCur] = useState<Cell | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [mark, setMark] = useState<Mark>(null); // linha/coluna destacada (o que o botão vai excluir)
   const rootRef = useRef<HTMLDivElement>(null);
 
   // a célula atual some quando o foco sai da tabela (e a barra de ferramentas some junto)
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setCur(null);
+      const t = e.target as HTMLElement;
+      if (!t.closest?.(".np-tbl-menu")) setMenu(null);
+      if (!rootRef.current?.contains(t)) setCur(null);
     };
     window.addEventListener("pointerdown", onDown, true);
     return () => window.removeEventListener("pointerdown", onDown, true);
   }, []);
   useEffect(() => {
     if (cur && (cur.r >= rows.length || cur.c >= colWidths.length)) setCur(null);
+    setMark(null);
   }, [cur, rows.length, colWidths.length]);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu]);
+
+  const openMenu = (e: React.MouseEvent, r: number, c: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const box = rootRef.current?.getBoundingClientRect();
+    if (!box) return;
+    // o elemento é escalado pelo zoom: posição em px do quadro
+    setMenu({ r, c, x: (e.clientX - box.left) / zoom, y: (e.clientY - box.top) / zoom });
+    setCur({ r, c });
+  };
+  const runMenu = (fn: (d: TableData) => Partial<TableData>) => {
+    patch(el.id, fn);
+    setMenu(null);
+    setMark(null);
+  };
 
   // colunas: larguras proporcionais à largura do elemento
   const total = colWidths.reduce((a, b) => a + b, 0) || 1;
@@ -188,11 +217,25 @@ export const Table = memo(function Table({ el, selected, zoom }: ElementProps<Ta
             {cur && (
               <>
                 <span className="np-tbl-sep" />
-                <button title="Excluir a linha da célula" disabled={rows.length <= 1} onClick={() => act((d) => deleteRow(d, cur.r))}>
-                  <Minus size={13} /> linha
+                <button
+                  className="np-tbl-del"
+                  title="Excluir a linha da célula selecionada (destacada). Clique com o botão direito numa célula para mais opções."
+                  disabled={rows.length <= 1}
+                  onPointerEnter={() => setMark({ kind: "row", i: cur.r })}
+                  onPointerLeave={() => setMark(null)}
+                  onClick={() => act((d) => deleteRow(d, cur.r))}
+                >
+                  <Trash2 size={13} /> linha
                 </button>
-                <button title="Excluir a coluna da célula" disabled={colWidths.length <= 1} onClick={() => act((d) => deleteCol(d, cur.c))}>
-                  <Minus size={13} /> coluna
+                <button
+                  className="np-tbl-del"
+                  title="Excluir a coluna da célula selecionada (destacada). Clique com o botão direito numa célula para mais opções."
+                  disabled={colWidths.length <= 1}
+                  onPointerEnter={() => setMark({ kind: "col", i: cur.c })}
+                  onPointerLeave={() => setMark(null)}
+                  onClick={() => act((d) => deleteCol(d, cur.c))}
+                >
+                  <Trash2 size={13} /> coluna
                 </button>
                 <span className="np-tbl-sep" />
                 {STICKY_COLORS.map((c) => (
@@ -212,11 +255,14 @@ export const Table = memo(function Table({ el, selected, zoom }: ElementProps<Ta
             row.map((v, c) => {
               const bg = cellColors?.[`${r}:${c}`];
               const isCur = cur?.r === r && cur?.c === c;
+              const marked = mark && (mark.kind === "row" ? mark.i === r : mark.i === c);
               return (
                 <div
                   key={`${r}:${c}`}
-                  className={`np-tbl-cell${r === 0 ? " is-head" : ""}${c === row.length - 1 ? " is-last" : ""}${isCur ? " is-cur" : ""}${bg ? " has-color" : ""}`}
+                  className={`np-tbl-cell${r === 0 ? " is-head" : ""}${c === row.length - 1 ? " is-last" : ""}${isCur ? " is-cur" : ""}${bg ? " has-color" : ""}${marked ? " is-marked" : ""}`}
                   style={bg ? { background: bg } : undefined}
+                  data-interactive
+                  onContextMenu={(e) => openMenu(e, r, c)}
                 >
                   <CellInput elId={el.id} r={r} c={c} value={v} onFocus={() => setCur({ r, c })} />
                 </div>
@@ -229,6 +275,54 @@ export const Table = memo(function Table({ el, selected, zoom }: ElementProps<Ta
           })}
         </div>
       </div>
+      {menu && (
+        <div
+          className="np-tbl-menu"
+          data-interactive
+          style={{ left: menu.x, top: menu.y, transform: `scale(${1 / zoom})` }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          onPointerLeave={() => setMark(null)}
+        >
+          <button onClick={() => runMenu((d) => insertRow(d, menu.r))}>
+            <ArrowUpToLine size={14} /> Inserir linha acima
+          </button>
+          <button onClick={() => runMenu((d) => insertRow(d, menu.r + 1))}>
+            <ArrowDownToLine size={14} /> Inserir linha abaixo
+          </button>
+          <button onClick={() => runMenu((d) => insertCol(d, menu.c))}>
+            <ArrowLeftToLine size={14} /> Inserir coluna à esquerda
+          </button>
+          <button onClick={() => runMenu((d) => insertCol(d, menu.c + 1))}>
+            <ArrowRightToLine size={14} /> Inserir coluna à direita
+          </button>
+          <div className="np-tbl-menu-sep" />
+          <button
+            className="danger"
+            disabled={rows.length <= 1}
+            onPointerEnter={() => setMark({ kind: "row", i: menu.r })}
+            onPointerLeave={() => setMark(null)}
+            onClick={() => runMenu((d) => deleteRow(d, menu.r))}
+          >
+            <Trash2 size={14} /> Excluir esta linha
+          </button>
+          <button
+            className="danger"
+            disabled={colWidths.length <= 1}
+            onPointerEnter={() => setMark({ kind: "col", i: menu.c })}
+            onPointerLeave={() => setMark(null)}
+            onClick={() => runMenu((d) => deleteCol(d, menu.c))}
+          >
+            <Trash2 size={14} /> Excluir esta coluna
+          </button>
+        </div>
+      )}
     </div>
   );
 });

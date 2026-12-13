@@ -95,7 +95,7 @@ export function HelpPanel() {
               linha), cima/baixo deixam a caixa mais alta (nunca menor que o texto), os cantos mudam o tamanho da fonte. O tamanho também pode ser digitado na barra. Texto vazio some.
             </li>
             <li>Cole um link do YouTube no quadro para criar um cartão de vídeo.</li>
-            <li>Tabela: Tab e Enter andam entre células; Enter na última linha cria outra.</li>
+            <li>Tabela: Tab e Enter andam entre células; Enter na última linha cria outra. Clique com o botão direito numa célula para inserir ou excluir aquela linha/coluna (o que vai sumir fica em vermelho).</li>
             <li>Fechar a janela deixa o app na bandeja; os alarmes continuam funcionando.</li>
           </ul>
         </div>
