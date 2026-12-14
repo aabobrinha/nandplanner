@@ -16,24 +16,58 @@ static QUITTING: AtomicBool = AtomicBool::new(false);
 
 // ---------- banco de dados ----------
 
-#[tauri::command]
-fn db_list(db: State<Db>, table: String, parent: Option<String>) -> Result<Vec<Value>, String> {
-    db.list(&table, parent.as_deref())
+async fn blocking<T: Send + 'static>(job: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(job).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn db_put(db: State<Db>, table: String, rows: Vec<Value>) -> Result<(), String> {
-    db.put(&table, &rows)
+async fn cloud_session(app: AppHandle, url: String, key: String, token: Option<String>) -> Result<Option<String>, String> {
+    blocking(move || {
+        let user = app.state::<Db>().configure(url, key, token)?;
+        if user.is_none() {
+            app.state::<Alarms>().0.lock().unwrap().clear();
+            scheduler::after_alarm_removed(&app);
+        }
+        Ok(user)
+    }).await
 }
 
 #[tauri::command]
-fn db_delete(db: State<Db>, table: String, ids: Vec<String>) -> Result<(), String> {
-    db.delete(&table, &ids)
+fn cloud_invalidate(db: State<Db>) { db.clear_cache(); }
+
+#[tauri::command]
+async fn legacy_count(app: AppHandle) -> Result<usize, String> {
+    blocking(move || Ok(db::legacy_rows(&app.state::<AssetsDir>().0)?.len())).await
 }
 
 #[tauri::command]
-fn db_delete_by_parent(db: State<Db>, table: String, parent: String) -> Result<(), String> {
-    db.delete_by_parent(&table, &parent)
+async fn legacy_import(app: AppHandle) -> Result<usize, String> {
+    blocking(move || app.state::<Db>().import_legacy(&app.state::<AssetsDir>().0)).await
+}
+
+#[tauri::command]
+async fn db_list(app: AppHandle, table: String, parent: Option<String>) -> Result<Vec<Value>, String> {
+    blocking(move || {
+        let db = app.state::<Db>();
+        let rows = db.list_fresh(&table, parent.as_deref())?;
+        db.hydrate(&app.state::<AssetsDir>().0, &rows)?;
+        Ok(rows)
+    }).await
+}
+
+#[tauri::command]
+async fn db_put(app: AppHandle, table: String, rows: Vec<Value>) -> Result<(), String> {
+    blocking(move || app.state::<Db>().put(&table, &rows)).await
+}
+
+#[tauri::command]
+async fn db_delete(app: AppHandle, table: String, ids: Vec<String>) -> Result<(), String> {
+    blocking(move || app.state::<Db>().delete(&table, &ids)).await
+}
+
+#[tauri::command]
+async fn db_delete_by_parent(app: AppHandle, table: String, parent: String) -> Result<(), String> {
+    blocking(move || app.state::<Db>().delete_by_parent(&table, &parent)).await
 }
 
 // ---------- arquivos (imagens, sons) ----------
@@ -47,7 +81,7 @@ const MAX_ASSET: usize = 50 * 1024 * 1024;
 
 /// Salva bytes crus enviados pelo frontend. Header `x-ext` com a extensão.
 #[tauri::command]
-fn asset_save(dir: State<AssetsDir>, request: tauri::ipc::Request) -> Result<String, String> {
+async fn asset_save(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("esperado corpo binário".into());
     };
@@ -60,13 +94,19 @@ fn asset_save(dir: State<AssetsDir>, request: tauri::ipc::Request) -> Result<Str
         .and_then(|v| v.to_str().ok())
         .unwrap_or("bin");
     let name = format!("{}.{}", uuid::Uuid::new_v4(), safe_ext(ext));
-    std::fs::write(dir.0.join(&name), bytes).map_err(|e| e.to_string())?;
-    Ok(name)
+    let bytes = bytes.clone();
+    blocking(move || {
+        let db = app.state::<Db>();
+        db.upload(&name, &bytes)?;
+        std::fs::write(db.cache_dir(&app.state::<AssetsDir>().0)?.join(&name), bytes).map_err(|e| e.to_string())?;
+        Ok(name)
+    }).await
 }
 
 /// Copia um arquivo do disco para a pasta de assets (sons importados, arquivos soltos no quadro).
 #[tauri::command]
-fn asset_import(dir: State<AssetsDir>, path: String) -> Result<String, String> {
+async fn asset_import(app: AppHandle, path: String) -> Result<String, String> {
+    blocking(move || {
     let src = std::path::Path::new(&path);
     let meta = std::fs::metadata(src).map_err(|e| e.to_string())?;
     if meta.len() as usize > MAX_ASSET {
@@ -74,40 +114,44 @@ fn asset_import(dir: State<AssetsDir>, path: String) -> Result<String, String> {
     }
     let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("bin");
     let name = format!("{}.{}", uuid::Uuid::new_v4(), safe_ext(ext));
-    std::fs::copy(src, dir.0.join(&name)).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(src).map_err(|e| e.to_string())?;
+    let db = app.state::<Db>();
+    db.upload(&name, &bytes)?;
+    std::fs::write(db.cache_dir(&app.state::<AssetsDir>().0)?.join(&name), bytes).map_err(|e| e.to_string())?;
     Ok(name)
+    }).await
 }
 
 #[tauri::command]
-fn asset_delete(dir: State<AssetsDir>, name: String) -> Result<(), String> {
-    if name.contains(['/', '\\']) || name.contains("..") {
-        return Err("nome inválido".into());
-    }
-    let _ = std::fs::remove_file(dir.0.join(name));
-    Ok(())
+async fn asset_delete(app: AppHandle, name: String) -> Result<(), String> {
+    blocking(move || app.state::<Db>().delete_asset(&app.state::<AssetsDir>().0, &name)).await
 }
 
 /// Bytes de um arquivo de assets (ex.: copiar uma imagem do quadro para a área de transferência).
 #[tauri::command]
-fn asset_read(dir: State<AssetsDir>, name: String) -> Result<tauri::ipc::Response, String> {
-    if name.contains(['/', '\\']) || name.contains("..") {
-        return Err("nome inválido".into());
-    }
-    let bytes = std::fs::read(dir.0.join(&name)).map_err(|e| e.to_string())?;
+async fn asset_read(app: AppHandle, name: String) -> Result<tauri::ipc::Response, String> {
+    blocking(move || {
+    let path = app.state::<Db>().asset(&app.state::<AssetsDir>().0, &name)?;
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     Ok(tauri::ipc::Response::new(bytes))
+    }).await
 }
 
 #[tauri::command]
-fn assets_dir(dir: State<AssetsDir>) -> String {
-    dir.0.to_string_lossy().to_string()
+async fn assets_dir(app: AppHandle) -> Result<String, String> {
+    blocking(move || Ok(app.state::<Db>().cache_dir(&app.state::<AssetsDir>().0)?.to_string_lossy().into())).await
 }
 
 // ---------- som ----------
 
 #[tauri::command]
-fn sound_preview(db: State<Db>, dir: State<AssetsDir>, audio: State<Audio>, file: Option<String>) {
-    let path = file.map(|f| dir.0.join(f)).filter(|p| p.exists());
-    let _ = audio.0.send(AudioCmd::Play { path, looped: false, max_secs: 15, volume: scheduler::volume(&db) });
+async fn sound_preview(app: AppHandle, file: Option<String>) -> Result<(), String> {
+    blocking(move || {
+        let db = app.state::<Db>();
+        let path = file.map(|f| db.asset(&app.state::<AssetsDir>().0, &f)).transpose()?;
+        let _ = app.state::<Audio>().0.send(AudioCmd::Play { path, looped: false, max_secs: 15, volume: scheduler::volume(&db) });
+        Ok(())
+    }).await
 }
 
 #[tauri::command]
@@ -135,23 +179,23 @@ fn alarm_dismiss_all(app: AppHandle) {
 }
 
 #[tauri::command]
-fn alarm_snooze(app: AppHandle, db: State<Db>, reminder_id: String, minutes: i64) -> Result<(), String> {
-    if let Some(mut rem) = db.get("reminders", &reminder_id)? {
-        let until = Local::now().naive_local() + Duration::minutes(minutes.max(1));
-        if let Some(o) = rem.as_object_mut() {
-            o.insert("snoozedUntil".into(), Value::String(until.format(FMT).to_string()));
-        }
-        db.put("reminders", &[rem])?;
-        let _ = app.emit("data-changed", "reminders");
-    }
+async fn alarm_snooze(app: AppHandle, reminder_id: String, minutes: i64) -> Result<(), String> {
+    blocking(move || {
+    let db = app.state::<Db>();
+    let until = Local::now().naive_local() + Duration::minutes(minutes.clamp(1, 525600));
+    db.snooze_reminder(&reminder_id, &until.format(FMT).to_string())?;
+    let _ = app.emit("data-changed", "reminders");
     app.state::<Alarms>().0.lock().unwrap().retain(|a| a.reminder_id != reminder_id);
     scheduler::after_alarm_removed(&app);
     Ok(())
+    }).await
 }
 
 /// Próximo disparo de cada lembrete (id -> "YYYY-MM-DDTHH:MM"), para a interface.
 #[tauri::command]
-fn reminders_next(db: State<Db>) -> Result<serde_json::Map<String, Value>, String> {
+async fn reminders_next(app: AppHandle) -> Result<serde_json::Map<String, Value>, String> {
+    blocking(move || {
+    let db = app.state::<Db>();
     let now = Local::now().naive_local();
     let mut out = serde_json::Map::new();
     for r in db.list("reminders", None)? {
@@ -160,18 +204,21 @@ fn reminders_next(db: State<Db>) -> Result<serde_json::Map<String, Value>, Strin
         out.insert(id, next.map(Value::String).unwrap_or(Value::Null));
     }
     Ok(out)
+    }).await
 }
 
 /// Testa um lembrete (como se disparasse agora), sem alterar dados.
 #[tauri::command]
-fn alarm_test(app: AppHandle, db: State<Db>, title: String, fullscreen: bool, sound: bool, notify: bool, sound_id: Option<String>) {
+async fn alarm_test(app: AppHandle, title: String, fullscreen: bool, sound: bool, notify: bool, sound_id: Option<String>) -> Result<(), String> {
+    blocking(move || {
+    let db = app.state::<Db>();
     if notify {
         scheduler::notify(&app, &title, "Teste de lembrete", Value::Null, sound);
     }
     if sound {
         let path = sound_id
             .and_then(|id| db.get("sounds", &id).ok().flatten())
-            .and_then(|s| s.get("file").and_then(|f| f.as_str()).map(|f| app.state::<AssetsDir>().0.join(f)))
+            .and_then(|s| s.get("file").and_then(|f| f.as_str()).and_then(|f| db.asset(&app.state::<AssetsDir>().0, f).ok()))
             .filter(|p| p.exists());
         let _ = app.state::<Audio>().0.send(AudioCmd::Play { path, looped: false, max_secs: 10, volume: scheduler::volume(&db) });
     }
@@ -195,6 +242,8 @@ fn alarm_test(app: AppHandle, db: State<Db>, title: String, fullscreen: bool, so
         scheduler::show_alarm_window(&app);
         scheduler::emit_alarms(&app);
     }
+    Ok(())
+    }).await
 }
 
 // ---------- janelas ----------
@@ -240,12 +289,24 @@ pub fn run() {
             Some(vec!["--hidden"]),
         ))
         .setup(|app| {
+            #[cfg(desktop)]
+            {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.handle().plugin(tauri_plugin_process::init())?;
+            }
+            // Versão de desenvolvimento aberta pelo Windows (autostart ligado num `tauri dev`):
+            // sem o Vite ela não funciona e abre um terminal. Apaga o registro e sai.
+            #[cfg(debug_assertions)]
+            if std::env::args().any(|a| a == "--hidden") {
+                use tauri_plugin_autostart::ManagerExt;
+                let _ = app.autolaunch().disable();
+                std::process::exit(0);
+            }
             let data = app.path().app_data_dir()?;
-            let assets = data.join("assets");
-            std::fs::create_dir_all(&assets)?;
-            let db = Db::open(&data.join("nandplanner.db")).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(&data)?;
+            let db = Db::new().map_err(|e| e.to_string())?;
             app.manage(db);
-            app.manage(AssetsDir(assets));
+            app.manage(AssetsDir(data));
             app.manage(audio::spawn());
             app.manage(Alarms::default());
             #[cfg(windows)]
@@ -270,8 +331,8 @@ pub fn run() {
                         scheduler::after_alarm_removed(app);
                     }
                     "quit" => {
-                        QUITTING.store(true, Ordering::SeqCst);
-                        app.exit(0);
+                        show_main(app);
+                        let _ = app.emit_to("main", "quit-requested", ());
                     }
                     _ => {}
                 })
@@ -301,6 +362,10 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_session,
+            cloud_invalidate,
+            legacy_count,
+            legacy_import,
             db_list,
             db_put,
             db_delete,

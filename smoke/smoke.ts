@@ -112,6 +112,7 @@ async function main() {
       if (!inp) throw new Error("campo de tamanho não achado");
       inp.focus();
       typeInto(inp, "300");
+      await frames(1); // onChange precisa renderizar o rascunho antes do blur.
       inp.blur();
       await frames(2);
     });
@@ -278,6 +279,7 @@ async function main() {
     await frames(2);
     const ta = wk().querySelector<HTMLTextAreaElement>(".np-wk-note-edit");
     if (!ta) throw new Error("edição não abriu");
+    ta.focus();
     typeInto(ta, "fazer receita Y");
     await frames(1);
     ta.blur();
@@ -438,6 +440,63 @@ async function main() {
   await step("enquadrar imagens", () => ops.fitRect({ x: 4400, y: -100, w: 3000, h: 3200 }, 40, 1));
   check("rótulos de tag nas imagens", $$(".np-img-tag").length === 4, `${$$(".np-img-tag").length}`);
 
+  // ---- edição de imagem: recorte, fundo branco, borracha (img2 = 480×300 em 4500,1400) ----
+  const IE = await import("/src/canvas/imageEdit.ts" as string);
+  const { eraseSegment } = await import("/src/canvas/eraser.ts" as string);
+  const px = new Uint8ClampedArray([255, 255, 255, 255, 230, 230, 230, 255, 0, 0, 0, 255]);
+  IE.removeWhite(px, 0);
+  check("fundo: força 0 tira só o branco puro", px[3] === 0 && px[7] === 255 && px[11] === 255);
+  IE.removeWhite(px, 20);
+  check("fundo: força 20 tira o cinza claro e mantém o preto", px[7] === 0 && px[11] === 255);
+  // a imagem falsa tem 40 px: canvas com outra largura = ainda não pintado (-1)
+  const imgCanvas = () => document.querySelector<HTMLCanvasElement>(`[data-el-id="${ids.img2}"] canvas.np-image`);
+  const alphaAt = (fx: number, fy: number) => {
+    const c = imgCanvas();
+    if (!c || c.width !== 40) return -1;
+    return c.getContext("2d")!.getImageData(Math.floor(fx * c.width), Math.floor(fy * c.height), 1, 1).data[3];
+  };
+  const painted = async () => {
+    for (let i = 0; i < 100 && imgCanvas()?.width !== 40; i++) await wait(50);
+  };
+  await step("imagem: modo de recorte", () => {
+    B().select([ids.img2]);
+    IE.setCropping(ids.img2);
+  });
+  check("recorte mostra a imagem inteira apagada atrás", !!document.querySelector(`[data-el-id="${ids.img2}"] .np-img-ghost`));
+  await step("imagem: cortar", () => {
+    const el = B().elements[ids.img2];
+    B().mutate((d: any) => void (d[el.id] = IE.cropTo(el, el.x + 10, el.y + 10, el.x + el.w / 2, el.y + el.h + 500)));
+  });
+  {
+    const el = B().elements[ids.img2];
+    check("cortar: caixa e frações do recorte", Math.round(el.w) === 230 && Math.round(el.h) === 290 && Math.abs(el.data.crop.x - 10 / 480) < 1e-6, JSON.stringify({ w: el.w, h: el.h, crop: el.data.crop }));
+  }
+  await step("imagem: remover fundo", async () => {
+    B().updateData(ids.img2, { bgCut: 20 });
+    await painted();
+  });
+  check("fundo branco some e o quadrado preto fica", alphaAt(0.05, 0.05) === 0 && alphaAt(0.4, 0.5) === 255, `canto=${alphaAt(0.05, 0.05)} meio=${alphaAt(0.4, 0.5)}`);
+  await step("imagem: borracha", async () => {
+    B().begin();
+    const p = { x: 4500 + 0.4 * 480, y: 1400 + 0.5 * 300 };
+    const r = eraseSegment(B().elements, p, p, 40);
+    B().mutate((d: any) => {
+      for (const u of r.upserts) d[u.id] = u;
+    });
+    B().commit();
+    await wait(200);
+  });
+  check("borracha apaga o pixel na imagem", B().elements[ids.img2].data.erase?.length === 1 && alphaAt(0.4, 0.5) === 0, `erase=${JSON.stringify(B().elements[ids.img2].data.erase)} alfa=${alphaAt(0.4, 0.5)}`);
+  await step("imagem: restaurar original", () => {
+    IE.setCropping(null);
+    const el = B().elements[ids.img2];
+    B().mutate((d: any) => void (d[el.id] = IE.restoreImage(el)));
+  });
+  {
+    const el = B().elements[ids.img2];
+    check("restaurar: tamanho e edições originais", Math.round(el.w) === 480 && Math.round(el.x) === 4500 && !IE.isEdited(el), JSON.stringify({ x: el.x, w: el.w, data: el.data }));
+  }
+
   await step("menu de contexto (imagem com tag)", () => {
     B().select([ids.img0]);
     openCtxMenu(300, 300, { x: 0, y: 0 });
@@ -562,6 +621,30 @@ async function main() {
     await step("painel " + p, () => useUi.getState().setPanel(p));
     await step("fechar painel " + p, () => useUi.getState().setPanel(null));
   }
+  {
+    const { confirmDialog } = await import("/src/ui/ConfirmDialog.tsx" as string);
+    let r1: unknown = "pendente", r2: unknown = "pendente";
+    const alvo = add("confirm", "sticky", 9000, 9000, 200, 200, { text: "alvo", color: "#ffe066" });
+    B().select([alvo.id]);
+    await step("confirmação: Esc cancela", async () => {
+      confirmDialog("Excluir teste?", "Detalhe.").then((v: boolean) => (r1 = v));
+      await frames(2);
+      check("confirmação: diálogo do app aparece", !!document.querySelector(".np-confirm.is-danger h2"));
+      const tecla = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      tecla("Delete"); // com o diálogo aberto não apaga a seleção
+      tecla("Escape");
+      await frames(2);
+    });
+    check("confirmação: Esc responde não e não vaza para o canvas", r1 === false && !document.querySelector(".np-confirm") && B().selection.length === 1 && !!B().elements[alvo.id], JSON.stringify({ r1, sel: B().selection.length, existe: !!B().elements[alvo.id] }));
+    await step("confirmação: botão confirma", async () => {
+      confirmDialog("Começar?", undefined, "Começar", false).then((v: boolean) => (r2 = v));
+      await frames(2);
+      click(document.querySelector(".np-confirm-ok"));
+      await frames(2);
+    });
+    check("confirmação: botão responde sim", r2 === true && !document.querySelector(".np-confirm"), String(r2));
+    B().select([]);
+  }
   await step("diálogo de tarefa", async () => {
     useUi.getState().openTask(ids.task);
     await frames(3);
@@ -611,6 +694,75 @@ async function main() {
   await step("tema escuro", () => D().updateSettings({ theme: "dark" }));
   await step("zoom/fit", () => ops.fitAll());
 
+  await step("nuvem: falha de rede mantém a fila e retoma na ordem", async () => {
+    await B().flushSave();
+    const { db } = await import("/src/lib/db.ts" as string);
+    const { useCloud, retryCloudWrites, waitForCloudWrites } = await import("/src/store/cloud.ts" as string);
+    await waitForCloudWrites();
+    const mock = (window as any).__SMOKE;
+    mock.failWrites = true;
+    const row = { ...D().tasks[ids.task], title: "Antes" };
+    const first = db.put("tasks", [row]);
+    row.title = "Depois";
+    const second = db.put("tasks", [row]);
+    await wait(100);
+    check("nuvem sinaliza gravações pendentes e falha", useCloud.getState().pending === 2 && !!useCloud.getState().error);
+    check("nuvem mostra falha na interface", !!document.querySelector(".cloud-status.is-error"));
+    mock.failWrites = false;
+    await retryCloudWrites(); await Promise.all([first, second]);
+    check("nuvem preserva ordem das alterações", mock.tables.tasks.get(row.id).title === "Depois");
+    check("fila concluída só após confirmação", useCloud.getState().pending === 0 && !useCloud.getState().error);
+    D().updateTask(row.id, { title: "Tarefa A" });
+    await waitForCloudWrites();
+  });
+  await step("nuvem: atualiza registros externos e protege edição local", async () => {
+    const { waitForCloudWrites } = await import("/src/store/cloud.ts" as string);
+    await B().flushSave(); await waitForCloudWrites();
+    const mock = (window as any).__SMOKE;
+    const task = { ...mock.tables.tasks.get(ids.task), title: "Alterada em outro dispositivo" };
+    mock.tables.tasks.set(task.id, task);
+    await D().refresh();
+    check("tarefa remota aparece sem recarregar app", D().tasks[ids.task].title === task.title);
+    const el = Object.values(B().elements)[0] as any;
+    if (el) {
+      B().begin(); B().update(el.id, { x: el.x + 15 });
+      const accepted = B().applyRemote([]);
+      check("gesto em andamento não é sobrescrito", !accepted && !!B().elements[el.id]);
+      B().commit(); await B().flushSave(); await waitForCloudWrites();
+    }
+    useUi.getState().setPanel("settings"); await frames();
+    check("configurações mostram a conta e a nuvem", !!document.querySelector(".cloud-account"));
+    useUi.getState().setPanel(null);
+  });
+  await step("atualizador: consulta, falhas e instalação sem perder pendências", async () => {
+    const updates = await import("/src/store/updates.ts" as string);
+    const cloud = await import("/src/store/cloud.ts" as string);
+    const mock = (window as any).__SMOKE;
+    await B().flushSave(); await cloud.waitForCloudWrites();
+    mock.updateMode = "404"; await updates.checkForUpdates();
+    check("canal ainda não publicado tem mensagem própria", updates.useUpdates.getState().phase === "unpublished");
+    mock.updateMode = "error"; await updates.checkForUpdates();
+    check("erro de consulta não trava o app", updates.useUpdates.getState().phase === "error");
+    mock.updateMode = null; await updates.checkForUpdates();
+    check("sem nova versão não oferece instalação", updates.useUpdates.getState().phase === "current");
+    mock.updateMode = "update"; await updates.checkForUpdates(); await frames();
+    check("nova versão aparece na interface", updates.useUpdates.getState().version === "0.3.0" && !!document.querySelector(".update-notice"));
+    mock.failDownload = true; await updates.downloadUpdate();
+    check("falha na assinatura impede instalação", updates.useUpdates.getState().phase === "available" && !mock.installCalls);
+    mock.failDownload = false; await updates.downloadUpdate();
+    check("download concluído aguarda ação do usuário", updates.useUpdates.getState().phase === "ready" && !mock.installCalls);
+    const el = Object.values(B().elements)[0] as any;
+    mock.failWrites = true; B().update(el.id, { x: el.x + 2 });
+    await updates.installUpdate();
+    check("gravação pendente impede reinício", !mock.installCalls && updates.useUpdates.getState().phase === "ready" && !!updates.useUpdates.getState().error);
+    mock.failWrites = false; await cloud.retryCloudWrites(); await cloud.waitForCloudWrites();
+    mock.failInstall = true; await updates.installUpdate();
+    check("falha do instalador libera nova consulta e download", !mock.installCalls && updates.useUpdates.getState().phase === "error");
+    mock.failInstall = false; await updates.checkForUpdates(); await updates.downloadUpdate();
+    await updates.installUpdate();
+    check("instala só depois de confirmar os dados", mock.installCalls === 1 && cloud.useCloud.getState().pending === 0 && B().saveStatus === "saved");
+    updates.useUpdates.setState({ phase: "current", dismissed: true, error: null });
+  });
   await wait(500);
   const loops = S.errors.filter((e) => /Maximum update depth|#185|getSnapshot should be cached/.test(e));
   check("sem loop de render", loops.length === 0, loops[0] ?? "");

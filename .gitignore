@@ -11,6 +11,9 @@ node_modules
 dist
 dist-ssr
 *.local
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
@@ -33,3 +36,8 @@ dist-ssr
 
 # dados pessoais para testes locais (nunca no git)
 smoke/local-data/
+
+# Nunca versionar chaves de assinatura, mesmo se copiadas para o projeto.
+*.key
+*.p12
+*.pfx

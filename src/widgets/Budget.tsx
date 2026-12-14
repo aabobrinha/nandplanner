@@ -10,6 +10,7 @@ import { fmt, parseDay, today, toDay, useToday, weekStart } from "../lib/dates";
 import { BudgetDay, computePeriod, dayLines, line, MAX_PERIOD_DAYS, money, newPeriod, parseMoney, periodEnd, periodLabel, setPeriodRange } from "../lib/budget";
 import type { BudgetLine, BudgetPeriod, ElementOf } from "../types";
 import type { ElementProps } from "../canvas/ElementView";
+import { confirmDialog } from "../ui/ConfirmDialog";
 
 type BudgetEl = ElementOf<"budget">;
 const WEEKDAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
@@ -302,8 +303,8 @@ function Panel({ el, period, s }: { el: BudgetEl; period: BudgetPeriod; s: Retur
 function HistoryView({ el, open }: { el: BudgetEl; open: (id: string) => void }) {
   const rows = [...el.data.periods].sort((a, b) => a.start.localeCompare(b.start)).map((p) => ({ p, s: computePeriod(p) }));
   const total = rows.reduce((t, r) => t + r.s.leftover, 0);
-  const remove = (p: BudgetPeriod) => {
-    if (!window.confirm(`Excluir o período ${periodLabel(p)}?`)) return;
+  const remove = async (p: BudgetPeriod) => {
+    if (!(await confirmDialog(`Excluir o período ${periodLabel(p)}?`))) return;
     patchBudget(el.id, (d) => {
       const periods = d.periods.filter((x) => x.id !== p.id);
       return { periods, currentId: d.currentId === p.id ? (periods[periods.length - 1]?.id ?? null) : d.currentId };

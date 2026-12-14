@@ -63,7 +63,18 @@ export interface ElementDataMap {
     fontSize?: number | null;
   };
   /** tagIds: tags de imagem (Settings.imageTags), separadas das tags de tarefa */
-  image: { file: string; naturalW?: number; naturalH?: number; tagIds?: ID[] };
+  image: {
+    file: string;
+    naturalW?: number;
+    naturalH?: number;
+    tagIds?: ID[];
+    /** recorte em frações da imagem inteira (0..1); ausente = inteira */
+    crop?: { x: number; y: number; w: number; h: number };
+    /** remoção de fundo branco ligada, com esta força (0..100) */
+    bgCut?: number;
+    /** traços da borracha: [x1, y1, x2, y2, raio] em frações da imagem inteira */
+    erase?: number[][];
+  };
   /** points relativos a (x, y), em coordenadas do mundo: [x, y, pressão] */
   ink: { points: number[][]; color: string; size: number };
   arrow: {

@@ -6,6 +6,7 @@ import { fmt, parseDateTime } from "../lib/dates";
 import type { Reminder, Repeat } from "../types";
 import "./reminders.css";
 import { Bell, Monitor, Pencil, Trash2, Volume2, X } from "lucide-react";
+import { confirmDialog } from "./ConfirmDialog";
 
 export const REPEAT_LABEL: Record<Repeat, string> = {
   none: "Não repetir",
@@ -83,8 +84,8 @@ export function RemindersPanel() {
         <button
           className="np-icon-btn"
           title="Excluir"
-          onClick={() => {
-            if (confirm(`Excluir o lembrete "${title}"?`)) useData.getState().deleteReminder(r.id);
+          onClick={async () => {
+            if (await confirmDialog(`Excluir o lembrete "${title}"?`)) useData.getState().deleteReminder(r.id);
           }}
         >
           <Trash2 size={18} />

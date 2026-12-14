@@ -1,5 +1,11 @@
 // Painel de configurações (useUi.panel === "settings").
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCloud } from "../store/cloud";
+import { signOutCloud } from "./CloudGate";
+import "./CloudGate.css";
+import { quitApp } from "../lib/lifecycle";
+import { flushBoardForExit } from "../store/board";
+import { UpdateSettings } from "./AppUpdates";
 import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useData } from "../store/data";
@@ -11,6 +17,7 @@ import "./SettingsPanel.css";
 import { ChevronDown, ChevronUp, Moon, Plus, Sun, Trash2, X } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
 import { ReminderPresetsEditor } from "./TaskPanel";
+import { confirmDialog } from "./ConfirmDialog";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 const SWATCHES = ["#ff9f9f", "#ffb86b", "#ffe670", "#79e08f", "#7fd8e6", "#8fb4ff", "#c2b5ff", "#f3a6e0", "#ddebe2", "#dddddd"];
@@ -27,10 +34,10 @@ function TagRow({ t, siblings, i, onAddSub }: { t: Tag; siblings: Tag[]; i: numb
       if (x.order !== order) upsertTag({ id: x.id, name: x.name, order });
     });
   };
-  const remove = () => {
+  const remove = async () => {
     const subs = Object.values(useData.getState().tags).filter((x) => x.parentId === t.id).length;
-    const msg = subs ? `Excluir a tag "${t.name}" e suas ${subs} subtag(s)? Elas serão removidas das tarefas.` : `Excluir a tag "${t.name}"? Ela será removida das tarefas.`;
-    if (confirm(msg)) useData.getState().deleteTag(t.id);
+    const title = subs ? `Excluir a tag "${t.name}" e suas ${subs} subtag(s)?` : `Excluir a tag "${t.name}"?`;
+    if (await confirmDialog(title, subs ? "Elas serão removidas das tarefas." : "Ela será removida das tarefas.")) useData.getState().deleteTag(t.id);
   };
   return (
     <div className={"sp-tag" + (t.parentId ? " is-sub" : "")}>
@@ -78,6 +85,15 @@ export function SettingsPanel() {
 }
 
 function SettingsBody() {
+  const email = useCloud((s) => s.email);
+  const pending = useCloud((s) => s.pending);
+  const [accountError, setAccountError] = useState("");
+  const logout = async () => {
+    try {
+      await flushBoardForExit();
+      await signOutCloud();
+    } catch (e) { setAccountError(String(e)); }
+  };
   const settings = useData((s) => s.settings);
   const sounds = useData((s) => s.sounds);
   const tags = useData((s) => s.tags);
@@ -128,6 +144,14 @@ function SettingsBody() {
         </button>
       </div>
       <div className="np-panel-body">
+        <UpdateSettings />
+        <section className="sp-section cloud-account">
+          <h3>Conta e nuvem</h3>
+          <span>{email || "Conta de teste"}</span>
+          <span>{pending ? `${pending} gravação(ões) pendente(s)` : "Alterações enviadas ao Supabase"}</span>
+          <button className="np-btn" disabled={pending > 0} onClick={() => void logout()}>Sair da conta</button>
+          {accountError && <p role="alert">{accountError}</p>}
+        </section>
         <section className="sp-section">
           <h3>Aparência</h3>
           <div className="sp-seg">
@@ -143,9 +167,15 @@ function SettingsBody() {
         <section className="sp-section">
           <h3>Inicialização</h3>
           <label className="np-toggle">
-            <input type="checkbox" checked={settings.autostart} onChange={(e) => toggleAutostart(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={settings.autostart}
+              disabled={import.meta.env.DEV && !settings.autostart}
+              onChange={(e) => toggleAutostart(e.target.checked)}
+            />
             Iniciar com o Windows
           </label>
+          {import.meta.env.DEV && <div className="sp-note">Só no app instalado: a versão de desenvolvimento precisa do Vite rodando.</div>}
         </section>
 
         <section className="sp-section">
@@ -256,7 +286,7 @@ function SettingsBody() {
             botão abaixo para encerrar de verdade.
           </div>
           <div>
-            <button className="sp-btn sp-danger" onClick={() => invoke("quit_app")}>
+            <button className="sp-btn sp-danger" onClick={() => void quitApp()}>
               Sair do app
             </button>
           </div>

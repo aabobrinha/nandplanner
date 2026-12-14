@@ -48,6 +48,7 @@ import {
 } from "./ops";
 import { boardImageTagCounts, createImageTag, deleteImageTag, showTag, toggleImageTag } from "./imageTags";
 import type { ID } from "../types";
+import { confirmDialog } from "../ui/ConfirmDialog";
 
 const NO_TAGS: never[] = [];
 
@@ -125,8 +126,8 @@ export function ContextMenu() {
     if (!tagsOnSel.has(t.id) || images.length > 1) toggleImageTag(imageIds, t.id);
     setNewTag("");
   };
-  const removeTagEverywhere = (id: ID, name: string) => {
-    if (window.confirm(`Apagar a tag "${name}"?\n\nEla deixa de existir e sai de TODAS as imagens. Isso não dá para desfazer.`)) deleteImageTag(id);
+  const removeTagEverywhere = async (id: ID, name: string) => {
+    if (await confirmDialog(`Apagar a tag "${name}"?`, "Ela deixa de existir e sai de TODAS as imagens. Isso não dá para desfazer.", "Apagar")) deleteImageTag(id);
   };
 
   return (

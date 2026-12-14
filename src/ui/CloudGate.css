@@ -1,0 +1,12 @@
+.cloud-gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--panel-2); color: var(--text); }
+.cloud-card { width: min(100%, 420px); padding: 32px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+.cloud-card h1 { margin: 12px 0 28px; font-size: 24px; }
+.cloud-card h2 { margin: 0 0 12px; font-size: 20px; }
+.cloud-card p { font-size: 14px; line-height: 1.6; color: var(--text-2); overflow-wrap: anywhere; }
+.cloud-card form { display: grid; gap: 16px; margin-top: 24px; }
+.cloud-card > .np-btn { width: 100%; margin-top: 12px; }
+.cloud-switch { margin-top: 20px; padding: 0; border: 0; color: var(--accent); background: none; cursor: pointer; font: inherit; }
+.cloud-card .cloud-error { color: var(--danger); }
+.cloud-status { position: fixed; z-index: 70; bottom: 20px; left: 50%; transform: translateX(-50%); max-width: min(680px, calc(100% - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); font-size: 13px; }
+.cloud-status.is-error { border-color: var(--danger); }
+.cloud-account { display: grid; gap: 12px; overflow-wrap: anywhere; }

@@ -11,6 +11,7 @@ import { fmt, parseDay, toDay, useToday, weekKey } from "../lib/dates";
 import { uid } from "../lib/ids";
 import type { ElementProps } from "../canvas/ElementView";
 import type { ElementOf, GoalItem, GoalSection, GoalWeek } from "../types";
+import { confirmDialog } from "../ui/ConfirmDialog";
 
 type GoalsEl = ElementOf<"weekGoals">;
 type GoalsData = GoalsEl["data"];
@@ -210,12 +211,12 @@ export const WeekGoals = memo(function WeekGoals({ el }: ElementProps<GoalsEl>) 
   const todayIdx = (now.getDay() + 6) % 7;
   const range = `${fmt(parseDay(weekStart), "d MMM")} – ${fmt(addDays(parseDay(weekStart), 6), "d MMM")}`;
 
-  const newWeek = () => {
+  const newWeek = async () => {
     const pending = items.filter((i) => !i.done && !i.recurring).length;
     const msg =
-      `Começar uma semana nova?\n\n• O que foi feito sai da lista (fica no resumo)\n• Itens "toda semana" voltam desmarcados` +
+      `• O que foi feito sai da lista (fica no resumo)\n• Itens "toda semana" voltam desmarcados` +
       (pending ? `\n• ${pending} pendente(s) continuam` : "");
-    if (!window.confirm(msg)) return;
+    if (!(await confirmDialog("Começar uma semana nova?", msg, "Começar", false))) return;
     patch(el.id, (d) => {
       const next = d.weekStart < thisWeek ? thisWeek : toDay(addDays(parseDay(d.weekStart), 7));
       return {

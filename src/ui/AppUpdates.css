@@ -1,0 +1,11 @@
+.app-update-settings { display: grid; gap: 12px; }
+.app-update-settings p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.app-update-settings .np-row { flex-wrap: wrap; }
+.update-notice { position: fixed; z-index: 80; right: 24px; bottom: 24px; width: min(360px, calc(100vw - 48px)); max-height: calc(100vh - 96px); overflow: auto; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+.update-notice-title { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.update-notice p { font-size: 14px; line-height: 1.5; }
+.update-notice progress { width: 100%; margin: 8px 0; accent-color: var(--accent); }
+.update-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.update-error, .app-update-settings p.update-error { color: var(--danger); }
+.update-installing { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 32px; background: var(--panel); color: var(--text); outline: none; }
+.update-installing > div { max-width: 420px; line-height: 1.6; }

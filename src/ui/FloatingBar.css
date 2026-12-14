@@ -96,6 +96,35 @@
   top: auto;
   bottom: calc(100% + 8px);
 }
+.np-fb-bg {
+  min-width: 240px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 13px;
+}
+.np-fb-bg-force {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.np-fb-bg-force input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.np-fb-bg-force span {
+  min-width: 26px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.np-fb-bg-force.is-off {
+  opacity: 0.5;
+}
 .np-fb-menu {
   min-width: 150px;
   padding: 4px;

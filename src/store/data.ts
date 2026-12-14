@@ -1,10 +1,12 @@
 // Dados globais (fora do canvas): quadros, tarefas, tags, eventos, lembretes, sons, configurações.
-// Cada alteração é salva na hora no SQLite.
+// Cada alteração é enviada para a conta autenticada no Supabase.
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db } from "../lib/db";
-import { recordTasks } from "./board";
+import { recordTasks, useBoard } from "./board";
+import { useCloud, waitForCloudWrites } from "./cloud";
+import { useUi } from "./ui";
 import { uid } from "../lib/ids";
 import { nowSeconds, today, weekEnd } from "../lib/dates";
 import {
@@ -44,6 +46,7 @@ interface DataState {
   reminderNext: Record<ID, string | null>;
 
   init(): Promise<void>;
+  refresh(): Promise<void>;
 
   // quadros
   createBoard(name: string, kind?: Board["kind"]): Board;
@@ -101,8 +104,34 @@ export const useData = create<DataState>((set, get) => ({
 
   init() {
     // StrictMode chama efeitos duas vezes: inicializa só uma vez.
-    initPromise ??= doInit();
+    initPromise ??= doInit().catch((e) => { initPromise = null; throw e; });
     return initPromise;
+  },
+  async refresh() {
+    const before = get();
+    if (!before.ready || useCloud.getState().pending) return;
+    const currentBoard = useBoard.getState().boardId;
+    const elementsBefore = useBoard.getState().elements;
+    const [boards, tasks, tags, events, reminders, sounds, settings, elements] = await Promise.all([
+      db.list<Board>("boards"), db.list<Task>("tasks"), db.list<Tag>("tags"),
+      db.list<CalEvent>("events"), db.list<Reminder>("reminders"), db.list<Sound>("sounds"),
+      db.list<Settings>("settings"), currentBoard ? db.list<CanvasElement>("elements", currentBoard) : Promise.resolve([]),
+    ]);
+    const after = get();
+    if (useCloud.getState().pending || useBoard.getState().boardId !== currentBoard || useBoard.getState().elements !== elementsBefore ||
+        before.boards !== after.boards || before.tasks !== after.tasks || before.events !== after.events ||
+        before.reminders !== after.reminders || before.tags !== after.tags || before.sounds !== after.sounds || before.settings !== after.settings) return;
+    if (currentBoard && !useBoard.getState().applyRemote(elements)) return;
+    set({ boards: byId(boards), tasks: byId(tasks), tags: byId(tags), events: byId(events),
+      reminders: byId(reminders), sounds: byId(sounds), settings: { ...DEFAULT_SETTINGS, ...settings.find((s) => s.id === "app") } });
+    if (currentBoard && !boards.some((b) => b.id === currentBoard)) {
+      const fallback = boards.find((b) => b.kind === "home") ?? boards[0];
+      if (fallback) await useUi.getState().openBoard(fallback.id, { replace: true });
+      else useBoard.setState({ boardId: null, selection: [], undoStack: [], redoStack: [] });
+    }
+    const next = await invoke<Record<ID, string | null>>("reminders_next");
+    set({ reminderNext: next });
+    useCloud.setState({ error: null });
   },
 
   // ---------- quadros ----------
@@ -197,7 +226,7 @@ export const useData = create<DataState>((set, get) => ({
     db.put("tasks", [t]).catch(logErr);
     recordTasks(new Map([[id, cur]]));
     // prazo mudou: lembretes relativos mudam de horário
-    if ("due" in patch || "status" in patch) get().reloadReminders();
+    if ("due" in patch || "status" in patch) get().reloadReminders().catch(logErr);
   },
   deleteTask(id) {
     const tasks = { ...get().tasks };
@@ -247,7 +276,7 @@ export const useData = create<DataState>((set, get) => ({
     set({ tasks });
     db.put("tasks", changed).catch(logErr);
     recordTasks(new Map(changed.map((t) => [t.id, prev[t.id] ?? null])));
-    get().reloadReminders();
+    get().reloadReminders().catch(logErr);
   },
   planDay(day, keys, moved, beforeKey) {
     const rest = keys.filter((k) => k !== moved);
@@ -299,7 +328,7 @@ export const useData = create<DataState>((set, get) => ({
     set({ tasks });
     db.put("tasks", puts).catch(logErr);
     db.delete("tasks", dels).catch(logErr);
-    get().reloadReminders();
+    get().reloadReminders().catch(logErr);
   },
 
   // ---------- tags ----------
@@ -383,11 +412,13 @@ export const useData = create<DataState>((set, get) => ({
     db.delete("reminders", [id]).catch(logErr);
   },
   async reloadReminders() {
+    await waitForCloudWrites();
+    const before = get().reminders;
     const [rows, next] = await Promise.all([
       db.list<Reminder>("reminders"),
       invoke<Record<ID, string | null>>("reminders_next"),
     ]);
-    set({ reminders: byId(rows), reminderNext: next });
+    if (!useCloud.getState().pending && get().reminders === before) set({ reminders: byId(rows), reminderNext: next });
   },
 
   // ---------- sons ----------
@@ -442,14 +473,14 @@ async function doInit() {
     });
     await seedIfEmpty();
     useData.setState({ ready: true });
-    useData.getState().reloadReminders();
+    useData.getState().reloadReminders().catch(logErr);
 
     // O agendador (Rust) altera lembretes ao disparar/adiar.
     listen<string>("data-changed", (e) => {
-      if (e.payload === "reminders") useData.getState().reloadReminders();
+      if (e.payload === "reminders") useData.getState().reloadReminders().catch(logErr);
     });
     // Atualiza "próximo disparo" a cada minuto.
-    setInterval(() => useData.getState().reloadReminders(), 60_000);
+    setInterval(() => useData.getState().reloadReminders().catch(logErr), 60_000);
   }
 
 /** Lembretes padrão das tarefas novas de um quadro. */

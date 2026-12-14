@@ -8,6 +8,7 @@ import { REPEAT_OPTIONS, isRecurring, occurrenceStart } from "../lib/events";
 import { TagChips } from "./TagChips";
 import type { DateRange, Repeat } from "../types";
 import { Ban, Bell, Monitor, TreePalm, Volume2, X } from "lucide-react";
+import { confirmDialog } from "./ConfirmDialog";
 
 const BEFORE_OPTIONS: { v: number; label: string }[] = [
   { v: 0, label: "Na hora" },
@@ -291,8 +292,8 @@ function Form({ id, date }: { id?: string; date?: string }) {
           {id && (
             <button
               className="np-btn danger"
-              onClick={() => {
-                if (ev && isRecurring(ev) && !confirm("Excluir todas as ocorrências deste evento?")) return;
+              onClick={async () => {
+                if (ev && isRecurring(ev) && !(await confirmDialog("Excluir todas as ocorrências deste evento?", undefined, "Excluir série"))) return;
                 useData.getState().deleteEvent(id);
                 close();
               }}

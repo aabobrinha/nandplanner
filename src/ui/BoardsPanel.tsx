@@ -11,6 +11,7 @@ import { ID } from "../types";
 import { ColorPicker } from "./ColorPicker";
 import "./BoardsPanel.css";
 import { Pencil, Trash2, X } from "lucide-react";
+import { confirmDialog } from "./ConfirmDialog";
 
 function friendly(s: string): string {
   try {
@@ -67,7 +68,7 @@ export function BoardsPanel() {
   const remove = async (id: ID) => {
     const b = boards[id];
     if (!b || b.kind === "home" || id === homeId) return;
-    if (!window.confirm(`Excluir o quadro "${b.name}" e todo o seu conteúdo? Isso não pode ser desfeito.`)) return;
+    if (!(await confirmDialog(`Excluir o quadro "${b.name}"?`, "Todo o conteúdo dele será apagado. Isso não pode ser desfeito."))) return;
     if (currentId === id) useUi.getState().goHome();
     await useData.getState().deleteBoard(id);
   };
