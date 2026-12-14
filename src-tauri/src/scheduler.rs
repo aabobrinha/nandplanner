@@ -497,9 +497,25 @@ pub fn tick(app: &AppHandle) {
     let now = Local::now().naive_local();
     let Ok(reminders) = db.list("reminders", None) else { return };
     for rem in reminders {
+        // A agenda nativa tem horários próprios no Android. Lembretes manuais seguem neste agendador.
+        #[cfg(target_os = "android")]
+        if is_mobile_agenda_default(&rem, &db) { continue; }
         if let Some((occ, snooze)) = due_now(&rem, &db, now) {
             fire(app, &db, rem, occ, snooze);
         }
+    }
+}
+
+#[cfg(target_os = "android")]
+fn is_mobile_agenda_default(rem: &Value, db: &Db) -> bool {
+    let Some(target) = rem.get("target") else { return false };
+    let Some(id) = s(target, "id") else { return false };
+    match s(target, "kind") {
+        Some("event") => event_offset(rem).is_some() && s(rem, "id") == Some(format!("evrem-{id}").as_str()),
+        Some("task") if rem.get("relative").is_some_and(Value::is_object) && s(rem, "title") == Some("") => {
+            db.get("tasks", id).ok().flatten().is_some_and(|task| s(rem, "createdAt") == s(&task, "createdAt"))
+        }
+        _ => false,
     }
 }
 

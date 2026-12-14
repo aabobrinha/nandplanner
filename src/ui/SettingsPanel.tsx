@@ -6,6 +6,7 @@ import "./CloudGate.css";
 import { quitApp } from "../lib/lifecycle";
 import { flushBoardForExit } from "../store/board";
 import { UpdateSettings } from "./AppUpdates";
+import { AndroidNotificationSettings } from "./AndroidNotifications";
 import { isAndroid } from "../lib/platform";
 import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
@@ -147,6 +148,7 @@ function SettingsBody() {
       </div>
       <div className="np-panel-body">
         <UpdateSettings />
+        <AndroidNotificationSettings />
         <section className="sp-section cloud-account">
           <h3>Conta e nuvem</h3>
           <span>{email || "Conta de teste"}</span>

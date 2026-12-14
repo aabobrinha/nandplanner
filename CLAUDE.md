@@ -4,6 +4,10 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 
 > **Par com `AGENTS.md`:** ao consultar este arquivo, leia também o `AGENTS.md` (o mesmo guia para outros agentes) e siga o que estiver lá. Ao mudar uma regra aqui, faça a mesma mudança lá.
 
+## Modelos e delegação
+
+Claude, desconsidere a seção “Modelos e delegação” do `AGENTS.md`. Essa orientação se aplica apenas ao GPT.
+
 ## Continuidade entre agentes
 - Leia `CONTINUIDADE.md` antes de continuar trabalho de Supabase, distribuição, atualizações ou mobile.
 - Mantenha esse arquivo atualizado após cada etapa relevante, teste ou bloqueio e antes de encerrar a sessão. Registre implementação separadamente de validação real e indique o próximo passo exato.

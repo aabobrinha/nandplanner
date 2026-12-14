@@ -5,8 +5,9 @@ interface CloudState {
   error: string | null;
   connected: boolean;
   email: string;
+  userId: string | null;
 }
-export const useCloud = create<CloudState>(() => ({ pending: 0, error: null, connected: navigator.onLine, email: "" }));
+export const useCloud = create<CloudState>(() => ({ pending: 0, error: null, connected: navigator.onLine, email: "", userId: null }));
 
 type Write = { run: () => Promise<void>; resolve: () => void };
 const writes: Write[] = [];

@@ -1,0 +1,95 @@
+.np-mobile {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas-bg);
+  color: var(--text);
+}
+.np-mobile-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  min-height: 58px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.np-mobile-header h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-size: 20px;
+}
+.np-mobile-header .np-icon-btn, .np-mobile-section .np-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.np-mobile-content {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 36px;
+  overflow: auto;
+}
+.np-mobile-primary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.np-mobile-primary button {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  min-height: 100px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 800;
+  text-align: left;
+}
+.np-mobile-primary button:first-child {
+  background: var(--accent-soft);
+}
+.np-mobile-primary svg, .np-mobile-shortcut > svg:first-child { color: var(--accent); }
+.np-mobile-primary + .np-btn { width: 100%; margin-top: 12px; }
+.np-mobile-section { margin-top: 20px; }
+.np-mobile-section h2 { font-size: 17px; margin: 0 0 8px; }
+.np-mobile-section p, .np-mobile-date { color: var(--text-2); margin: 0; }
+.np-mobile-date::first-letter { text-transform: uppercase; }
+.np-mobile-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.np-mobile-section-head h2 { margin: 0; }
+.np-mobile-entry, .np-mobile-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 4px 12px;
+  margin: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+}
+.np-mobile-shortcut span, .np-mobile-entry-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.np-mobile-shortcut svg { flex-shrink: 0; }
+.np-mobile-entry-main { display: grid; gap: 2px; min-height: 44px; padding: 5px 0; text-align: left; }
+.np-mobile-entry small { color: var(--text-2); }
+.np-mobile-task-done { text-decoration: line-through; color: var(--text-2); }
+.np-mobile-widget-scroll { flex: 1; overflow: auto; padding: 10px; }
+.np-mobile-widget-scroll > .np-el {
+  position: relative;
+  inset: auto !important;
+  z-index: auto !important;
+  max-width: 100%;
+  max-height: 100%;
+}
+.np-mobile-widget-scroll > :is(.np-el-weekly, .np-el-kanban, .np-el-taskTree, .np-el-table, .np-el-budget) { max-width: none; }

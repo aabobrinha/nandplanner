@@ -4,6 +4,10 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 
 > **Par com `CLAUDE.md`:** ao consultar este arquivo, leia também o `CLAUDE.md` (o mesmo guia para o Claude) e siga o que estiver lá. Ao mudar uma regra aqui, faça a mesma mudança lá.
 
+## Modelos e delegação
+
+Priorize o equilíbrio entre qualidade e consumo de tokens. Utilize o GPT-6.2 Sol (High) como modelo principal, delegando tarefas simples e repetitivas ao GPT-6 Luna (Low), correções pontuais e testes ao GPT-6.1 Terra (Medium) e problemas de alta complexidade ou decisões arquiteturais ao GPT-6.3 Astra (High). Utilize subagentes de maneira estratégica, apenas quando houver benefício real, fornecendo somente o contexto necessário, evitando processamento redundante e revisando as entregas delegadas antes de integrá-las.
+
 ## Continuidade entre agentes
 - Leia `CONTINUIDADE.md` antes de continuar trabalho de Supabase, distribuição, atualizações ou mobile.
 - Mantenha esse arquivo atualizado após cada etapa relevante, teste ou bloqueio e antes de encerrar a sessão. Registre implementação separadamente de validação real e indique o próximo passo exato.

@@ -18,6 +18,12 @@ export function confirmDialog(title: string, detail?: string, ok = "Excluir", da
   return new Promise((resolve) => useAsk.setState({ ask: { title, detail, ok, danger, resolve } }));
 }
 
+export function cancelConfirmation() {
+  if (!useAsk.getState().ask) return false;
+  answer(false);
+  return true;
+}
+
 export function ConfirmDialog() {
   const ask = useAsk((s) => s.ask);
   useEffect(() => {

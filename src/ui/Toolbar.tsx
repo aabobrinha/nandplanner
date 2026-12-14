@@ -23,7 +23,7 @@ const TOOLS: { id: Tool; icon: ReactNode; label: string; key: string }[] = [
   { id: "image", icon: <Image {...IC} />, label: "Imagem", key: "I" },
 ];
 
-const WIDGETS: { icon: ReactNode; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" | "budget" | "embed" | "weekGoals" }[] = [
+export const WIDGETS: { icon: ReactNode; label: string; make: () => [number, number, CanvasElement["data"]]; type: "kanban" | "weekly" | "calendar" | "taskTree" | "budget" | "embed" | "weekGoals" }[] = [
   { type: "kanban", icon: <SquareKanban size={18} />, label: "Kanban", make: () => [1400, 820, { title: "Kanban", filters: { ...EMPTY_FILTERS }, showDone: true }] },
   { type: "weekly", icon: <CalendarRange size={18} />, label: "Planner semanal", make: () => [1400, 560, { weekOffset: 0, title: "Planner semanal" }] },
   { type: "calendar", icon: <CalendarDays size={18} />, label: "Calendário", make: () => [900, 820, { monthOffset: 0, title: "Calendário" }] },

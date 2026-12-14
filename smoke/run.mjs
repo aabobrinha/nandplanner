@@ -48,18 +48,37 @@ try {
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   await send("Network.enable");
   await send("Network.setBlockedURLs", { urls: ["*youtube.com*", "*youtube-nocookie.com*"] });
-  await send("Page.navigate", { url: "http://localhost:1420/smoke/index.html" });
-  let result = "";
-  for (let i = 0; i < 360; i++) {
-    await delay(250);
-    const response = await send("Runtime.evaluate", { expression: 'document.getElementById("smoke-out")?.textContent ?? ""', returnByValue: true });
-    result = response.result?.value ?? "";
-    if (/^SMOKE-(DONE|CRASH)/.test(result)) break;
-  }
-  writeFileSync("smoke/local-data/latest-smoke.txt", result);
-  if (!result.startsWith("SMOKE-DONE")) throw new Error(`Smoke não terminou: ${result}`);
-  console.log(result);
-  if (/^(FAIL|ERR |SMOKE-CRASH)/m.test(result)) process.exitCode = 1;
+  const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result?.value;
+  const runSmoke = async (mobile) => {
+    await send("Page.navigate", { url: "http://localhost:1420/smoke/index.html" });
+    let result = "";
+    for (let i = 0; i < 360; i++) {
+      await delay(250);
+      result = await evaluate('document.getElementById("smoke-out")?.textContent ?? ""') ?? "";
+      if (/^SMOKE-(DONE|CRASH)/.test(result)) break;
+      if (!mobile) continue;
+      const touch = await evaluate("window.__SMOKE?.touch");
+      if (!touch) continue;
+      const dispatch = (type, touchPoints) => send("Input.dispatchTouchEvent", { type, touchPoints });
+      await dispatch("touchStart", [touch.from]);
+      for (const part of [0.25, 0.5, 0.75, 1]) {
+        await dispatch("touchMove", [{ x: touch.from.x + (touch.to.x - touch.from.x) * part, y: touch.from.y + (touch.to.y - touch.from.y) * part }]);
+      }
+      await evaluate('window.__SMOKE.ghostVisible = !!document.querySelector(".np-drag-ghost")');
+      await dispatch("touchEnd", []);
+      await evaluate("window.__SMOKE.touch = null");
+    }
+    writeFileSync(mobile ? "smoke/local-data/latest-mobile-smoke.txt" : "smoke/local-data/latest-smoke.txt", result);
+    if (!result.startsWith("SMOKE-DONE")) throw new Error(`Smoke não terminou: ${result}`);
+    console.log(result);
+    if (/^(FAIL|ERR |SMOKE-CRASH)/m.test(result)) process.exitCode = 1;
+  };
+  await runSmoke(false);
+  const { userAgent } = await send("Browser.getVersion");
+  await send("Emulation.setUserAgentOverride", { userAgent: userAgent.replace(/\([^)]*\)/, "(Linux; Android 15; Mobile)") });
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  await runSmoke(true);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) { await send("Browser.close").catch(() => {}); socket.close(); }
   if (browser.exitCode === null) {

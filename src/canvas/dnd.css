@@ -1,0 +1,10 @@
+/* O gesto iniciado no cartão pertence ao arrasto; o restante da lista continua rolável. */
+.np-kb-card,
+.np-wk-task,
+.np-wk-due,
+.np-wk-event,
+.np-wk-note,
+.np-cal-task,
+.tt-node {
+  touch-action: none;
+}

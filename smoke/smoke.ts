@@ -709,6 +709,7 @@ async function main() {
   check("sem erros no console", S.errors.length === 0, `${S.errors.length} erros`);
   out.textContent = "SMOKE-DONE\n" + steps.join("\n") + "\n--- erros ---\n" + S.errors.join("\n");
 }
-main().catch((e) => {
+const run = /Android/i.test(navigator.userAgent) ? import("./mobile").then(({ runMobileSmoke }) => runMobileSmoke()) : main();
+run.catch((e) => {
   out.textContent = "SMOKE-CRASH " + (e?.stack ?? e) + "\n" + steps.join("\n");
 });

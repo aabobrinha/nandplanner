@@ -13,6 +13,7 @@ import { useData } from "../store/data";
 import { ID, TaskStatus } from "../types";
 import { screenToWorld } from "./geometry";
 import { viewport } from "./ops";
+import "./dnd.css";
 
 interface DragState {
   /** tarefa arrastada ("" quando é um evento sendo reordenado no planner) */

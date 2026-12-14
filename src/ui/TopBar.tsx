@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
-import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
+import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, House, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
 import { useCloud } from "../store/cloud";
+import { isAndroid } from "../lib/platform";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
 const STATUS_SHORT = { saved: "Salvo", pending: "Salvando…", saving: "Salvando…", error: "Erro" };
@@ -42,6 +43,9 @@ export function TopBar() {
   return (
     <div className="np-topbar np-overlay-ui">
       <div className="np-topbar-left">
+        {isAndroid && <button className="np-icon-btn" aria-label="Início" title="Início" onClick={() => ui.setMobilePage("home")}>
+          <House {...IC} />
+        </button>}
         <button className="np-icon-btn" title="Quadros" onClick={() => ui.setPanel("boards")}>
           <Menu {...IC} />
         </button>

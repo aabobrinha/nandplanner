@@ -1,6 +1,6 @@
 # nandplanner — continuidade entre Codex e Claude
 
-Última atualização: **12/12/2026** (horário de Brasília).
+Última atualização: **14/12/2026** (horário de Brasília).
 
 Este é o registro de continuidade do trabalho. Leia este arquivo, `AGENTS.md` e `CLAUDE.md` antes de continuar. Atualize-o após cada etapa relevante, teste, descoberta ou bloqueio e antes de encerrar a sessão. A documentação registra evidências; um recurso implementado não deve ser tratado como validado em produção sem teste correspondente.
 
@@ -32,10 +32,10 @@ O usuário autorizou continuar a implementação e pediu este Markdown detalhado
 | Lembretes Windows | Adaptados ao Supabase | Cálculos Rust e funções SQL de disparo/adiamento passaram | Testar notificação, áudio e bandeja com conta real e conexão interrompida |
 | Instalador Windows | NSIS por usuário; instalado 0.2.0 e atualizado para 0.2.1 | Instalador código 0; usuário entrou e o quadro carregou em `http://tauri.localhost/`; atualização sobre a versão anterior manteve login e dados | Bandeja/autostart; `DisplayVersion` do registro ficou em 0.2.0 após a atualização |
 | Atualizador Windows | Implementado; canal público com 0.2.1 Latest | Canal conferido sem login; **usuário atualizou 0.2.0 → 0.2.1 pelo app**, reiniciou sem perder login nem dados; executável instalado reporta 0.2.1 | Segredos do CI para builds futuros; casos de erro (rede, assinatura inválida) não testados de ponta a ponta |
-| Android/APK | Implementado para arm64 (`npm run android:build`) | APK 0.2.1 **assinado** (10,7 MB, versionCode 2001, minSdk 24, `apksigner verify` ok com esquema v2); smoke com gestos de toque passou; layout em 375 px conferido no navegador | Instalação e teste em aparelho real; lembretes com o app fechado |
+| Android/APK | APK arm64, tela inicial com widgets e Meu dia, arraste por toque e agenda nativa | Usuário instalou o APK anterior. O smoke a 390 px passou com toque do Chromium, navegação e ponte de fixação simulada. Os nove testes Kotlin passaram. A assinatura do APK da revisão confere com o anterior. | Instalar a revisão e testar o arraste, o recebimento e a fixação em aparelho real |
 | Atualizador Android | Implementado: APK direto pelo GitHub Releases | Só a comparação de versões (smoke) | Publicar release com `.apk` anexado e testar N → N+1 no celular |
 
-**Etapa atual:** Android/APK em andamento: APK 0.2.1 assinado com a chave do usuário em `D:\nandplanner-build\android\nandplanner_0.2.1.apk`. Falta instalar no celular e testar (login, sincronização com o PC, toque, teclado, notificações). Antes disso: distribuição Windows **operacional**: 0.2.1 publicada como Latest e a atualização 0.2.0 → 0.2.1 pelo app foi testada pelo usuário com sucesso, preservando login e dados. O teste com dois aparelhos foi adiado pelo usuário até existir o APK. Próximas frentes: Android/APK, recuperação de senha, bandeja/autostart/alarmes no app instalado e segredos do CI.
+**Etapa atual:** validar a revisão Android 0.2.1 em aparelho, com prioridade para o botão Voltar, o arraste e as notificações com tela bloqueada. O APK mais recente fica em `D:\nandplanner-build\android\mobile-voltar\nandplanner_0.2.1.apk`. A distribuição Windows está operacional. A atualização 0.2.0 → 0.2.1 pelo app foi confirmada pelo usuário, preservando login e dados. O teste de sincronização em dois aparelhos ficou para a etapa do APK.
 
 ## 3. O que foi implementado na migração Supabase
 
@@ -134,11 +134,11 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 
 1. **Não há modo offline durável.** Pendências só existem em RAM. Encerramento forçado, falha do processo ou energia podem perder o que ainda não chegou ao servidor.
 2. **Não há mesclagem colaborativa por campo.** Duas edições do mesmo item usam a última gravação recebida. Proteger um gesto da reconciliação visual não equivale a resolver conflitos no servidor.
-3. **Os alarmes dependem de conexão.** O disparo só ocorre após registro no Supabase; um cache não transforma isso em agendamento offline.
-4. **Uma ocorrência de alarme é reivindicada por um dispositivo.** Não prometer notificação duplicada em todos os dispositivos sem mudar essa decisão técnica.
+3. **Os alarmes manuais do agendador Rust dependem de conexão.** O disparo ocorre após registro no Supabase. Os avisos padrão da agenda Android são locais e usam os dados da última sincronização no aparelho.
+4. **Uma ocorrência de alarme do agendador Rust é reivindicada por um dispositivo.** A agenda Android agenda os avisos padrão por aparelho.
 5. **Supabase gratuito tem cotas e pausa por inatividade.** Acompanhar uso real antes de afirmar que será gratuito para qualquer escala.
 6. **O envio padrão de e-mail do Supabase não é uma solução de distribuição ampla.** Revisar SMTP, limites e URLs permitidas antes de liberar cadastro para outras pessoas.
-7. **APK ainda não testado em aparelho.** No Android não há som nativo de alarme (só notificação) e o agendador Rust só roda com o processo vivo: lembretes com o app fechado não disparam. A atualização instalada N → N+1 (0.2.0 → 0.2.1) foi testada pelo usuário e manteve login e dados. Casos de falha do updater (rede, assinatura inválida) só foram cobertos pelo smoke com mocks.
+7. **A revisão da agenda ainda precisa de validação no Android real.** Avisos padrão usam `AlarmManager`. Lembretes manuais continuam no agendador Rust e dependem do processo vivo. O app oferece acesso às permissões Android. A partir do Android 14, o sistema pode permitir dispensar uma notificação contínua com o aparelho desbloqueado. [Documentação Android](https://developer.android.com/about/versions/14/behavior-changes-all#non-dismissable-notifications)
 
 ## 7. Próximas etapas e critérios de conclusão
 
@@ -193,7 +193,7 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 - Concluído: um dedo no vazio move o quadro, dois dedos fazem pinça; barra de cima em duas linhas e painéis na largura da tela abaixo de 600 px; `MainActivity` aplica as margens das barras do sistema e do teclado; permissão de notificação pedida ao abrir. Pendente: conferir no aparelho alvos de toque, edição de texto com teclado virtual e menus de contexto (toque longo).
 - Adaptar o que o aparelho mostrar. Reaproveitar dados/lógica React quando possível, sem prometer que apenas compilar o desktop produz uma boa UI mobile.
 - Manter o mesmo projeto Supabase e a mesma conta; testar persistência/renovação de sessão no ciclo de vida mobile.
-- Implementar lembretes por APIs Android apropriadas; uma thread Rust verificando a cada cinco segundos não é suficiente com o app suspenso.
+- Concluído: avisos padrão de tarefas e reuniões agendados por `AlarmManager`, com fixação por aparelho. Validar a entrega e a contagem regressiva com o app fechado e a tela bloqueada.
 - Testar permissões, limites de bateria, áudio/notificações, reabertura e reconexão em aparelho real.
 - Gerar e assinar APK, preservar a chave e testar instalação e atualização. Assinatura: `npm run android:key` (o usuário digita a senha; o agente não manuseia senhas) grava `~/.nandplanner/android-release.jks` e `android-keystore.properties`, fora do Git e do OneDrive. **Nunca gerar outra chave depois do primeiro APK instalado**: o Android recusa atualizar com chave diferente.
 
@@ -439,4 +439,26 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
   - Tarefas: todas as colunas de dia de todo planner redesenhavam ao começar/terminar o arrasto (agora só a que tem o item); a fantasma usava a largura do cartão na tela, que com o quadro afastado chegava a 4–13 px (título letra a letra, 40–66 ms no primeiro passo). Largura mínima 140 px → ~24 ms no primeiro passo e 1,5–3 ms nos seguintes.
 - Validado: `tsc`, smoke completo sem falhas e 0 erros de console, com passo novo de arrastar post-it no toque. **Não validado no aparelho**; aguardando o usuário instalar o APK novo.
 - APK regenerado (23:25, ainda 0.2.1/versionCode 2001, instala por cima): `apksigner` confere o mesmo certificado `48a56e26…b7c6`; ícone adaptativo no pacote com fundo `#252927`.
-- Não tratado (sem relato): toque dentro de listas roláveis dos widgets (`touch-action` automático) pode fazer o navegador rolar a lista e cancelar o arrasto da tarefa.
+- A hipótese de que o toque iniciado em um cartão dentro de uma lista rolável cancela o arrasto foi tratada na etapa abaixo.
+
+### 14/12/2026 — arraste, tela inicial e agenda Android
+
+- Implementado: `touch-action: none` nos cartões arrastáveis em listas dos widgets. A lista continua rolável fora dos cartões. Após login o Android abre a tela inicial com os widgets do quadro aberto, o acesso ao quadro e o Meu dia. O Meu dia inclui uma entrada por tarefa com prazo ou planejamento no dia, além de reuniões e compromissos, respeitando recorrências, cancelamentos e pausas.
+- Implementado: agenda nativa Android com `AlarmManager`, reagendamento após reinício, atualização do app e mudança de relógio ou fuso. Tarefas sem hora disparam às 06:00, 10:00, 14:00, 18:00 e 22:00 no dia. Prazo com hora dispara 5 h, 3 h e 1 h antes. Reunião com hora dispara 2 h e 30 min antes. Um planejamento em data diferente do prazo tem seus próprios avisos. Compromissos de dia inteiro podem ser fixados.
+- Implementado: fixar e desafixar no app ou na própria notificação. A fixação é local ao aparelho, suspende os avisos padrão do item e mostra a contagem em minutos quando houver horário. O Android controla as permissões, a entrega sob economia de bateria e a possibilidade de dispensar notificações contínuas. A agenda em segundo plano usa os dados da última sincronização no celular. Sair da conta limpa o agendamento local. O Supabase segue como banco ativo.
+- Validado: TypeScript, `cargo check` Windows, 75 verificações desktop e seis mobile no smoke com zero erros de console e nove casos em `:app:testUniversalDebugUnitTest`. O APK final foi conferido por `apksigner` com o mesmo certificado do APK anterior. O manifesto confirma `com.nandplanner.app` 0.2.1, versionCode 2001, `arm64-v8a` e permissões de notificação, alarmes exatos e reinício. Nenhum celular conectado via ADB.
+- Próximo passo exato: no aparelho, instalar `D:\nandplanner-build\android\mobile\nandplanner_0.2.1.apk` sobre 0.2.1, testar arraste no board, abrir o Meu dia, conceder notificações e alarmes exatos e validar com tela bloqueada a entrega, a contagem em minutos e o ciclo de fixar/desafixar.
+
+### 14/12/2026 — botão Voltar no Android
+
+- Relato do usuário: o botão Voltar do aparelho saía do app ao navegar pelas telas. A atividade do Tauri usava a ação padrão do Android porque a navegação interna vive no Zustand.
+- Implementado: `MainActivity` consulta a interface pelo evento cancelável `nandplanner:android-back`. A interface fecha primeiro o diálogo, painel, menu ou edição em curso. Depois retorna pelo quadro pai ou à tela de origem, inclusive ao widget que abriu outro quadro. No início sem sobreposição, a ação fica com o Android.
+- Validado: `npx tsc --noEmit`, 75 verificações desktop e nove mobile no smoke, incluindo painel e diálogo, Meu dia, quadros pai/filho, portal e retorno padrão no início. APK arm64 0.2.1/versionCode 2001 compilado e com assinatura igual à revisão anterior. Nenhum aparelho conectado via ADB.
+- Próximo passo exato: instalar `D:\nandplanner-build\android\mobile-voltar\nandplanner_0.2.1.apk` sobre o APK anterior e experimentar o botão e o gesto Voltar em Meu dia, em um widget, em um quadro filho e na tela inicial.
+
+### 14/12/2026 — preparação do canal Android 0.2.2
+
+- O usuário autorizou commit e publicação para atualizar pelo próprio app. A versão 0.2.2 inclui a interface mobile, a agenda Android, o arraste e o botão Voltar.
+- O Android consulta a última release pelo GitHub e compara a tag com a versão nativa. O Windows usa `latest.json` no mesmo endereço Latest. A release Android reaproveita o manifesto publicado e assinado do Windows 0.2.1, com URL apontando para o instalador original.
+- Validados para a publicação: o SHA-256 do manifesto Windows baixado confere com a release 0.2.1. Os dois testes do manifesto e o smoke desktop e mobile passaram na versão 0.2.2. O workflow remoto de Windows continua sem os segredos de assinatura e as variáveis de configuração, por isso o commit desta release Android usa `[skip ci]`. [GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)
+- Próximo passo exato: compilar o APK 0.2.2, confirmar versão, versionCode e certificado, testar o manifesto e publicar a release com APK e `latest.json`.

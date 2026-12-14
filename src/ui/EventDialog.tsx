@@ -9,6 +9,8 @@ import { TagChips } from "./TagChips";
 import type { DateRange, Repeat } from "../types";
 import { Ban, Bell, Monitor, TreePalm, Volume2, X } from "lucide-react";
 import { confirmDialog } from "./ConfirmDialog";
+import { AndroidPinButton } from "./AndroidNotifications";
+import { isAndroid } from "../lib/platform";
 
 const BEFORE_OPTIONS: { v: number; label: string }[] = [
   { v: 0, label: "Na hora" },
@@ -189,7 +191,7 @@ function Form({ id, date }: { id?: string; date?: string }) {
               </div>
             </div>
           )}
-          <div className="np-ev-reminder">
+          {isAndroid ? (ev && !ev.note && <div className="np-ev-reminder"><AndroidPinButton itemKey={`event:${ev.id}`} /></div>) : <div className="np-ev-reminder">
             <label className="np-toggle">
               <input type="checkbox" checked={remOn} onChange={(e) => setRemOn(e.target.checked)} />
               <strong>Lembrar {repeat !== "none" ? "antes de cada ocorrência" : "antes"}</strong>
@@ -253,7 +255,7 @@ function Form({ id, date }: { id?: string; date?: string }) {
                 {!notify && !fullscreen && !sound && <div className="np-ev-hint warn">Ligue pelo menos uma opção, senão não há lembrete.</div>}
               </>
             )}
-          </div>
+          </div>}
           <div className="np-field">
             Tags
             <div className="tp-tags">

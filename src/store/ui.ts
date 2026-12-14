@@ -3,8 +3,10 @@ import { create } from "zustand";
 import { ID, ReminderTarget, Task } from "../types";
 import { useBoard } from "./board";
 import { useData } from "./data";
+import { isAndroid } from "../lib/platform";
 
 export type Panel = null | "boards" | "sounds" | "settings" | "help" | "reminders";
+export type MobilePage = "home" | "today" | "board" | { widgetId: ID };
 
 interface UiState {
   /** pilha de quadros abertos (o último é o atual) — vira o "voltar"/breadcrumb */
@@ -17,8 +19,12 @@ interface UiState {
   /** modal de nova tarefa, com valores iniciais (coluna, dia, tag...) */
   taskDialog: null | { defaults: Partial<Task>; at: number };
   toast: null | { text: string; at: number };
+  mobilePage: MobilePage;
+  mobileBoardOrigin: { page: Exclude<MobilePage, "board">; boardId: ID | null } | null;
 
-  openBoard(id: ID, opts?: { replace?: boolean; focusElementId?: ID }): Promise<void>;
+  openBoard(id: ID, opts?: { replace?: boolean; focusElementId?: ID; keepMobilePage?: boolean }): Promise<void>;
+  setMobilePage(page: MobilePage): void;
+  goBackMobile(): boolean;
   goBack(): void;
   goHome(): void;
   setPanel(p: Panel): void;
@@ -38,21 +44,49 @@ export const useUi = create<UiState>((set, get) => ({
   eventDialog: null,
   taskDialog: null,
   toast: null,
+  mobilePage: "home",
+  mobileBoardOrigin: null,
 
   async openBoard(id, opts) {
     if (!useData.getState().boards[id]) return;
-    const trail = get().trail;
+    const { mobilePage, trail: currentTrail } = get();
+    const origin = isAndroid && !opts?.keepMobilePage && mobilePage !== "board"
+      ? { page: mobilePage, boardId: useBoard.getState().boardId }
+      : null;
+    const trail = origin ? [] : currentTrail;
     let next: ID[];
     const existing = trail.indexOf(id);
     if (existing >= 0) next = trail.slice(0, existing + 1);
     else if (opts?.replace) next = [...trail.slice(0, -1), id];
     else next = [...trail, id];
-    set({ trail: next });
+    set(opts?.keepMobilePage ? { trail: next } : {
+      trail: next,
+      mobilePage: "board",
+      mobileBoardOrigin: origin ?? get().mobileBoardOrigin,
+    });
     if (useBoard.getState().boardId !== id) await useBoard.getState().load(id);
     const { ensureContentVisible, focusElement } = await import("../canvas/ops");
     // espera o canvas medir o viewport
     if (opts?.focusElementId) requestAnimationFrame(() => focusElement(opts.focusElementId!));
     else window.setTimeout(ensureContentVisible, 60);
+  },
+  setMobilePage(mobilePage) {
+    set({ mobilePage, mobileBoardOrigin: null, panel: null, taskPanelId: null });
+  },
+  goBackMobile() {
+    const { mobilePage, mobileBoardOrigin, trail, goBack, setMobilePage } = get();
+    if (mobilePage === "home") return false;
+    if (mobilePage === "board" && trail.length > 1) {
+      goBack();
+    } else if (mobilePage === "board" && mobileBoardOrigin) {
+      const { page, boardId } = mobileBoardOrigin;
+      if (boardId && boardId !== useBoard.getState().boardId && useData.getState().boards[boardId]) {
+        void get().openBoard(boardId, { keepMobilePage: true, replace: true })
+          .then(() => setMobilePage(page))
+          .catch(() => get().showToast("Não foi possível abrir o quadro anterior."));
+      } else setMobilePage(page);
+    } else setMobilePage("home");
+    return true;
   },
   goBack() {
     const trail = get().trail;

@@ -1,6 +1,8 @@
 mod audio;
 mod db;
 mod scheduler;
+#[cfg(target_os = "android")]
+mod android_agenda;
 
 use audio::{Audio, AudioCmd};
 use chrono::{Duration, Local};
@@ -26,12 +28,23 @@ async fn blocking<T: Send + 'static>(job: impl FnOnce() -> Result<T, String> + S
 async fn cloud_session(app: AppHandle, url: String, key: String, token: Option<String>) -> Result<Option<String>, String> {
     blocking(move || {
         let user = app.state::<Db>().configure(url, key, token)?;
+        #[cfg(target_os = "android")]
+        android_agenda::set_account(&app, user.as_deref())?;
         if user.is_none() {
             app.state::<Alarms>().0.lock().unwrap().clear();
             scheduler::after_alarm_removed(&app);
         }
         Ok(user)
     }).await
+}
+
+#[tauri::command]
+#[allow(unused_variables)]
+async fn android_notifications(app: AppHandle, request: Value) -> Result<Value, String> {
+    #[cfg(target_os = "android")]
+    return android_agenda::invoke(&app, app.state::<Db>().user()?, request).await;
+    #[cfg(not(target_os = "android"))]
+    Err("Notificações da agenda disponíveis no Android.".into())
 }
 
 #[tauri::command]
@@ -283,6 +296,8 @@ fn quit_app(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android_agenda::init());
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -372,6 +387,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             cloud_session,
+            android_notifications,
             cloud_invalidate,
             legacy_count,
             legacy_import,

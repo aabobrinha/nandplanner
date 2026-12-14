@@ -12,6 +12,8 @@ import { ID, Reminder, ReminderPreset, TASK_STATUSES, Task } from "../types";
 import { Bell, MapPin, Monitor, Plus, Trash2, Volume2, X } from "lucide-react";
 import "./TaskPanel.css";
 import { confirmDialog } from "./ConfirmDialog";
+import { AndroidPinButton } from "./AndroidNotifications";
+import { isAndroid } from "../lib/platform";
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 
@@ -226,8 +228,9 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
   };
 
   const taskReminders = useMemo(
-    () => Object.values(reminders).filter((r) => r.target.kind === "task" && r.target.id === task.id),
-    [reminders, task.id],
+    () => Object.values(reminders).filter((r) => r.target.kind === "task" && r.target.id === task.id &&
+      !(isAndroid && r.relative && r.title === "" && r.createdAt === task.createdAt)),
+    [reminders, task.id, task.createdAt],
   );
   const cardEl = useMemo(
     () => Object.values(elements).find((e) => e.type === "taskCard" && (e.data as { taskId: string }).taskId === task.id),
@@ -264,8 +267,9 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
         <TaskFields task={task} onChange={change} />
 
         <div className="tp-section">
-          <div className="tp-label">Lembretes</div>
-          {taskReminders.length === 0 && <div className="tp-hint">Nenhum lembrete para esta tarefa.</div>}
+          <div className="tp-label">{isAndroid ? "Lembretes manuais" : "Lembretes"}</div>
+          {isAndroid && task.status !== "feito" && <AndroidPinButton itemKey={`task:${task.id}`} />}
+          {taskReminders.length === 0 && !isAndroid && <div className="tp-hint">Nenhum lembrete para esta tarefa.</div>}
           {taskReminders.map((r) => {
             const next = reminderNext[r.id];
             return (
@@ -303,7 +307,10 @@ function TaskPanelBody({ task, onClose }: { task: Task; onClose: () => void }) {
         </div>
 
         {cardEl && (
-          <button className="tp-small tp-wide" onClick={() => focusElement(cardEl.id)}>
+          <button className="tp-small tp-wide" onClick={() => {
+            if (isAndroid) void useUi.getState().openBoard(cardEl.boardId, { focusElementId: cardEl.id });
+            else focusElement(cardEl.id);
+          }}>
             <MapPin size={16} /> Mostrar no quadro
           </button>
         )}
@@ -378,11 +385,11 @@ function TaskDialogBody({ defaults }: { defaults: Partial<Task> }) {
             onKeyDown={(e) => e.key === "Enter" && create()}
           />
           <TaskFields task={draft} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} />
-          <div className="tp-section">
+          {!isAndroid && <div className="tp-section">
             <div className="tp-label">Lembretes</div>
             <ReminderPresetsEditor value={presets} onChange={setPresets} />
             {!draft.due && presets.length > 0 && <div className="tp-hint">Disparam depois que a tarefa tiver prazo.</div>}
-          </div>
+          </div>}
         </div>
         <div className="np-modal-foot">
           <span className="tp-grow" />

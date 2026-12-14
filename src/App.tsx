@@ -33,6 +33,9 @@ import { isAndroid } from "./lib/platform";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { AppUpdates } from "./ui/AppUpdates";
 import { useUpdates } from "./store/updates";
+import { MobileHome } from "./ui/MobileHome";
+import { useAndroidAgenda } from "./ui/AndroidNotifications";
+import { useAndroidBack } from "./ui/androidBack";
 
 /** Alvo pedido pelo Rust (notificação/alarme): abre o quadro, foca o elemento ou abre a tarefa. */
 interface FocusTarget {
@@ -56,8 +59,11 @@ function MainApp() {
   const ready = useData((s) => s.ready);
   const theme = useData((s) => s.settings.theme);
   const toast = useUi((s) => s.toast);
+  const mobilePage = useUi((s) => s.mobilePage);
   const [error, setError] = useState<string | null>(null);
   useShortcuts();
+  useAndroidAgenda(ready);
+  useAndroidBack(ready);
 
   // Android 13+: lembretes chegam como notificação, que precisa de permissão
   useEffect(() => {
@@ -70,7 +76,7 @@ function MainApp() {
         await initAssets();
         await useData.getState().init();
         const home = useData.getState().settings.homeBoardId;
-        if (home) await useUi.getState().openBoard(home);
+        if (home) await useUi.getState().openBoard(home, { keepMobilePage: isAndroid });
       } catch (e) {
         console.error(e);
         setError(String(e));
@@ -123,12 +129,14 @@ function MainApp() {
 
   return (
     <div className="np-app" inert={updatePhase === "installing"}>
-      <ErrorBoundary name="o quadro">
-        <Canvas />
-      </ErrorBoundary>
-      <TopBar />
-      <Toolbar />
-      <FloatingBar />
+      {isAndroid && mobilePage !== "board" ? <MobileHome page={mobilePage} /> : <>
+        <ErrorBoundary name="o quadro">
+          <Canvas />
+        </ErrorBoundary>
+        <TopBar />
+        <Toolbar />
+        <FloatingBar />
+      </>}
       <TaskPanel />
       <TaskDialog />
       <ReminderDialog />

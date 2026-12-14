@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { isSmoke, supabase, supabaseKey, supabaseUrl } from "../lib/supabase";
 import { useCloud, waitForCloudWrites, retryCloudWrites } from "../store/cloud";
 import { BrandSymbol } from "./BrandSymbol";
+import { isAndroid } from "../lib/platform";
 import "./CloudGate.css";
 
 export function CloudGate({ children }: { children: ReactNode }) {
@@ -30,10 +31,14 @@ export function CloudGate({ children }: { children: ReactNode }) {
     const apply = (session: Session | null) => {
       chain = chain.then(async () => {
         if (!active) return;
-        if (!session && mountedUser.current) {
-          setError("Sua sessão terminou. Entre novamente para continuar salvando.");
-          setUser(null);
+        if (!session && (mountedUser.current || isAndroid)) {
+          if (mountedUser.current) {
+            setError("Sua sessão terminou. Entre novamente para continuar salvando.");
+            setUser(null);
+          }
           await invoke("cloud_session", { url: supabaseUrl, key: supabaseKey, token: null });
+          useCloud.setState({ userId: null });
+          setReady(true);
           return;
         }
         if (session) {
@@ -42,7 +47,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
           }
           await invoke("cloud_session", { url: supabaseUrl, key: supabaseKey, token: session.access_token });
           if (!active) return;
-          useCloud.setState({ email: session.user.email ?? "" });
+          useCloud.setState({ email: session.user.email ?? "", userId: session.user.id });
           if (!mountedUser.current) {
             const [count, boards] = await Promise.all([
               invoke<number>("legacy_count"),
