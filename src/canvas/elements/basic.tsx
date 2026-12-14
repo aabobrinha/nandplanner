@@ -1,7 +1,7 @@
 // Elementos básicos: post-it, texto, forma, imagem, traço, frame.
 import { CSSProperties, memo, useEffect, useLayoutEffect, useRef } from "react";
 import { getStroke } from "perfect-freehand";
-import { assetUrl } from "../../lib/db";
+import { useAssetUrl } from "../../lib/db";
 import { useData } from "../../store/data";
 import { useBoard } from "../../store/board";
 import { countLines, fitFontSize } from "../../lib/fitText";
@@ -156,8 +156,9 @@ function PaintedImage({ el, style }: { el: ElementOf<"image">; style?: CSSProper
 export const ImageEl = memo(function ImageEl({ el }: { el: ElementOf<"image"> }) {
   const allTags = useData((s) => s.settings.imageTags);
   const cropping = useImageCrop((s) => s.id === el.id);
+  const src = useAssetUrl(el.data.file);
   const tags = (el.data.tagIds ?? []).map((id) => allTags?.find((t) => t.id === id)).filter((t) => !!t);
-  let img = <img className="np-image" src={assetUrl(el.data.file)} draggable={false} decoding="async" alt="" />;
+  let img = <img className="np-image" src={src} draggable={false} decoding="async" alt="" />;
   if (isEdited(el) || cropping) {
     // a imagem inteira, posicionada atrás da janela do recorte
     const f = fullRect(el);
@@ -165,9 +166,9 @@ export const ImageEl = memo(function ImageEl({ el }: { el: ElementOf<"image"> })
     const painted = el.data.bgCut != null || !!el.data.erase?.length;
     img = (
       <>
-        {cropping && <img className="np-image np-img-ghost" src={assetUrl(el.data.file)} style={pos} draggable={false} alt="" />}
+        {cropping && <img className="np-image np-img-ghost" src={src} style={pos} draggable={false} alt="" />}
         <div className="np-img-crop">
-          {painted ? <PaintedImage el={el} style={pos} /> : <img className="np-image" src={assetUrl(el.data.file)} style={pos} draggable={false} decoding="async" alt="" />}
+          {painted ? <PaintedImage el={el} style={pos} /> : <img className="np-image" src={src} style={pos} draggable={false} decoding="async" alt="" />}
         </div>
       </>
     );

@@ -5,7 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Images, LayoutGrid, Magnet, Maximize, X } from "lucide-react";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
-import { assetUrl } from "../lib/db";
+import { useAssetUrl } from "../lib/db";
+
+function GalleryImg({ file }: { file: string }) {
+  return <img src={useAssetUrl(file)} alt="" draggable={false} loading="lazy" />;
+}
 import { focusElement } from "./ops";
 import { clearImageFilter, imagesWithTag, showTag, useImageFilter } from "./imageTags";
 import type { CanvasElement, ID } from "../types";
@@ -119,7 +123,7 @@ export function ImageFilterBar() {
                     focusElement(e.id);
                   }}
                 >
-                  <img src={assetUrl(e.data.file)} alt="" draggable={false} loading="lazy" />
+                  <GalleryImg file={e.data.file} />
                 </button>
               ) : null,
             )}

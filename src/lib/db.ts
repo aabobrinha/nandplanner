@@ -1,5 +1,7 @@
 // Acesso ao backend (Rust). Todas as coleções são JSON; ver src-tauri/src/db.rs.
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { create } from "zustand";
 import { queueCloudWrite } from "../store/cloud";
 
 export type Table = "boards" | "elements" | "tasks" | "tags" | "events" | "reminders" | "sounds" | "settings";
@@ -26,8 +28,21 @@ export const db = {
 
 let assetsDirCache: string | null = null;
 
+/** Quantas vezes cada arquivo chegou do download em segundo plano (muda a URL para a imagem recarregar). */
+const useAssetVersions = create<Record<string, number>>(() => ({}));
+let assetListen: Promise<unknown> | null = null;
+
 export async function initAssets() {
   assetsDirCache = await invoke<string>("assets_dir");
+  assetListen ??= listen<string>("asset-ready", (e) => useAssetVersions.setState((s) => ({ [e.payload]: (s[e.payload] ?? 0) + 1 }))).catch(() => null);
+}
+
+/** Igual a assetUrl, mas atualiza quando o arquivo termina de baixar (quadro abre antes das imagens chegarem). */
+export function useAssetUrl(file: string | undefined | null): string {
+  const v = useAssetVersions((s) => (file ? s[file] : undefined));
+  if (!file) return "";
+  const url = assetUrl(file);
+  return v && url ? `${url}?v=${v}` : url;
 }
 
 /** Bytes de um arquivo salvo em assets. */

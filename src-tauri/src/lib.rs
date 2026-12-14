@@ -50,9 +50,32 @@ async fn db_list(app: AppHandle, table: String, parent: Option<String>) -> Resul
     blocking(move || {
         let db = app.state::<Db>();
         let rows = db.list_fresh(&table, parent.as_deref())?;
-        db.hydrate(&app.state::<AssetsDir>().0, &rows)?;
-        Ok(rows)
+        let missing = db.missing_assets(&app.state::<AssetsDir>().0, &rows);
+        if !missing.is_empty() { fetch_assets(app.clone(), missing); }
+        Ok(rows) // os dados voltam na hora; as imagens chegam depois (evento "asset-ready")
     }).await
+}
+
+/// Arquivos sendo baixados agora (não baixa o mesmo duas vezes quando quadros são abertos em seguida).
+static FETCHING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+
+/// Baixa os arquivos em segundo plano, 4 de cada vez, e avisa a interface a cada um que chega.
+fn fetch_assets(app: AppHandle, names: Vec<String>) {
+    let queue: Vec<String> = {
+        let mut busy = FETCHING.lock().unwrap();
+        names.into_iter().filter(|n| busy.insert(n.clone())).collect()
+    };
+    if queue.is_empty() { return; }
+    let queue = std::sync::Arc::new(std::sync::Mutex::new(queue));
+    for _ in 0..4 {
+        let (app, queue) = (app.clone(), queue.clone());
+        std::thread::spawn(move || loop {
+            let Some(name) = queue.lock().unwrap().pop() else { break };
+            let ok = app.state::<Db>().asset(&app.state::<AssetsDir>().0, &name).is_ok();
+            FETCHING.lock().unwrap().remove(&name);
+            if ok { let _ = app.emit("asset-ready", &name); }
+        });
+    }
 }
 
 #[tauri::command]

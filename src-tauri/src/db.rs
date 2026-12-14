@@ -157,12 +157,25 @@ impl Db {
         response(request(&self.client, s, reqwest::Method::POST, &format!("/storage/v1/object/np-assets/{}/{name}", s.user))
             .header("Content-Type", "application/octet-stream").header("x-upsert", "true").body(bytes.to_vec()))?; Ok(())
     }
+    /// Caminho do arquivo no cache local, sem baixar (pode ainda não existir).
+    pub fn cached_path(&self, root: &Path, name: &str) -> Result<PathBuf, String> {
+        check_name(name)?;
+        Ok(self.cache_dir(root)?.join(name))
+    }
     pub fn asset(&self, root: &Path, name: &str) -> Result<PathBuf, String> {
         check_name(name)?;
         let path = self.cache_dir(root)?.join(name);
         if path.is_file() { return Ok(path); }
-        let b = self.backend.lock().unwrap(); let s = session(&b)?;
-        let bytes = response(request(&self.client, s, reqwest::Method::GET, &format!("/storage/v1/object/authenticated/np-assets/{}/{name}", s.user)))?
+        // arquivo da versão local antiga (mesmo nome = mesmo conteúdo, foi ele que a importação enviou): copia sem rede
+        let legacy = root.join("assets").join(name);
+        if legacy.is_file() {
+            let tmp = path.with_extension("copy");
+            if std::fs::copy(&legacy, &tmp).is_ok() && std::fs::rename(&tmp, &path).is_ok() { return Ok(path); }
+            let _ = std::fs::remove_file(&tmp);
+        }
+        // a trava do banco não fica presa durante o download (senão salvar/listar esperam cada imagem baixar)
+        let s = session(&self.backend.lock().unwrap())?.clone();
+        let bytes = response(request(&self.client, &s, reqwest::Method::GET, &format!("/storage/v1/object/authenticated/np-assets/{}/{name}", s.user)))?
             .bytes().map_err(|_| "Falha ao baixar arquivo")?;
         if bytes.len() > MAX_ASSET { return Err("Arquivo maior que 50 MB".into()); }
         let tmp = path.with_extension("download");
@@ -176,10 +189,11 @@ impl Db {
             .json(&json!({"prefixes": [format!("{}/{name}", s.user)]})))?;
         let _ = std::fs::remove_file(root.join("cloud-cache").join(&s.user).join(name)); Ok(())
     }
-    pub fn hydrate(&self, root: &Path, rows: &[Value]) -> Result<(), String> {
+    /// Arquivos citados pelos registros que ainda não estão no cache local.
+    pub fn missing_assets(&self, root: &Path, rows: &[Value]) -> Vec<String> {
         let mut names = Vec::new(); for row in rows { asset_names(row, &mut names); }
         names.sort(); names.dedup();
-        for name in names { self.asset(root, &name)?; } Ok(())
+        names.into_iter().filter(|n| self.cached_path(root, n).map(|p| !p.is_file()).unwrap_or(false)).collect()
     }
     pub fn import_legacy(&self, root: &Path) -> Result<usize, String> {
         let rows = legacy_rows(root)?;
