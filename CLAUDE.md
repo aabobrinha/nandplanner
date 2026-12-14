@@ -48,3 +48,8 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 - Preserve a chave privada original fora do Git e do OneDrive. `release:setup` não deve gerar outra chave para uma linha de atualização já instalada.
 - Updater: `store/updates.ts`, `ui/AppUpdates.tsx`. Não instalar antes de salvar rascunhos/câmera e aguardar a fila de nuvem; mantenha a UI bloqueada durante a preparação final.
 - Workflow preparado cria rascunhos. Gerar um instalador não prova atualização N → N+1 nem autoriza tratar uma release não publicada como operacional.
+
+
+## Distribuição Android (APK direto, sem Google Play)
+- `npm run android:build` gera o APK assinado em `D:\nandplanner-build\android` (SDK/NDK/Gradle no D; ver `scripts/android.mjs`). A chave é criada uma vez pelo usuário com `npm run android:key` e fica em `~/.nandplanner`, fora do Git e do OneDrive; nunca gere outra (o celular recusa atualizar com chave diferente).
+- Código só de desktop fica atrás de `#[cfg(desktop)]` (Rust) ou `isAndroid` (`src/lib/platform.ts`). No Android a atualização procura um `.apk` na última release do GitHub e abre o download no navegador.

@@ -55,7 +55,7 @@ export function beginTaskDrag(e: React.PointerEvent, taskId: ID, opts: { onClick
         taskId,
         x: ev.clientX,
         y: ev.clientY,
-        w: Math.min(260, card.width),
+        w: Math.max(140, Math.min(260, card.width)), // quadro afastado (celular): o cartão na tela fica estreito e o título quebrava letra a letra
         offsetX: Math.min(startX - card.left, 240),
         offsetY: Math.min(startY - card.top, 40),
         over: targetKey(ev.clientX, ev.clientY),
@@ -169,7 +169,7 @@ export function beginEventReorder(e: React.PointerEvent, eventId: ID, day: strin
         label,
         x: ev.clientX,
         y: ev.clientY,
-        w: Math.min(260, card.width),
+        w: Math.max(140, Math.min(260, card.width)), // quadro afastado (celular): o cartão na tela fica estreito e o título quebrava letra a letra
         offsetX: Math.min(startX - card.left, 240),
         offsetY: Math.min(startY - card.top, 40),
         over: same ? "day:" + t!.dataset.dropDay : null,

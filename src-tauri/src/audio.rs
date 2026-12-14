@@ -1,8 +1,11 @@
 //! Reprodução de som numa thread dedicada (o `OutputStream` do rodio não é `Send`).
 //! O som toca no processo Rust, então funciona mesmo com todas as janelas escondidas.
 
+#[cfg(desktop)]
 use rodio::buffer::SamplesBuffer;
+#[cfg(desktop)]
 use rodio::source::Source;
+#[cfg(desktop)]
 use rodio::{Decoder, OutputStream, Sink};
 use std::fs::File;
 use std::io::BufReader;
@@ -10,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
+#[cfg_attr(mobile, allow(dead_code))] // no celular os comandos só são descartados
 pub enum AudioCmd {
     /// Toca um arquivo (ou um bipe padrão se `path` for None).
     /// `looped`: repete até `Stop`; `max_secs`: limite de segurança.
@@ -19,6 +23,7 @@ pub enum AudioCmd {
 
 pub struct Audio(pub Sender<AudioCmd>);
 
+#[cfg(desktop)]
 fn beep() -> Box<dyn Source<Item = f32> + Send> {
     // Bipe duplo (~1,2 s) gerado em memória; repetível em loop.
     const SR: u32 = 44100;
@@ -40,6 +45,7 @@ fn beep() -> Box<dyn Source<Item = f32> + Send> {
     Box::new(SamplesBuffer::new(1, SR, v))
 }
 
+#[cfg(desktop)]
 fn load(path: &Option<PathBuf>) -> Option<Box<dyn Source<Item = f32> + Send>> {
     match path {
         Some(p) => {
@@ -51,6 +57,15 @@ fn load(path: &Option<PathBuf>) -> Option<Box<dyn Source<Item = f32> + Send>> {
     }
 }
 
+// ponytail: sem som nativo no celular; o alarme chega só como notificação. Tocar pela WebView quando o app estiver aberto, se fizer falta.
+#[cfg(mobile)]
+pub fn spawn() -> Audio {
+    let (tx, rx) = channel::<AudioCmd>();
+    std::thread::spawn(move || while rx.recv().is_ok() {});
+    Audio(tx)
+}
+
+#[cfg(desktop)]
 pub fn spawn() -> Audio {
     let (tx, rx) = channel::<AudioCmd>();
     std::thread::spawn(move || {

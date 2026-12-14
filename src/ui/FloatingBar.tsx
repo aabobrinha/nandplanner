@@ -23,6 +23,7 @@ import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../
 import { ColorPicker } from "./ColorPicker";
 import { isEdited, restoreImage, setCropping, useImageCrop } from "../canvas/imageEdit";
 import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Crop, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, RotateCcw, Square, Trash2, WandSparkles } from "lucide-react";
+import { useCanvasUi } from "../canvas/Canvas";
 import "./FloatingBar.css";
 
 const st = () => useBoard.getState();
@@ -139,9 +140,11 @@ export function FloatingBar() {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [open, setOpen] = useState<string | null>(null);
   const cropId = useImageCrop((s) => s.id);
+  // some enquanto move/redimensiona: medir a barra a cada passo forçava o layout da página (arrasto travado no celular)
+  const gesturing = useCanvasUi((s) => s.gestureKind === "move" || s.gestureKind === "resize");
 
   const els = selection.map((id) => elements[id]).filter(Boolean);
-  const visible = els.length > 0 && !editingId;
+  const visible = els.length > 0 && !editingId && !gesturing;
   const key = els.map((e) => e.type + (e.locked ? "L" : "") + (e.groupId ? "G" : "")).join(",");
 
   useLayoutEffect(() => {

@@ -8,7 +8,9 @@ use db::Db;
 use scheduler::{Alarms, AssetsDir, ActiveAlarm, FMT};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem};
+#[cfg(desktop)]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
@@ -251,6 +253,7 @@ async fn alarm_test(app: AppHandle, title: String, fullscreen: bool, sound: bool
 pub(crate) fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
+        #[cfg(desktop)]
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
@@ -279,15 +282,18 @@ fn quit_app(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
-        ))
+        ));
+    builder
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             #[cfg(desktop)]
             {
@@ -296,7 +302,7 @@ pub fn run() {
             }
             // Versão de desenvolvimento aberta pelo Windows (autostart ligado num `tauri dev`):
             // sem o Vite ela não funciona e abre um terminal. Apaga o registro e sai.
-            #[cfg(debug_assertions)]
+            #[cfg(all(desktop, debug_assertions))]
             if std::env::args().any(|a| a == "--hidden") {
                 use tauri_plugin_autostart::ManagerExt;
                 let _ = app.autolaunch().disable();
@@ -314,7 +320,9 @@ pub fn run() {
                 eprintln!("[nandplanner] não foi possível registrar o nome das notificações: {e}");
             }
 
-            // Bandeja
+            // Bandeja (só desktop; no celular o app abre direto)
+            #[cfg(desktop)]
+            {
             let open = MenuItem::with_id(app, "open", "Abrir nandplanner", true, None::<&str>)?;
             let stop = MenuItem::with_id(app, "stop", "Parar alarmes", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
@@ -347,6 +355,7 @@ pub fn run() {
             let hidden = std::env::args().any(|a| a == "--hidden");
             if !hidden {
                 show_main(app.handle());
+            }
             }
 
             scheduler::spawn(app.handle().clone());

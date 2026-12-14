@@ -207,6 +207,52 @@ async function main() {
     });
     check("clicar no vazio salva o texto", B().elements[ids.text].data.text === "texto antes de mover", JSON.stringify(B().elements[ids.text].data.text));
 
+    // ---- celular: um dedo no vazio move o quadro, o segundo dedo vira pinça ----
+    const cams: { x: number; y: number; zoom: number }[] = [];
+    await step("toque: arrastar e pinçar", async () => {
+      B().setTool("select");
+      const t = (type: string, id: number, x: number, y: number) =>
+        canvasEl.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: id === 21, pointerId: id, button: type === "pointermove" ? -1 : 0, buttons: 1, clientX: x, clientY: y }));
+      cams.push({ ...B().camera });
+      t("pointerdown", 21, 5, 500);
+      t("pointermove", 21, 45, 530);
+      cams.push({ ...B().camera });
+      t("pointerdown", 22, 105, 500);
+      t("pointermove", 22, 205, 500);
+      cams.push({ ...B().camera });
+      t("pointerup", 22, 205, 500);
+      t("pointerup", 21, 45, 530);
+      B().setCamera(cams[0]);
+      await frames(2);
+    });
+    const [c0, c1, c2] = cams;
+    check("toque: um dedo move o quadro", !!c1 && c1.x - c0.x === 40 && c1.y - c0.y === 30 && c1.zoom === c0.zoom, JSON.stringify(cams));
+    check("toque: pinça dá zoom", !!c2 && c2.zoom > c1.zoom, JSON.stringify(cams));
+    // arrastar item com o dedo: sem encaixe nas guias (o item pulava) e sem a barra flutuante (travava o arrasto)
+    let touchDev = -1;
+    let barDuring = true;
+    await step("toque: arrastar um post-it", async () => {
+      ops.focusElement(ids.sticky);
+      await frames(2);
+      const node = document.querySelector(`[data-el-id="${ids.sticky}"]`) as HTMLElement;
+      const r = node.getBoundingClientRect();
+      const t = (type: string, x: number, y: number) =>
+        (type === "pointerdown" ? node : canvasEl).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, pointerId: 23, button: type === "pointermove" ? -1 : 0, buttons: 1, clientX: x, clientY: y }));
+      const x = r.left + 10, y = r.top + 10, x0 = B().elements[ids.sticky].x;
+      t("pointerdown", x, y);
+      for (let i = 1; i <= 10; i++) {
+        t("pointermove", x + i * 3, y);
+        await frames(1);
+      }
+      barDuring = !!document.querySelector(".np-fb");
+      touchDev = Math.abs((B().elements[ids.sticky].x - x0) * B().camera.zoom - 30);
+      t("pointerup", x + 30, y);
+      await frames(2);
+      B().undo();
+    });
+    check("toque: post-it segue o dedo sem encaixar", touchDev >= 0 && touchDev < 0.01, String(touchDev));
+    check("barra flutuante some durante o arrasto", !barDuring);
+
     // ---- altura da caixa ----
     await step("texto: puxar para baixo deixa a caixa mais alta", async () => {
       B().updateData(ids.text, { text: "duas\nlinhas", fontSize: 30, autoWidth: false, minH: null });
@@ -632,6 +678,7 @@ async function main() {
     const cloud = await import("/src/store/cloud.ts" as string);
     const mock = (window as any).__SMOKE;
     await B().flushSave(); await cloud.waitForCloudWrites();
+    check("android: comparação de versões do APK", updates.newer("0.2.10", "0.2.9") && updates.newer("1.0.0", "0.9.9") && !updates.newer("0.2.1", "0.2.1") && !updates.newer("0.2.0", "0.2.1"));
     mock.updateMode = "404"; await updates.checkForUpdates();
     check("canal ainda não publicado tem mensagem própria", updates.useUpdates.getState().phase === "unpublished");
     mock.updateMode = "error"; await updates.checkForUpdates();

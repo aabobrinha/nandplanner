@@ -45,7 +45,7 @@ interface CanvasUi {
   guides: Guide[];
   hoverAttach: AttachHit | null;
 }
-const useCanvasUi = create<CanvasUi>(() => ({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null }));
+export const useCanvasUi = create<CanvasUi>(() => ({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null }));
 const setGuides = (guides: Guide[]) => {
   if (guides.length || useCanvasUi.getState().guides.length) useCanvasUi.setState({ guides });
 };
@@ -233,6 +233,8 @@ export function Canvas() {
   const worldRef = useRef<HTMLDivElement>(null);
   const drawPathRef = useRef<SVGPathElement>(null);
   const gesture = useRef<Gesture | null>(null);
+  const touches = useRef(new Map<number, Pt>());
+  const pinch = useRef<{ d: number; zoom: number; w: Pt } | null>(null);
   const dotSideRef = useRef("e");
 
   // ---------- tamanho do viewport ----------
@@ -331,6 +333,21 @@ export function Canvas() {
    */
   const onPointerDownCapture = (e: React.PointerEvent) => {
     const st = useBoard.getState();
+    // toque: o segundo dedo sobre um pan vira pinça (zoom + mover)
+    if (e.pointerType === "touch") {
+      if (e.isPrimary) touches.current.clear(); // primeiro dedo de um toque novo: nada de toques presos
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size === 2 && (!gesture.current || gesture.current.kind === "pan")) {
+        const [a, b] = [...touches.current.values()];
+        const m = toLocal((a.x + b.x) / 2, (a.y + b.y) / 2);
+        pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: st.camera.zoom, w: screenToWorld(st.camera, m.x, m.y) };
+        gesture.current = null;
+        ref.current!.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+    }
     // ferramenta Seta: começa a seta em qualquer lugar (inclusive sobre kanban, planner, imagens)
     if (e.button === 0 && st.tool === "arrow" && !st.spaceDown) {
       const target = e.target as HTMLElement;
@@ -344,9 +361,12 @@ export function Canvas() {
       startArrow(w, hitToEndpoint(hit, w), hit?.id ?? null);
       return;
     }
-    const isPan = e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand"));
-    if (!isPan) return;
     const target = e.target as HTMLElement;
+    // toque com um dedo no espaço vazio move o quadro (no celular não há roda nem espaço)
+    const touchPan = e.pointerType === "touch" && st.tool === "select" &&
+      !target.closest("[data-el-id], [data-handle], [data-arrow-end], [data-connect], [data-bend], [data-interactive], .np-overlay-ui");
+    const isPan = e.button === 1 || (e.button === 0 && (st.spaceDown || st.tool === "hand" || touchPan));
+    if (!isPan) return;
     // com a Mão, campos de texto continuam clicáveis
     if (e.button === 0 && st.tool === "hand" && !st.spaceDown && target.closest("input, textarea, select")) return;
     e.preventDefault();
@@ -408,6 +428,7 @@ export function Canvas() {
         keepRatio: !crop && st.selection.some((id) => st.elements[id]?.type === "image"),
         crop,
       };
+      useCanvasUi.setState({ gestureKind: "resize" });
       return;
     }
     if (dotEl) {
@@ -513,6 +534,16 @@ export function Canvas() {
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = pinch.current;
+    if (p) {
+      const [a, b] = [...touches.current.values()];
+      if (!b) return;
+      const m = toLocal((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const z = Math.min(4, Math.max(0.01, (p.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / p.d));
+      useBoard.getState().setCamera({ zoom: z, x: m.x - p.w.x * z, y: m.y - p.w.y * z });
+      return;
+    }
     const w = toWorld(e.clientX, e.clientY);
     setLastPointerWorld(w);
     const g = gesture.current;
@@ -554,7 +585,8 @@ export function Canvas() {
         let dy = w.y - g.start.y;
         // guias inteligentes
         const moving = unionRects([...g.orig.values()].filter((el) => el.type !== "arrow").map((el) => ({ x: el.x + dx, y: el.y + dy, w: el.w, h: el.h })));
-        if (moving && !e.ctrlKey) {
+        // no toque não encaixa: o dedo é impreciso e o item ficava pulando entre as guias
+        if (moving && !e.ctrlKey && e.pointerType !== "touch") {
           const snap = snapMove(moving, new Set(g.ids), st.elements, viewportWorld(st.camera, size.w, size.h), st.camera.zoom);
           dx += snap.dx;
           dy += snap.dy;
@@ -715,6 +747,16 @@ export function Canvas() {
   }
 
   const onPointerUp = (e: React.PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (pinch.current) {
+      if (touches.current.size < 2) pinch.current = null; // o dedo que sobrar não faz nada até soltar
+      try {
+        ref.current?.releasePointerCapture(e.pointerId);
+      } catch {
+        /* ok */
+      }
+      return;
+    }
     const g = gesture.current;
     gesture.current = null;
     useCanvasUi.setState({ gestureKind: null, marquee: null, create: null, guides: [], hoverAttach: null });

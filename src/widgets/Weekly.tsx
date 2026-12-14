@@ -111,7 +111,6 @@ function DayColumn({ day, tasks, deadlines, events, goals, isToday }: { day: str
   const over = useTaskDrag((s) => s.drag?.over === `day:${day}`);
   // posição de soltura no dia: chave do item seguinte, "" = no fim
   const dropBefore = useTaskDrag((s) => (s.drag?.over === `day:${day}` ? s.drag.before : undefined));
-  const dragging = useTaskDrag((s) => (s.drag ? (s.drag.eventId ? "e:" + s.drag.eventId : "t:" + s.drag.taskId) : null));
   const line = <div className="np-wk-drop-line" />;
   const [addingNote, setAddingNote] = useState(false);
   const tags = useData((s) => s.tags);
@@ -124,6 +123,11 @@ function DayColumn({ day, tasks, deadlines, events, goals, isToday }: { day: str
     ];
     return list.sort((a, b) => a.o - b.o);
   }, [events, tasks]);
+  // só a coluna que tem o item arrastado redesenha ao começar/terminar o arrasto (antes, todas: arrasto travado no celular)
+  const dragging = useTaskDrag((s) => {
+    const k = s.drag ? (s.drag.eventId ? "e:" + s.drag.eventId : "t:" + s.drag.taskId) : null;
+    return k && items.some((it) => it.key === k) ? k : null;
+  });
 
   const renderEvent = (ev: CalEvent) => {
     const tagId = ev.tagIds?.[0] ?? ev.tagId;

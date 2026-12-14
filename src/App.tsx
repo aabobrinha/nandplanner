@@ -29,6 +29,8 @@ import { CloudStatus } from "./ui/CloudStatus";
 import { useCloud } from "./store/cloud";
 import { isSmoke, supabase } from "./lib/supabase";
 import { quitApp } from "./lib/lifecycle";
+import { isAndroid } from "./lib/platform";
+import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { AppUpdates } from "./ui/AppUpdates";
 import { useUpdates } from "./store/updates";
 
@@ -56,6 +58,11 @@ function MainApp() {
   const toast = useUi((s) => s.toast);
   const [error, setError] = useState<string | null>(null);
   useShortcuts();
+
+  // Android 13+: lembretes chegam como notificação, que precisa de permissão
+  useEffect(() => {
+    if (isAndroid) void isPermissionGranted().then((ok) => { if (!ok) return requestPermission(); }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     (async () => {

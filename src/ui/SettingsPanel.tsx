@@ -6,6 +6,7 @@ import "./CloudGate.css";
 import { quitApp } from "../lib/lifecycle";
 import { flushBoardForExit } from "../store/board";
 import { UpdateSettings } from "./AppUpdates";
+import { isAndroid } from "../lib/platform";
 import { invoke } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useData } from "../store/data";
@@ -103,6 +104,7 @@ function SettingsBody() {
   const close = () => useUi.getState().setPanel(null);
 
   useEffect(() => {
+    if (isAndroid) return;
     isEnabled()
       .then((v) => {
         const on = !!v;
@@ -164,7 +166,7 @@ function SettingsBody() {
           </div>
         </section>
 
-        <section className="sp-section">
+        {!isAndroid && <section className="sp-section">
           <h3>Inicialização</h3>
           <label className="np-toggle">
             <input
@@ -176,7 +178,7 @@ function SettingsBody() {
             Iniciar com o Windows
           </label>
           {import.meta.env.DEV && <div className="sp-note">Só no app instalado: a versão de desenvolvimento precisa do Vite rodando.</div>}
-        </section>
+        </section>}
 
         <section className="sp-section">
           <h3>Alarmes</h3>

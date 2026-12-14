@@ -11,7 +11,9 @@
     "tauri": "tauri",
     "release:setup": "node scripts/windows-release.mjs setup",
     "release:windows": "node scripts/windows-release.mjs build",
-    "test:release": "node --test scripts/release.test.mjs"
+    "test:release": "node --test scripts/release.test.mjs",
+    "android:key": "node scripts/android.mjs key",
+    "android:build": "node scripts/android.mjs build"
   },
   "dependencies": {
     "@fontsource-variable/nunito": "^5.3.1",

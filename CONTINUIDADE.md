@@ -22,20 +22,20 @@ O usuário autorizou continuar a implementação e pediu este Markdown detalhado
 
 | Área | Implementação | Verificação feita | O que ainda falta |
 |---|---|---|---|
-| Supabase como banco único | Implementada | Auth acessível; importação real; leituras e gravações reais confirmadas | Validar duas instalações reais ao mesmo tempo |
+| Supabase como banco único | Implementada | Auth acessível; importação real; leituras e gravações reais confirmadas | Validar duas instalações reais ao mesmo tempo (adiado pelo usuário até existir o APK) |
 | Login/cadastro por e-mail e senha | Implementado | Usuário criou conta, confirmou e entrou no app | Recuperação de senha e preparação do e-mail para distribuição |
 | Importação do SQLite antigo | Implementada | Usuário importou seus dados; banco original preservado | Testar uma importação com arquivos reais; o banco migrado não referenciava arquivos |
 | Privacidade por conta/RLS | Implementada | Teste transacional de duas contas no Supabase passou | Repetir após mudanças no esquema/políticas |
 | Imagens e sons privados | Implementado | Políticas SQL e upload/download real de PNG, com cache reconstruído e SHA-256 idêntico | Reprodução de som e leitura entre instalações independentes |
-| Atualização dos dados/Realtime | Implementada | Reconciliação com backend falso passou | Realtime ponta a ponta em duas instalações autenticadas |
+| Atualização dos dados/Realtime | Implementada | Reconciliação com backend falso passou | Realtime ponta a ponta em duas instalações autenticadas (adiado até o APK) |
 | Fila de gravação/erro de rede | Implementada em memória | Falha simulada, reenvio e ordem de gravações passaram | Validar perda e retorno de conexão em sessão real |
 | Lembretes Windows | Adaptados ao Supabase | Cálculos Rust e funções SQL de disparo/adiamento passaram | Testar notificação, áudio e bandeja com conta real e conexão interrompida |
-| Instalador Windows | NSIS 0.2.0 gerado e instalado por usuário | Instalador código 0; versão 0.2.0; usuário entrou e o quadro carregou em `http://tauri.localhost/`, com estado Salvo | Bandeja/autostart e atualização sobre versão anterior |
-| Atualizador Windows | Implementado e canal público 0.2.1 publicado | Manifesto/instalador/assinatura HTTP 200 sem login; SHA-256 e assinaturas criptográficas conferidos | Usuário testar 0.2.0 → 0.2.1 e configurar segredos do CI para builds futuros |
-| Android/APK | Pendente | Não houve compilação nem teste Android | Ambiente, dependências, UI, gestos e lembretes nativos |
-| Atualizador Android | Pendente | Não testado | Definir distribuição e implementar o fluxo correspondente |
+| Instalador Windows | NSIS por usuário; instalado 0.2.0 e atualizado para 0.2.1 | Instalador código 0; usuário entrou e o quadro carregou em `http://tauri.localhost/`; atualização sobre a versão anterior manteve login e dados | Bandeja/autostart; `DisplayVersion` do registro ficou em 0.2.0 após a atualização |
+| Atualizador Windows | Implementado; canal público com 0.2.1 Latest | Canal conferido sem login; **usuário atualizou 0.2.0 → 0.2.1 pelo app**, reiniciou sem perder login nem dados; executável instalado reporta 0.2.1 | Segredos do CI para builds futuros; casos de erro (rede, assinatura inválida) não testados de ponta a ponta |
+| Android/APK | Implementado para arm64 (`npm run android:build`) | APK 0.2.1 **assinado** (10,7 MB, versionCode 2001, minSdk 24, `apksigner verify` ok com esquema v2); smoke com gestos de toque passou; layout em 375 px conferido no navegador | Instalação e teste em aparelho real; lembretes com o app fechado |
+| Atualizador Android | Implementado: APK direto pelo GitHub Releases | Só a comparação de versões (smoke) | Publicar release com `.apk` anexado e testar N → N+1 no celular |
 
-**Etapa atual:** **0.2.1 publicada e marcada Latest**, com a mesma lógica e chave de assinatura, para o usuário testar 0.2.0 → 0.2.1 pelo app. Instalador novo não foi executado nesta máquina; versão instalada confirmada em 0.2.0 antes da publicação. Aguardando resultado do teste pelo usuário. Validação simultânea entre clientes continua pendente.
+**Etapa atual:** Android/APK em andamento: APK 0.2.1 assinado com a chave do usuário em `D:\nandplanner-build\android\nandplanner_0.2.1.apk`. Falta instalar no celular e testar (login, sincronização com o PC, toque, teclado, notificações). Antes disso: distribuição Windows **operacional**: 0.2.1 publicada como Latest e a atualização 0.2.0 → 0.2.1 pelo app foi testada pelo usuário com sucesso, preservando login e dados. O teste com dois aparelhos foi adiado pelo usuário até existir o APK. Próximas frentes: Android/APK, recuperação de senha, bandeja/autostart/alarmes no app instalado e segredos do CI.
 
 ## 3. O que foi implementado na migração Supabase
 
@@ -138,11 +138,13 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 4. **Uma ocorrência de alarme é reivindicada por um dispositivo.** Não prometer notificação duplicada em todos os dispositivos sem mudar essa decisão técnica.
 5. **Supabase gratuito tem cotas e pausa por inatividade.** Acompanhar uso real antes de afirmar que será gratuito para qualquer escala.
 6. **O envio padrão de e-mail do Supabase não é uma solução de distribuição ampla.** Revisar SMTP, limites e URLs permitidas antes de liberar cadastro para outras pessoas.
-7. **APK e teste de atualização instalada N → N+1 continuam pendentes.** O canal público 0.2.0 foi publicado e os downloads foram conferidos. Isso não comprova a troca de versão pelo instalador automático, nem resolve a investigação de persistência de sessão registrada no diário.
+7. **APK ainda não testado em aparelho.** No Android não há som nativo de alarme (só notificação) e o agendador Rust só roda com o processo vivo: lembretes com o app fechado não disparam. A atualização instalada N → N+1 (0.2.0 → 0.2.1) foi testada pelo usuário e manteve login e dados. Casos de falha do updater (rede, assinatura inválida) só foram cobertos pelo smoke com mocks.
 
 ## 7. Próximas etapas e critérios de conclusão
 
 ### 7.1 Validar nuvem em duas instalações
+
+- **Adiado por decisão do usuário (12/12/2026):** fazer este roteiro quando houver o APK, usando PC + celular.
 
 - Entrar na mesma conta em dois clientes isolados.
 - Criar, editar e excluir tarefa/elemento em A e conferir B; repetir B → A.
@@ -159,7 +161,7 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 - Conferir nome/ícone, versão, arquitetura, identificador e comportamento do WebView2.
 - Concluído: instalação por usuário com NSIS `/S`, sem elevação, código 0 e registro 0.2.0 no HKCU.
 - Concluído: abertura sem Vite e login/leitura da conta real. Pendente: bandeja, autostart e áudio no app instalado.
-- Instalar uma versão seguinte sobre a anterior e conferir preservação de conta/dados.
+- Concluído: atualização 0.2.0 → 0.2.1 sobre a versão instalada, com conta e dados preservados (teste do usuário).
 - Não habilitar remoção automática dos dados do app na desinstalação sem decisão explícita.
 - A assinatura de atualizações do Tauri é diferente de um certificado comercial de assinatura do executável Windows. Registrar qual existe e qual falta.
 
@@ -172,8 +174,8 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 - Concluído: UI em português para verificar atualização, mostrar versão/notas, baixar e pedir reinício.
 - Antes de instalar, salvar edição/câmera/canvas e aguardar a fila da nuvem. Uma atualização não pode descartar pendências.
 - Configurar publicação reprodutível (por exemplo GitHub Actions/tauri-action) e segredos do CI sem gravar valores nos arquivos do projeto.
-- Testar versão N → N+1 de verdade, além de nenhuma atualização, erro de rede e pacote com assinatura inválida.
-- Só marcar como operacional após existir release acessível e o teste de atualização instalada passar.
+- Concluído: N → N+1 real (0.2.0 → 0.2.1). Pendente de ponta a ponta: nenhuma atualização, erro de rede e pacote com assinatura inválida (hoje só no smoke).
+- Concluído: release acessível e atualização instalada aprovada; canal considerado operacional.
 
 ### 7.4 Recuperação de senha
 
@@ -185,23 +187,24 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 
 ### 7.5 Android/APK
 
-- Conferir Android Studio, JDK, SDK, NDK e targets Rust necessários.
-- Inicializar o projeto Android Tauri e separar código/dependências desktop (bandeja, autostart, single-instance, janelas) dos alvos mobile.
-- Avaliar compatibilidade do áudio e dos diálogos nativos no Android.
-- Adaptar painel, toolbar, teclado virtual, alvos de toque, zoom e pan multitoque. Reaproveitar dados/lógica React quando possível, sem prometer que apenas compilar o desktop produz uma boa UI mobile.
+- Concluído: SDK em `D:\Android\Sdk` (platform 37, build-tools 37, NDK 30.0.16248370; o Gradle baixou platform/build-tools 36 sozinho), Gradle em `D:\Android\gradle`, JDK 17 da Microsoft, alvo `aarch64-linux-android`. Variáveis de usuário `ANDROID_HOME`, `NDK_HOME`, `GRADLE_USER_HOME` gravadas; `scripts/android.mjs` também as define. Android Studio não é necessário.
+- Concluído: `src-tauri/gen/android` gerado e versionado. Saídas do Gradle vão para `D:\nandplanner-build\android-gradle` (`NP_ANDROID_BUILD_DIR`); só a `.so` copiada (8,7 MB, ignorada pelo Git) e caches pequenos ficam no OneDrive.
+- Concluído: bandeja, autostart, single-instance, rodio e janela de alarme atrás de `#[cfg(desktop)]`; capability `updater.json` só nos desktops. Diálogos (`plugin-dialog`) e notificação compilam no Android.
+- Concluído: um dedo no vazio move o quadro, dois dedos fazem pinça; barra de cima em duas linhas e painéis na largura da tela abaixo de 600 px; `MainActivity` aplica as margens das barras do sistema e do teclado; permissão de notificação pedida ao abrir. Pendente: conferir no aparelho alvos de toque, edição de texto com teclado virtual e menus de contexto (toque longo).
+- Adaptar o que o aparelho mostrar. Reaproveitar dados/lógica React quando possível, sem prometer que apenas compilar o desktop produz uma boa UI mobile.
 - Manter o mesmo projeto Supabase e a mesma conta; testar persistência/renovação de sessão no ciclo de vida mobile.
 - Implementar lembretes por APIs Android apropriadas; uma thread Rust verificando a cada cinco segundos não é suficiente com o app suspenso.
 - Testar permissões, limites de bateria, áudio/notificações, reabertura e reconexão em aparelho real.
-- Gerar e assinar APK, preservar a chave e testar instalação e atualização.
+- Gerar e assinar APK, preservar a chave e testar instalação e atualização. Assinatura: `npm run android:key` (o usuário digita a senha; o agente não manuseia senhas) grava `~/.nandplanner/android-release.jks` e `android-keystore.properties`, fora do Git e do OneDrive. **Nunca gerar outra chave depois do primeiro APK instalado**: o Android recusa atualizar com chave diferente.
 
 ### 7.6 Atualização Android
 
-- Definir com o usuário o canal de distribuição: Google Play ou APK direto.
-- Google Play: preparar conta/publicação e permitir atualização pela loja; considerar fluxo in-app quando necessário.
-- APK direto: verificar versão, baixar pacote autenticado, validar integridade/origem e abrir instalação com confirmação do sistema.
+- Decisão do usuário (12/12/2026): **APK direto, sem Google Play**.
+- Implementado (`store/updates.ts`): no Android o app consulta `releases/latest` do GitHub, procura um asset `.apk`, compara a versão e abre o download no navegador; o Android pede confirmação para instalar. Origem/integridade: o sistema só aceita a atualização se a assinatura for da mesma chave do app instalado.
+- Para publicar: anexar `nandplanner_<versão>.apk` (de `D:\nandplanner-build\android`) à mesma release do GitHub que recebe o instalador Windows. Release sem `.apk` = celular não vê atualização.
 - Não prometer instalação silenciosa em aparelhos Android comuns.
 - O updater desktop do Tauri não atende Android; precisa de integração específica.
-- Conferir os requisitos atuais de verificação do desenvolvedor e distribuição aplicáveis ao Brasil.
+- Verificação de desenvolvedor do Google (consultado em 12/12/2026): vale no Brasil desde 30/09/2026 para apps vindos das lojas participantes; APK baixado direto ainda não é checado, e ADB/"fluxo avançado" continuam instalando apps não registrados. O Google anunciou extensão global em 2027: revisar antes de cada distribuição ampla.
 
 ## 8. Arquivos e comandos para retomar
 
@@ -217,6 +220,7 @@ Houve falta de espaço ao compilar. `cargo clean --package nandplanner` removeu 
 | Esquema remoto/testes | `supabase/migrations/`, `supabase/tests/rls.sql` |
 | Distribuição/permissões | `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/default.json` |
 | Teste da interface | `smoke/run.mjs`, `smoke/index.html`, `smoke/smoke.ts` |
+| Android | `scripts/android.mjs`, `src-tauri/gen/android/`, `src/lib/platform.ts` |
 
 ```powershell
 npx tsc --noEmit
@@ -226,6 +230,9 @@ npm run test:smoke
 # Dentro de src-tauri:
 cargo check
 cargo test --lib
+# Android (chave uma vez, pelo usuário; depois o APK assinado em D:\nandplanner-build\android):
+npm run android:key
+npm run android:build
 ```
 
 Repositório remoto configurado: `https://github.com/aabobrinha/nandplanner.git`. As alterações desta migração ainda estavam **sem commit** ao criar este documento. Use `git status` antes de trabalhar; não reverta mudanças que não são suas e não presuma que o remoto já contenha o estado local.
@@ -361,10 +368,10 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 #### Próximo passo exato para outro agente
 
 1. Ler este MD, os dois guias do projeto e `git status`; preservar todas as alterações locais.
-2. Confirmar as janelas/processos e a sessão atuais antes de controlar a UI; não reutilizar IDs de janelas desta sessão. Na publicação do canal o app estava fechado. Investigar a possível perda de login ao reiniciar, descrita abaixo.
-3. Para concluir a nuvem, executar o roteiro de dois clientes independentes e áudio da seção 7.1. Um cliente de desenvolvimento e um instalado carregarem os dados em momentos distintos não comprova Realtime simultâneo.
+2. Confirmar as janelas/processos e a sessão atuais antes de controlar a UI; não reutilizar IDs de janelas desta sessão. A suspeita de perda de login ao reiniciar foi descartada (ver diário de 12/12, atualização 0.2.1 testada).
+3. O roteiro de dois clientes da seção 7.1 fica para quando existir o APK (decisão do usuário). Um cliente de desenvolvimento e um instalado carregarem os dados em momentos distintos não comprova Realtime simultâneo.
 4. Canal 0.2.0 já publicado. Não sobrescrever seus artefatos nem mover sua tag. Não embutir token GitHub ou chave administrativa Supabase no app. Manter a chave de assinatura original.
-5. Criar a próxima versão com a mesma chave e testar atualização instalada N → N+1, preservando sessão/dados e bloqueando instalação enquanto houver gravações pendentes. Configuração do CI permanece separada da publicação manual já concluída.
+5. Atualização N → N+1 aprovada com 0.2.0 → 0.2.1. Próximas versões: avançar o número em package.json, package-lock.json, Cargo.toml, Cargo.lock e tauri.conf.json e assinar com a mesma chave. Configuração do CI permanece separada da publicação manual.
 6. Android depende de SDK/NDK ainda ausentes. Não prometer APK pronto ou atualizador Android baseado no plugin desktop.
 
 ### 12/12/2026 — instalador 0.2.0 regenerado com as mudanças de interface
@@ -404,3 +411,32 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 - Consulta anônima ao endpoint Latest retornou manifesto 0.2.1 HTTP 200. Instalador e assinatura HTTP 200; hash dos bytes baixados e assinatura conferem com os originais. Release 0.2.0 permanece preservada.
 - Confirmado executável instalado ainda em **0.2.0**; nenhum instalador novo foi iniciado pelo agente. O usuário fará o teste em Configurações → Atualizações do aplicativo → Verificar atualizações → Baixar → Instalar e reiniciar.
 - Resultado real da atualização, persistência de sessão e dados após reinício **ainda não confirmado**. Registrar o relato/observação quando o usuário terminar; não marcar N → N+1 como aprovado só porque o canal retorna a versão nova.
+
+### 12/12/2026 — atualização 0.2.0 → 0.2.1 aprovada pelo usuário
+
+- Relato do usuário: atualizou pelo app (Configurações → Atualizações do aplicativo), **funcionou**, e ao reiniciar **não perdeu o login**.
+- Evidência local: `%LOCALAPPDATA%\nandplanner\nandplanner.exe` reporta FileVersion/ProductVersion **0.2.1**; processo reaberto às 20:51 pelo instalador. `Local Storage\leveldb` do WebView recebeu gravação às 20:07, depois do login: a suspeita registrada na entrada "instalador 0.2.0 regenerado" (sessão não persistida) **foi descartada**.
+- Observação menor: a chave HKCU `Uninstall\nandplanner` continua com `DisplayVersion` 0.2.0, embora o modelo NSIS do Tauri grave `DisplayVersion` em toda instalação e o `uninstall.exe` tenha sido regravado às 20:51:31. Efeito visível: "Apps instalados" do Windows mostra 0.2.0. Não afeta o updater (que compara com a versão do app). Conferir de novo na próxima atualização.
+- Decisão do usuário: o teste em dois aparelhos (seção 7.1) fica para quando existir o APK.
+- Nenhum código alterado nesta etapa; só documentação.
+
+### 12/12/2026 — APK Android: ambiente e primeiro build
+
+- Pedido do usuário: gerar o APK e instalar o necessário; distribuição por APK direto, sem Google Play.
+- Implementado (sem commit): ambiente no D (ver 7.5), projeto `gen/android`, separação desktop/mobile no Rust, `scripts/android.mjs` (`android:key`, `android:build`), assinatura lida de `~/.nandplanner/android-keystore.properties`, atualização por APK (7.6), toque/pinça, layout estreito, margens do sistema e permissão de notificação.
+- Validado: `tsc` sem erros; smoke completo sem falhas e 0 erros de console, com passos novos de toque e de comparação de versões; `aapt2` confirma pacote `com.nandplanner.app` 0.2.1, versionCode 2001, `arm64-v8a`, permissão `POST_NOTIFICATIONS`.
+- **Não validado:** APK assinado, instalação, login, sincronização e lembretes em aparelho real. Nenhum celular conectado por ADB.
+- Bloqueio: a chave de assinatura depende do usuário digitar a senha em `npm run android:key`. Depois, `npm run android:build` gera `D:\nandplanner-build\android\nandplanner_0.2.1.apk`.
+- Resolvido no mesmo dia: o usuário criou a chave e rodou o build. `~/.nandplanner/android-release.jks` existe; `apksigner verify` aprovou o APK (esquema v2, certificado `CN=nandplanner`, SHA-256 `48a56e26…b7c6`). Esse certificado identifica a linha de atualização: APKs futuros precisam ter o mesmo. APK sem assinatura antigo apagado.
+- Próximo passo exato: o usuário instala o APK no celular e faz o roteiro 7.1 (PC + celular).
+
+### 12/12/2026 — primeiro retorno do celular: ícone e arrasto
+
+- Relato do usuário: APK 0.2.1 instalado no celular; ícone era o padrão do Tauri e "arrastar itens tá bugado". Detalhe pedido: o item **pula ou atrasa**, em post-its/textos/formas, tarefas, widgets e imagens.
+- Ícone: `tauri android init` não copiou `src-tauri/icons/android`, que também estava errado (camada da frente = quadrado escuro inteiro sobre fundo branco; a máscara do launcher cortaria o desenho). Refeito a partir de `icons/icon.png`: camada da frente com o ícone a 66% em fundo transparente e fundo `#252927`; prévias com máscara redonda/arredondada/quadrada conferidas. Copiado para `gen/android/.../res` e `icons/android`. **`app-icon.svg` está desatualizado** (desenho antigo de post-its); não rodar `tauri icon` com ele.
+- Arrasto, medido no navegador com toque simulado (custo por passo, PC):
+  - Itens do quadro: 6,8 ms → 1,8 ms. Causas: a barra flutuante media o próprio tamanho a cada passo (layout forçado) e agora some durante mover/redimensionar; o encaixe nas guias fazia o item tremer até 6 px em volta do dedo e foi desligado no toque (mouse mantém).
+  - Tarefas: todas as colunas de dia de todo planner redesenhavam ao começar/terminar o arrasto (agora só a que tem o item); a fantasma usava a largura do cartão na tela, que com o quadro afastado chegava a 4–13 px (título letra a letra, 40–66 ms no primeiro passo). Largura mínima 140 px → ~24 ms no primeiro passo e 1,5–3 ms nos seguintes.
+- Validado: `tsc`, smoke completo sem falhas e 0 erros de console, com passo novo de arrastar post-it no toque. **Não validado no aparelho**; aguardando o usuário instalar o APK novo.
+- APK regenerado (23:25, ainda 0.2.1/versionCode 2001, instala por cima): `apksigner` confere o mesmo certificado `48a56e26…b7c6`; ícone adaptativo no pacote com fundo `#252927`.
+- Não tratado (sem relato): toque dentro de listas roláveis dos widgets (`touch-action` automático) pode fazer o navegador rolar a lista e cancelar o arrasto da tarefa.

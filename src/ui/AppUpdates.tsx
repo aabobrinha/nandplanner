@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { checkForUpdates, downloadUpdate, installUpdate, useUpdates } from "../store/updates";
 import { isSmoke } from "../lib/supabase";
+import { isAndroid } from "../lib/platform";
 import { useState } from "react";
 import "./AppUpdates.css";
 
 const TEXT = {
   idle: "Verifique se há uma nova versão do app.", checking: "Verificando…", current: "Você está usando a versão mais recente.",
-  unpublished: "O canal de atualizações ainda não está disponível. Tente novamente mais tarde.", available: "Há uma nova versão disponível.",
+  unpublished: "O canal de atualizações ainda não está disponível. Tente novamente mais tarde.", available: isAndroid ? "Há uma nova versão. Baixe o APK e toque no arquivo baixado para instalar." : "Há uma nova versão disponível.",
   downloading: "Baixando e verificando a atualização…", ready: "Atualização pronta para instalar.",
   installing: "Salvando suas alterações antes de reiniciar…", error: "Não foi possível verificar atualizações.",
 };

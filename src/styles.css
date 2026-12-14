@@ -1355,3 +1355,23 @@ textarea,
   font-size: 14px;
   cursor: pointer;
 }
+
+/* Celular (Android): barra de cima em duas linhas e painéis na largura da tela */
+@media (max-width: 600px) {
+  .np-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .np-topbar-right {
+    margin-left: auto;
+  }
+  .np-topbar .np-logo {
+    display: none;
+  }
+  .np-panel {
+    top: 124px;
+    left: 10px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+  }
+}

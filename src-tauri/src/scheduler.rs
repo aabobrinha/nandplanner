@@ -14,7 +14,9 @@ use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager};
+#[cfg(desktop)]
+use tauri::{WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_notification::NotificationExt;
 
 /// Registra o AppUserModelID do app no Windows (nome e ícone mostrados nas notificações).
@@ -334,6 +336,11 @@ pub fn volume(db: &Db) -> f32 {
         .unwrap_or(1.0)
 }
 
+/// No celular não há segunda janela: o alarme fica na notificação e no aviso dentro do app.
+#[cfg(mobile)]
+pub fn show_alarm_window(_app: &AppHandle) {}
+
+#[cfg(desktop)]
 pub fn show_alarm_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("alarm") {
         let _ = w.show();
