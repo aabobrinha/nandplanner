@@ -7,7 +7,7 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 ## Continuidade entre agentes
 - Leia `CONTINUIDADE.md` antes de continuar trabalho de Supabase, distribuição, atualizações ou mobile.
 - Mantenha esse arquivo atualizado após cada etapa relevante, teste ou bloqueio e antes de encerrar a sessão. Registre implementação separadamente de validação real e indique o próximo passo exato.
-- Nunca inclua senhas, tokens, chaves privadas ou dados pessoais de teste no documento. Preserve a decisão de Supabase como único banco ativo.
+- Nunca inclua senhas, tokens, chaves privadas ou dados pessoais de teste no documento. Há dois modos de armazenamento, escolhidos na tela de entrada: conta no Supabase ou "usar apenas localmente" (SQLite). Não há sincronização entre eles.
 
 ## Comandos
 - `npx tsc --noEmit` — checagem de tipos (rode sempre ao terminar uma alteração no frontend)
@@ -16,7 +16,7 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 - Teste de fumaça (pegue loops/erros de render antes de gerar build): `npx vite --port 1420` em segundo plano + `sh smoke/run.sh`. Monta o app inteiro em Chromium headless com perfil isolado com backend Tauri falso (`smoke/index.html`) e exercita elementos, widgets, painéis, menu de contexto e filtro de imagens (`smoke/smoke.ts`). Ao criar feature nova, acrescente um passo lá.
 
 ## Arquitetura
-- **Rust (`src-tauri/src`)**: `db.rs` (Supabase REST autenticado; SQLite somente para importação legada em leitura), `scheduler.rs` (agendador de lembretes, roda a cada 5 s, dispara notificação/janela de alarme/som), `audio.rs` (som via rodio numa thread), `lib.rs` (comandos, bandeja, autostart, fechar = esconder).
+- **Rust (`src-tauri/src`)**: `db.rs` (Supabase REST autenticado, ou SQLite no modo local; também lê o banco legado para importação), `scheduler.rs` (agendador de lembretes, roda a cada 5 s, dispara notificação/janela de alarme/som), `audio.rs` (som via rodio numa thread), `lib.rs` (comandos, bandeja, autostart, fechar = esconder).
 - **Tipos**: `src/types.ts` (fonte da verdade; Rust lê os mesmos campos JSON em camelCase). Datas são texto local: `"YYYY-MM-DD"` e `"YYYY-MM-DDTHH:MM"` — use `src/lib/dates.ts`.
 - **Stores (zustand)**:
   - `store/data.ts` — `useData`: quadros, tarefas, tags, eventos, lembretes, sons, configurações. Cada ação envia ao Supabase pela fila em memória de `store/cloud.ts`.
@@ -37,7 +37,9 @@ App de desktop (Tauri 2 + React 19 + TS + Vite) estilo Miro para organização p
 - Sem dependências novas sem necessidade real.
 
 ## Armazenamento na nuvem
-- Supabase é o único banco ativo; não reintroduza gravações locais em SQLite. `db.rs` mantém apenas cache temporário em RAM e cópias de arquivos em `cloud-cache/<user>/`.
+- Dois modos, sem sincronização entre eles (decisão do usuário em 15/12/2026):
+  - **Nuvem:** Supabase. `db.rs` mantém só cache temporário em RAM e cópias de arquivos em `cloud-cache/<user>/`.
+  - **Local** ("Usar apenas localmente", sem conta): `Db::configure_local` usa `%APPDATA%/com.nandplanner.app/nandplanner.db` (mesmo esquema da versão antiga: tabela por coleção `id/parent/data/updated`) e os arquivos em `assets/`. A escolha fica em `localStorage` (`src/lib/mode.ts`). No modo local não há login, Realtime nem atualização periódica. Todo método de `Db` precisa tratar os dois modos.
 - A URL e a chave publicável vêm de `.env.local`; nunca use `service_role`/`sb_secret_` no app. RLS por `auth.uid()` é obrigatória em registros e Storage.
 - `CloudGate` autentica e configura a sessão Rust antes de inicializar os stores. A importação legada exige conta vazia e preserva o banco original.
 - Gravações passam por `lib/db.ts` e `store/cloud.ts`. Pendências não podem ser tratadas como salvas; sair deve aguardar `flushBoardForExit` e `waitForCloudWrites`.

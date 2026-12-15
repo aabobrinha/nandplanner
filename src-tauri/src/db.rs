@@ -7,9 +7,12 @@ pub const TABLES: &[&str] = &["boards", "elements", "tasks", "tags", "events", "
 pub const MAX_ASSET: usize = 50 * 1024 * 1024;
 #[derive(Clone)]
 struct Session { url: String, key: String, token: String, user: String }
+/// Modo "usar apenas localmente": SQLite no computador (o mesmo nandplanner.db da versão antiga) e arquivos em assets/.
+struct Local { conn: rusqlite::Connection, assets: PathBuf }
 #[derive(Default)]
 struct Backend {
     session: Option<Session>,
+    local: Option<Local>,
     cache: HashMap<String, (Instant, Vec<Value>)>,
     #[cfg(test)]
     memory: bool,
@@ -55,6 +58,7 @@ impl Db {
     }
     pub fn configure(&self, url: String, key: String, token: Option<String>) -> Result<Option<String>, String> {
         let mut b = self.backend.lock().unwrap();
+        b.local = None;
         let Some(token) = token else { b.session = None; b.cache.clear(); return Ok(None); };
         let parsed = reqwest::Url::parse(&url).map_err(|_| "URL do Supabase inválida")?;
         if parsed.scheme() != "https" || !parsed.host_str().is_some_and(|h| h.ends_with(".supabase.co")) || parsed.path() != "/" || !parsed.username().is_empty() || parsed.password().is_some() || parsed.query().is_some() || parsed.fragment().is_some() {
@@ -68,13 +72,36 @@ impl Db {
         if b.session.as_ref().map(|old| (&old.url, &old.user)) != Some((&s.url, &s.user)) { b.cache.clear(); }
         let id = s.user.clone(); b.session = Some(s); Ok(Some(id))
     }
-    pub fn user(&self) -> Result<String, String> { Ok(session(&self.backend.lock().unwrap())?.user.clone()) }
+    /// Liga o modo local: sem conta e sem internet. Usa o banco do computador (cria se não existir).
+    pub fn configure_local(&self, root: &Path) -> Result<(), String> {
+        std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+        let conn = rusqlite::Connection::open(root.join("nandplanner.db")).map_err(|e| e.to_string())?;
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;").map_err(|e| e.to_string())?;
+        for t in TABLES {
+            conn.execute_batch(&format!(
+                "CREATE TABLE IF NOT EXISTS {t} (id TEXT PRIMARY KEY, parent TEXT, data TEXT NOT NULL, updated INTEGER NOT NULL);
+                 CREATE INDEX IF NOT EXISTS {t}_parent ON {t}(parent);"
+            )).map_err(|e| e.to_string())?;
+        }
+        let assets = root.join("assets");
+        std::fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
+        let mut b = self.backend.lock().unwrap();
+        b.session = None; b.cache.clear(); b.local = Some(Local { conn, assets });
+        Ok(())
+    }
+    pub fn is_local(&self) -> bool { self.backend.lock().unwrap().local.is_some() }
+    pub fn user(&self) -> Result<String, String> {
+        let b = self.backend.lock().unwrap();
+        if b.local.is_some() { return Ok("local".into()); }
+        Ok(session(&b)?.user.clone())
+    }
     pub fn clear_cache(&self) { self.backend.lock().unwrap().cache.clear(); }
     pub fn list(&self, table: &str, parent: Option<&str>) -> Result<Vec<Value>, String> { self.read(table, parent, false) }
     pub fn list_fresh(&self, table: &str, parent: Option<&str>) -> Result<Vec<Value>, String> { self.read(table, parent, true) }
     fn read(&self, table: &str, parent: Option<&str>, fresh: bool) -> Result<Vec<Value>, String> {
         check_table(table)?;
         let mut b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local { return local_list(&l.conn, table, parent); }
         let cache_key = format!("{table}:{}", parent.unwrap_or(""));
         if let Some((at, rows)) = b.cache.get(&cache_key) {
             #[cfg(test)]
@@ -97,17 +124,39 @@ impl Db {
         b.cache.insert(cache_key, (Instant::now(), out.clone())); Ok(out)
     }
     pub fn get(&self, table: &str, id: &str) -> Result<Option<Value>, String> {
+        check_table(table)?;
+        if let Some(l) = &self.backend.lock().unwrap().local { return local_get(&l.conn, table, id); }
         Ok(self.list(table, None)?.into_iter().find(|v| v.get("id").and_then(Value::as_str) == Some(id)))
     }
     pub fn claim_reminder(&self, expected: &Value, fired_at: &str, snooze: bool) -> Result<bool, String> {
-        let mut b = self.backend.lock().unwrap(); let s = session(&b)?;
+        let mut b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local {
+            // mesma regra da função do Supabase: só registra se o lembrete não mudou desde a leitura
+            let id = expected.get("id").and_then(Value::as_str).ok_or("lembrete sem id")?;
+            let Some(mut cur) = local_get(&l.conn, "reminders", id)? else { return Ok(false) };
+            if &cur != expected { return Ok(false); }
+            if let Some(o) = cur.as_object_mut() {
+                if snooze { o.insert("snoozedUntil".into(), Value::Null); } else { o.insert("lastFired".into(), Value::String(fired_at.into())); }
+            }
+            local_put(&l.conn, "reminders", &[cur])?;
+            return Ok(true);
+        }
+        let s = session(&b)?;
         let claimed = response(request(&self.client, s, reqwest::Method::POST, "/rest/v1/rpc/np_claim_reminder")
             .json(&json!({"reminder_id":expected["id"], "expected":expected, "fired_at":fired_at, "snooze":snooze})))?
             .json::<bool>().map_err(|_| "Resposta de alarme inválida")?;
         b.cache.remove("reminders:"); Ok(claimed)
     }
     pub fn snooze_reminder(&self, id: &str, until: &str) -> Result<(), String> {
-        let mut b = self.backend.lock().unwrap(); let s = session(&b)?;
+        let mut b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local {
+            if let Some(mut cur) = local_get(&l.conn, "reminders", id)? {
+                if let Some(o) = cur.as_object_mut() { o.insert("snoozedUntil".into(), Value::String(until.into())); }
+                local_put(&l.conn, "reminders", &[cur])?;
+            }
+            return Ok(());
+        }
+        let s = session(&b)?;
         response(request(&self.client, s, reqwest::Method::POST, "/rest/v1/rpc/np_snooze_reminder")
             .json(&json!({"reminder_id":id, "until_at":until})))?;
         b.cache.remove("reminders:"); Ok(())
@@ -116,6 +165,7 @@ impl Db {
         check_table(table)?;
         if rows.is_empty() { return Ok(()); }
         let mut b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local { return local_put(&l.conn, table, rows); }
         #[cfg(test)]
         if b.memory {
             let (_, saved) = b.cache.entry(format!("{table}:")).or_insert((Instant::now(), Vec::new()));
@@ -131,7 +181,17 @@ impl Db {
     pub fn delete(&self, table: &str, ids: &[String]) -> Result<(), String> {
         check_table(table)?;
         if ids.is_empty() { return Ok(()); }
-        let mut b = self.backend.lock().unwrap(); let s = session(&b)?;
+        let mut b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local {
+            let tx = l.conn.unchecked_transaction().map_err(|e| e.to_string())?;
+            for id in ids {
+                tx.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [id]).map_err(|e| e.to_string())?;
+                // como o gatilho do Supabase: apagar um quadro apaga os elementos dele
+                if table == "boards" { tx.execute("DELETE FROM elements WHERE parent = ?1", [id]).map_err(|e| e.to_string())?; }
+            }
+            return tx.commit().map_err(|e| e.to_string());
+        }
+        let s = session(&b)?;
         for chunk in ids.chunks(100) {
             let filter = format!("in.({})", chunk.iter().map(|id| serde_json::to_string(id).unwrap()).collect::<Vec<_>>().join(","));
             response(request(&self.client, s, reqwest::Method::DELETE, "/rest/v1/np_records")
@@ -141,19 +201,32 @@ impl Db {
     }
     pub fn delete_by_parent(&self, table: &str, parent: &str) -> Result<(), String> {
         check_table(table)?;
-        let mut b = self.backend.lock().unwrap(); let s = session(&b)?;
+        let mut b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local {
+            l.conn.execute(&format!("DELETE FROM {table} WHERE parent = ?1"), [parent]).map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+        let s = session(&b)?;
         response(request(&self.client, s, reqwest::Method::DELETE, "/rest/v1/np_records")
             .query(&[("user_id", format!("eq.{}", s.user)), ("collection", format!("eq.{table}")), ("parent", format!("eq.{parent}"))]))?;
         b.cache.clear(); Ok(())
     }
     pub fn cache_dir(&self, root: &Path) -> Result<PathBuf, String> {
+        if let Some(l) = &self.backend.lock().unwrap().local { return Ok(l.assets.clone()); }
         let path = root.join("cloud-cache").join(self.user()?);
         std::fs::create_dir_all(&path).map_err(|e| e.to_string())?; Ok(path)
     }
     pub fn upload(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
         check_name(name)?;
         if bytes.len() > MAX_ASSET { return Err("Arquivo maior que 50 MB".into()); }
-        let b = self.backend.lock().unwrap(); let s = session(&b)?;
+        let b = self.backend.lock().unwrap();
+        if let Some(l) = &b.local {
+            let path = l.assets.join(name);
+            let tmp = path.with_extension("saving");
+            std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+            return std::fs::rename(tmp, path).map_err(|e| e.to_string());
+        }
+        let s = session(&b)?;
         response(request(&self.client, s, reqwest::Method::POST, &format!("/storage/v1/object/np-assets/{}/{name}", s.user))
             .header("Content-Type", "application/octet-stream").header("x-upsert", "true").body(bytes.to_vec()))?; Ok(())
     }
@@ -166,6 +239,7 @@ impl Db {
         check_name(name)?;
         let path = self.cache_dir(root)?.join(name);
         if path.is_file() { return Ok(path); }
+        if self.is_local() { return Err(format!("Arquivo ausente: {name}")); }
         // arquivo da versão local antiga (mesmo nome = mesmo conteúdo, foi ele que a importação enviou): copia sem rede
         let legacy = root.join("assets").join(name);
         if legacy.is_file() {
@@ -184,6 +258,10 @@ impl Db {
     }
     pub fn delete_asset(&self, root: &Path, name: &str) -> Result<(), String> {
         check_name(name)?;
+        if let Some(l) = &self.backend.lock().unwrap().local {
+            let _ = std::fs::remove_file(l.assets.join(name));
+            return Ok(());
+        }
         let b = self.backend.lock().unwrap(); let s = session(&b)?;
         response(request(&self.client, s, reqwest::Method::DELETE, "/storage/v1/object/np-assets")
             .json(&json!({"prefixes": [format!("{}/{name}", s.user)]})))?;
@@ -213,6 +291,41 @@ impl Db {
         b.cache.clear(); Ok(rows.len())
     }
 }
+// ---------- modo local (SQLite) ----------
+fn local_list(conn: &rusqlite::Connection, table: &str, parent: Option<&str>) -> Result<Vec<Value>, String> {
+    let sql = match parent { Some(_) => format!("SELECT data FROM {table} WHERE parent = ?1"), None => format!("SELECT data FROM {table}") };
+    let mut st = conn.prepare(&sql).map_err(|e| e.to_string())?;
+    let map = |r: &rusqlite::Row| r.get::<_, String>(0);
+    let rows: Vec<String> = match parent {
+        Some(p) => st.query_map([p], map).map_err(|e| e.to_string())?.flatten().collect(),
+        None => st.query_map([], map).map_err(|e| e.to_string())?.flatten().collect(),
+    };
+    Ok(rows.into_iter().filter_map(|s| serde_json::from_str(&s).ok()).collect())
+}
+fn local_get(conn: &rusqlite::Connection, table: &str, id: &str) -> Result<Option<Value>, String> {
+    let mut st = conn.prepare(&format!("SELECT data FROM {table} WHERE id = ?1")).map_err(|e| e.to_string())?;
+    let mut rows = st.query([id]).map_err(|e| e.to_string())?;
+    match rows.next().map_err(|e| e.to_string())? {
+        Some(r) => Ok(serde_json::from_str(&r.get::<_, String>(0).map_err(|e| e.to_string())?).ok()),
+        None => Ok(None),
+    }
+}
+fn local_put(conn: &rusqlite::Connection, table: &str, rows: &[Value]) -> Result<(), String> {
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    {
+        let mut st = tx.prepare(&format!(
+            "INSERT INTO {table} (id, parent, data, updated) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET parent = excluded.parent, data = excluded.data, updated = excluded.updated"
+        )).map_err(|e| e.to_string())?;
+        let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+        for row in rows {
+            let id = row.get("id").and_then(Value::as_str).filter(|id| !id.is_empty()).ok_or("objeto sem id")?;
+            let parent = if table == "elements" { row.get("boardId").and_then(Value::as_str) } else { None };
+            st.execute(rusqlite::params![id, parent, row.to_string(), ts]).map_err(|e| e.to_string())?;
+        }
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
 fn asset_names(v: &Value, out: &mut Vec<String>) {
     match v {
         Value::Object(obj) => for (key, value) in obj {
@@ -239,6 +352,51 @@ pub fn legacy_rows(root: &Path) -> Result<Vec<Value>, String> {
         }
     }
     Ok(rows)
+}
+#[cfg(test)]
+mod local_tests {
+    use super::*;
+    #[test]
+    fn local_mode_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("np-local-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = Db::new().unwrap();
+        db.configure_local(&dir).unwrap();
+        assert_eq!(db.user().unwrap(), "local");
+        db.put("boards", &[json!({"id": "b1", "name": "Quadro"})]).unwrap();
+        db.put("elements", &[json!({"id": "e1", "boardId": "b1"}), json!({"id": "e2", "boardId": "b2"})]).unwrap();
+        assert_eq!(db.list("elements", Some("b1")).unwrap().len(), 1);
+        let rem = json!({"id": "r1", "lastFired": null});
+        db.put("reminders", &[rem.clone()]).unwrap();
+        assert!(db.claim_reminder(&rem, "2026-12-14T10:00", false).unwrap());
+        assert!(!db.claim_reminder(&rem, "2026-12-14T10:00", false).unwrap(), "segundo disparo recusado");
+        assert_eq!(db.get("reminders", "r1").unwrap().unwrap()["lastFired"], "2026-12-14T10:00");
+        db.snooze_reminder("r1", "2026-12-14T11:00").unwrap();
+        assert_eq!(db.get("reminders", "r1").unwrap().unwrap()["snoozedUntil"], "2026-12-14T11:00");
+        db.upload("a.png", b"png").unwrap();
+        assert!(db.asset(&dir, "a.png").unwrap().is_file());
+        db.delete("boards", &["b1".into()]).unwrap();
+        assert!(db.list("elements", Some("b1")).unwrap().is_empty(), "elementos do quadro apagado somem");
+        drop(db);
+        // reabrir: os dados continuam lá
+        let db = Db::new().unwrap();
+        db.configure_local(&dir).unwrap();
+        assert_eq!(db.list("elements", None).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// Confere uma CÓPIA do banco real (pasta em NP_REAL_COPY): `cargo test real_copy -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn real_copy_reads() {
+        let Ok(dir) = std::env::var("NP_REAL_COPY") else { return };
+        let db = Db::new().unwrap();
+        db.configure_local(Path::new(&dir)).unwrap();
+        for t in TABLES { println!("{t}: {}", db.list(t, None).unwrap().len()); }
+        for b in db.list("boards", None).unwrap() {
+            let id = b["id"].as_str().unwrap();
+            println!("quadro {:?}: {} elementos", b["name"], db.list("elements", Some(id)).unwrap().len());
+        }
+    }
 }
 #[cfg(test)]
 mod tests {

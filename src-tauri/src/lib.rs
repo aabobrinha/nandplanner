@@ -32,6 +32,16 @@ async fn cloud_session(app: AppHandle, url: String, key: String, token: Option<S
     }).await
 }
 
+/// "Usar apenas localmente": sem conta, dados no SQLite deste computador.
+#[tauri::command]
+async fn local_session(app: AppHandle) -> Result<(), String> {
+    blocking(move || {
+        app.state::<Db>().configure_local(&app.state::<AssetsDir>().0)?;
+        let _ = app.emit("data-changed", "reminders");
+        Ok(())
+    }).await
+}
+
 #[tauri::command]
 fn cloud_invalidate(db: State<Db>) { db.clear_cache(); }
 
@@ -387,6 +397,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             cloud_session,
             cloud_invalidate,
+            local_session,
             legacy_count,
             legacy_import,
             db_list,

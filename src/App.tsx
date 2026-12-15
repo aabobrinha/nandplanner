@@ -28,6 +28,7 @@ import { CloudGate } from "./ui/CloudGate";
 import { CloudStatus } from "./ui/CloudStatus";
 import { useCloud } from "./store/cloud";
 import { isSmoke, supabase } from "./lib/supabase";
+import { localMode } from "./lib/mode";
 import { quitApp } from "./lib/lifecycle";
 import { AppUpdates } from "./ui/AppUpdates";
 import { useUpdates } from "./store/updates";
@@ -84,7 +85,7 @@ function MainApp() {
   }, [theme]);
 
   useEffect(() => {
-    if (!ready || isSmoke) return;
+    if (!ready || isSmoke || localMode) return; // modo local: nada para sincronizar
     let stopped = false;
     let refreshing = false;
     const refresh = async () => {

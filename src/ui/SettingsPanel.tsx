@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCloud } from "../store/cloud";
 import { signOutCloud } from "./CloudGate";
+import { chooseLocal, leaveLocal, localMode } from "../lib/mode";
 import "./CloudGate.css";
 import { quitApp } from "../lib/lifecycle";
 import { flushBoardForExit } from "../store/board";
@@ -145,13 +146,27 @@ function SettingsBody() {
       </div>
       <div className="np-panel-body">
         <UpdateSettings />
-        <section className="sp-section cloud-account">
+        {localMode ? (
+          <section className="sp-section cloud-account">
+            <h3>Armazenamento</h3>
+            <span>Usando apenas localmente: os dados ficam salvos neste computador, sem conta.</span>
+            <button className="np-btn" disabled={pending > 0} onClick={() => void flushBoardForExit().then(leaveLocal)}>Entrar em uma conta</button>
+          </section>
+        ) : <section className="sp-section cloud-account">
           <h3>Conta e nuvem</h3>
           <span>{email || "Conta de teste"}</span>
           <span>{pending ? `${pending} gravação(ões) pendente(s)` : "Alterações enviadas ao Supabase"}</span>
           <button className="np-btn" disabled={pending > 0} onClick={() => void logout()}>Sair da conta</button>
+          <button
+            className="np-btn"
+            disabled={pending > 0}
+            title="Abre os dados salvos neste computador (sem conta e sem internet). Os dados da nuvem não são copiados."
+            onClick={() => void flushBoardForExit().then(() => { chooseLocal(); window.location.reload(); }).catch((e) => setAccountError(String(e)))}
+          >
+            Usar apenas localmente
+          </button>
           {accountError && <p role="alert">{accountError}</p>}
-        </section>
+        </section>}
         <section className="sp-section">
           <h3>Aparência</h3>
           <div className="sp-seg">

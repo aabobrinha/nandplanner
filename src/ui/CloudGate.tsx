@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { isSmoke, supabase, supabaseKey, supabaseUrl } from "../lib/supabase";
 import { useCloud, waitForCloudWrites, retryCloudWrites } from "../store/cloud";
 import { BrandSymbol } from "./BrandSymbol";
+import { chooseLocal, localMode, startLocal } from "../lib/mode";
 import "./CloudGate.css";
 
 export function CloudGate({ children }: { children: ReactNode }) {
@@ -24,7 +25,13 @@ export function CloudGate({ children }: { children: ReactNode }) {
   useEffect(() => { if (showApp) setStarted(true); }, [showApp]);
 
   useEffect(() => {
-    if (isSmoke || !supabase) { setReady(true); return; }
+    if (isSmoke) { setReady(true); return; }
+    if (localMode) {
+      // sem conta: liga o banco deste computador e abre o app direto
+      startLocal().then(() => { setUser("local"); setReady(true); }).catch((e) => { setError(String(e)); setReady(true); });
+      return;
+    }
+    if (!supabase) { setReady(true); return; }
     let active = true;
     let chain = Promise.resolve();
     const apply = (session: Session | null) => {
@@ -82,6 +89,15 @@ export function CloudGate({ children }: { children: ReactNode }) {
     } catch (e) { setError(authMessage(e)); }
     finally { setBusy(false); }
   };
+  const useLocal = async () => {
+    setBusy(true); setError(null);
+    try {
+      await startLocal();
+      chooseLocal();
+      // recarrega para o app iniciar já no modo local (sem sessão da nuvem, sem sincronização)
+      window.location.reload();
+    } catch (e) { setError(String(e)); setBusy(false); }
+  };
   const migrate = async () => {
     setBusy(true); setError(null);
     try { await invoke("legacy_import"); setNeedsImport(false); }
@@ -95,10 +111,11 @@ export function CloudGate({ children }: { children: ReactNode }) {
     {!showApp && <div className="cloud-gate"><div className="cloud-card">
     <BrandSymbol size={40} />
     <h1>nandplanner</h1>
-    {!supabase && !isSmoke ? <>
+    {localMode ? <p>Abrindo seus quadros…</p> : !supabase && !isSmoke ? <>
       <h2>Configure a conexão</h2>
       <p>Preencha VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no arquivo .env.local e reinicie o app.</p>
       <p>Use somente a chave publicável. As tabelas e as regras de acesso estão na migração em supabase/migrations.</p>
+      <LocalChoice busy={busy} onPick={useLocal} />
     </> : !ready ? <p>Conectando à sua conta…</p> : needsImport ? <>
       <h2>Seus quadros na nuvem</h2>
       <p>Encontramos {legacyCount} registros no banco deste computador. Você pode importá-los para sua conta, junto com as imagens e os sons.</p>
@@ -115,11 +132,20 @@ export function CloudGate({ children }: { children: ReactNode }) {
         <button className="np-btn primary" disabled={busy}>{busy ? "Aguarde…" : signup ? "Criar conta" : "Entrar"}</button>
       </form>
       <button className="cloud-switch" disabled={busy} onClick={() => { setSignup(!signup); setError(null); }}>{signup ? "Já tenho uma conta" : "Criar uma conta"}</button>
+      <LocalChoice busy={busy} onPick={useLocal} />
     </>}
     {error && <p className="cloud-error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
   </div></div>}
   </>;
+}
+
+function LocalChoice({ busy, onPick }: { busy: boolean; onPick: () => void }) {
+  return <div className="cloud-local">
+    <div className="cloud-or"><span>ou</span></div>
+    <button className="np-btn" disabled={busy} onClick={onPick}>Usar apenas localmente</button>
+    <small>Não necessita de conta. Os dados ficam salvos só neste computador.</small>
+  </div>;
 }
 
 function authMessage(e: unknown) {

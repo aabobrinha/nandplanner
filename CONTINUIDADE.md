@@ -16,6 +16,8 @@ O usuário quer transformar o nandplanner em um app distribuível e sincronizado
 
 **Decisão explícita:** o Supabase é o único banco ativo. O usuário preferiu depender de internet a manter um sistema de sincronização entre SQLite e nuvem. Não reintroduza um banco local para uso normal sem discutir essa mudança de escopo.
 
+**Atualização (15/12/2026):** a pedido do usuário, a tela de entrada ganhou "Usar apenas localmente" ("não necessita de conta"). Nesse modo o app usa o SQLite deste computador (`nandplanner.db`, o mesmo banco da versão antiga) e `assets/`, sem login e sem nuvem. Nas Configurações dá para trocar de modo: "Usar apenas localmente" na nuvem, "Entrar em uma conta" no local. **Não há sincronização entre os dois modos.** Continua sem decisão como juntar dados de um modo no outro. Validado: teste Rust `local_mode_roundtrip` e leitura de uma cópia do banco real (3 quadros, 396 elementos, todos os 111 arquivos citados presentes).
+
 O usuário autorizou continuar a implementação e pediu este Markdown detalhado para alternar entre Codex e Claude. Essa autorização inclui o trabalho necessário no código e a configuração do projeto Supabase já aberto no navegador. Não autoriza publicar dados privados, apagar dados pessoais, contratar planos pagos ou guardar senhas no repositório.
 
 ## 2. Resumo do estado atual
