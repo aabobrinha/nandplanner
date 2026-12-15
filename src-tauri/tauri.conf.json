@@ -28,7 +28,8 @@
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "$APPDATA/cloud-cache/**"
+          "$APPDATA/cloud-cache/**",
+          "$APPDATA/assets/**"
         ]
       }
     }
