@@ -536,3 +536,18 @@
 .np-bd-range-hint.is-error {
   color: var(--danger);
 }
+/* dia da semana: canto de cima à esquerda, espelhando o selo "hoje" */
+.np-bd-date .np-bd-wd {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.np-bd-date .np-bd-wd.is-weekend {
+  color: var(--accent);
+}

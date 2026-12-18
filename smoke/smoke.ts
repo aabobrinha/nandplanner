@@ -347,6 +347,18 @@ async function main() {
       await frames(2);
     });
     check("período não mudou e aviso aparece", period().days === 9 && !!bel().querySelector(".np-bd-range-hint.is-error"));
+    {
+      const wds = [...bel().querySelectorAll(".np-bd-day:not(.is-out) .np-bd-wd")].map((e) => e.textContent);
+      check("cada dia mostra o dia da semana", wds.length === 9 && wds[0] === "ter", wds.join(","));
+    }
+    if (location.search.includes("stop=budgetdays")) {
+      const card = bel().querySelector(".np-bd-day:not(.is-out)") as HTMLElement;
+      const r = card.getBoundingClientRect();
+      const cam = B().camera;
+      ops.fitRect({ x: (r.left - cam.x) / cam.zoom - 20, y: (r.top - cam.y) / cam.zoom - 20, w: (r.width * 3) / cam.zoom + 40, h: r.height / cam.zoom + 40 }, 20, 3);
+      out.style.display = "none";
+      return;
+    }
   }
 
   {

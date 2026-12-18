@@ -102,6 +102,8 @@ function Lines({ lines, onChange, addLabel, compact }: { lines: BudgetLine[]; on
 
 // ---------------- calendário ----------------
 
+const WD_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
 const DayCell = memo(function DayCell({ elId, period, day, lines, isToday }: { elId: string; period: BudgetPeriod; day: BudgetDay; lines: BudgetLine[]; isToday: boolean }) {
   const d = parseDay(day.date);
   const setLines = (next: BudgetLine[]) => patchPeriod(elId, period.id, (p) => ({ ...p, entries: { ...p.entries, [day.date]: next } }));
@@ -114,6 +116,7 @@ const DayCell = memo(function DayCell({ elId, period, day, lines, isToday }: { e
         <b>{d.getDate()}</b>
         <span>{fmt(d, "MMM").replace(".", "")}</span>
         {isToday && <em>hoje</em>}
+        <i className={`np-bd-wd${d.getDay() === 0 || d.getDay() === 6 ? " is-weekend" : ""}`}>{WD_SHORT[d.getDay()]}</i>
       </div>
       <div className="np-bd-max">máx {num(day.max)} €</div>
       <button
