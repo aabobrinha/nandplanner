@@ -1,6 +1,7 @@
 package com.nandplanner.app
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -33,6 +34,8 @@ class AgendaPlugin(private val activity: Activity) : Plugin(activity) {
                     "sync" -> replace(args.getJSONArray("items"))
                     "pin" -> setPinned(args.getString("key"), args.getBoolean("pinned"))
                     "resume" -> rebuild()
+                    "backgroundTest" -> scheduleBackgroundTest()
+                    "batterySettings" -> openBatterySettings()
                     "exactSettings" -> if (Build.VERSION.SDK_INT >= 31 && !canScheduleExact()) {
                         activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${activity.packageName}")))
                     }
@@ -46,6 +49,18 @@ class AgendaPlugin(private val activity: Activity) : Plugin(activity) {
                 status() + ("target" to target)
             }
         }
+    }
+
+    private fun openBatterySettings() {
+        if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+            try {
+                activity.startActivity(Intent("com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY")
+                    .setPackage("com.samsung.android.lool").putExtra("activity_type", 2))
+                return
+            } catch (_: ActivityNotFoundException) { /* abre os detalhes do app em outras versões da One UI */ }
+            catch (_: SecurityException) { /* o fabricante pode restringir o atalho */ }
+        }
+        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")))
     }
 
     private fun run(invoke: Invoke, work: () -> Map<String, Any?>) {

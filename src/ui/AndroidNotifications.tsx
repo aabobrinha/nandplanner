@@ -9,7 +9,14 @@ import { useCloud } from "../store/cloud";
 import { useData } from "../store/data";
 import { useUi } from "../store/ui";
 
-type AgendaState = { pinned: string[]; allowed: boolean; exact: boolean; target?: string | null };
+type AgendaState = {
+  pinned: string[];
+  allowed: boolean;
+  exact: boolean;
+  backgroundRestricted: boolean;
+  samsung: boolean;
+  target?: string | null;
+};
 type AgendaRequest = { action: string; items?: ReturnType<typeof agendaItems>; key?: string; pinned?: boolean };
 const useAgenda = create(() => ({ state: null as AgendaState | null, error: null as string | null, changing: null as string | null }));
 let queue: Promise<unknown> = Promise.resolve();
@@ -48,7 +55,7 @@ function queueAgenda<T>(run: () => Promise<T>) {
   return next;
 }
 
-const openSettings = (action: "exactSettings" | "notificationSettings") => {
+const openSettings = (action: "exactSettings" | "notificationSettings" | "batterySettings") => {
   void queueAgenda(() => send({ action })).catch(() => {});
 };
 
@@ -57,26 +64,31 @@ export function useAndroidAgenda(ready: boolean) {
   useEffect(() => {
     if (!isAndroid || !ready || (!userId && !isSmoke)) return;
     let stopped = false;
-    let pending: number | undefined;
+    let queued = false;
+    let refreshOnResume = false;
     const sync = (resume = false) => {
+      refreshOnResume ||= resume;
+      if (queued) return;
+      queued = true;
       void queueAgenda(async () => {
+        queued = false;
         if (stopped) return;
+        const reopen = refreshOnResume;
+        refreshOnResume = false;
         await send({ action: "sync", items: agendaItems() });
-        if (resume && !stopped) await send({ action: "resume" });
+        if (reopen && !stopped) await send({ action: "resume" });
       }).catch(() => {});
     };
     const resume = () => sync(document.visibilityState === "visible");
     const unsubscribe = useData.subscribe((state, previous) => {
       if (state.tasks === previous.tasks && state.events === previous.events) return;
-      window.clearTimeout(pending);
-      pending = window.setTimeout(() => sync(), 150);
+      sync();
     });
     sync(true);
     window.addEventListener("focus", resume);
     document.addEventListener("visibilitychange", resume);
     return () => {
       stopped = true;
-      window.clearTimeout(pending);
       unsubscribe();
       window.removeEventListener("focus", resume);
       document.removeEventListener("visibilitychange", resume);
@@ -122,6 +134,10 @@ export function AndroidNotificationSettings() {
   const state = useAgenda((s) => s.state);
   const error = useAgenda((s) => s.error);
   if (!isAndroid) return null;
+  const test = () => void queueAgenda(async () => {
+    await send({ action: "backgroundTest" });
+    useUi.getState().showToast("Teste agendado para daqui a 1 minuto. Retire o app dos recentes.");
+  }).catch(() => {});
   return <section className="sp-section">
     <h3>Notificações da agenda</h3>
     <button className="np-btn" onClick={() => openSettings("notificationSettings")}>Configurar notificações do Android</button>
@@ -130,6 +146,12 @@ export function AndroidNotificationSettings() {
       <button className="np-btn" onClick={() => openSettings("exactSettings")}>Permitir alarmes exatos</button>
     </>}
     {state?.allowed === false && <span>As notificações estão desativadas no Android.</span>}
+    {state?.backgroundRestricted && <span>O Android restringiu o nandplanner em segundo plano.</span>}
+    {state?.samsung && <span>Se o Galaxy suspender o nandplanner, adicione-o à lista de apps nunca suspensos.</span>}
+    <button className="np-btn" onClick={() => openSettings("batterySettings")}>
+      {state?.samsung ? "Abrir apps nunca suspensos" : "Configurações de bateria do app"}
+    </button>
+    <button className="np-btn" disabled={!state?.allowed || !state.exact} onClick={test}>Testar aviso em 1 minuto</button>
     {error && <p role="alert">Falha nas notificações da agenda. {error}</p>}
   </section>;
 }
@@ -139,5 +161,6 @@ export function AndroidNotificationPrompt() {
   if (!state) return null;
   if (!state.allowed) return <button className="np-btn" onClick={() => openSettings("notificationSettings")}>Ativar notificações da agenda</button>;
   if (!state.exact) return <button className="np-btn" onClick={() => openSettings("exactSettings")}>Permitir avisos no horário exato</button>;
+  if (state.backgroundRestricted) return <button className="np-btn" onClick={() => openSettings("batterySettings")}>Ver restrições de segundo plano</button>;
   return null;
 }

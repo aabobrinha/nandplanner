@@ -53,7 +53,8 @@
           mock.pins ||= new Set();
           if (request.action === "sync") mock.agenda = request.items;
           if (request.action === "pin") request.pinned ? mock.pins.add(request.key) : mock.pins.delete(request.key);
-          return { allowed: true, exact: true, pinned: [...mock.pins] };
+          if (request.action === "backgroundTest") mock.backgroundTest = true;
+          return { allowed: true, exact: true, backgroundRestricted: false, samsung: true, pinned: [...mock.pins] };
         }
         // imagem de 40×40: fundo branco com um quadrado preto no meio (10..30)
         case "asset_read": return await new Promise((res) => { const c = document.createElement("canvas"); c.width = c.height = 40; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 40, 40); x.fillStyle = "#000"; x.fillRect(10, 10, 20, 20); c.toBlob((b) => b.arrayBuffer().then(res), "image/png"); });

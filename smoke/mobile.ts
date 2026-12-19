@@ -9,6 +9,7 @@ type Point = { x: number; y: number };
 type SmokeMobile = {
   errors: string[];
   agenda?: { key: string }[];
+  backgroundTest?: boolean;
   touch?: { from: Point; to: Point } | null;
   ghostVisible?: boolean;
 };
@@ -88,6 +89,10 @@ export async function runMobileSmoke() {
 
   clickButton("Configurações");
   await waitFor(() => useUi.getState().panel === "settings", "Painel de configurações não abriu");
+  await waitFor(() => [...document.querySelectorAll(".settings-panel button")].some((el) => el.textContent === "Abrir apps nunca suspensos"), "Atalho de bateria Samsung ausente");
+  clickButton("Testar aviso em 1 minuto");
+  await waitFor(() => S.backgroundTest && document.querySelector(".np-toast")?.textContent?.includes("Retire o app dos recentes"), "Teste em segundo plano não foi agendado pela ponte nativa simulada");
+  passed.push("Configurações Samsung oferecem exceção de bateria e agendamento do teste em segundo plano");
   androidBack();
   await waitFor(() => !useUi.getState().panel, "Voltar não fechou o painel");
   if (useUi.getState().mobilePage !== "today") throw new Error("Voltar saiu do Meu dia antes de fechar o painel");

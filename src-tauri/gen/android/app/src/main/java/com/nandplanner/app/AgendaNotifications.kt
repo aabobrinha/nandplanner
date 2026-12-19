@@ -1,6 +1,7 @@
 package com.nandplanner.app
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -24,6 +25,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private const val ALERT = "com.nandplanner.app.AGENDA_ALERT"
+private const val BACKGROUND_TEST = "com.nandplanner.app.AGENDA_BACKGROUND_TEST"
+private const val TEST_NOTICE = "agenda-background-test"
 private const val REFRESH_PIN = "com.nandplanner.app.REFRESH_PIN"
 private const val PIN = "com.nandplanner.app.PIN"
 private const val UNPIN = "com.nandplanner.app.UNPIN"
@@ -39,13 +42,17 @@ class AgendaReceiver : BroadcastReceiver() {
         try {
             AgendaNotifications.access(context) {
                 when (intent.action) {
-                    ALERT -> deliver(intent.getLongExtra("at", 0))
+                    ALERT -> deliver()
+                    BACKGROUND_TEST -> deliverBackgroundTest()
                     REFRESH_PIN -> refreshPins()
                     PIN, UNPIN -> {
                         val (account, key) = intent.data?.pathSegments?.takeIf { it.size == 2 } ?: return@access
                         if (isAccount(account)) setPinned(key, intent.action == PIN)
                     }
-                    else -> rebuild()
+                    else -> {
+                        rebuild()
+                        restoreBackgroundTest()
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -65,7 +72,9 @@ internal class AgendaNotifications private constructor(private val context: Cont
     fun setAccount(account: String?) {
         if (isAccount(account)) return
         items().keys.forEach(::cancelNotice)
-        prefs.edit().clear().putString("account", account).apply()
+        prefs.edit().clear().putString("account", account).persist()
+        scheduleWakeup(BACKGROUND_TEST, 0)
+        cancelNotice(TEST_NOTICE)
         rebuild()
     }
 
@@ -76,7 +85,7 @@ internal class AgendaNotifications private constructor(private val context: Cont
         val next = parseItems(rows)
         val pins = pinned().intersect(next.keys)
         (old.keys - next.keys).forEach(::cancelNotice)
-        prefs.edit().putString("items", stored).putStringSet("pins", pins).apply()
+        prefs.edit().putString("items", stored).putStringSet("pins", pins).persist()
         rebuild()
     }
 
@@ -85,7 +94,7 @@ internal class AgendaNotifications private constructor(private val context: Cont
         val old = pinned()
         if ((key in old) == pin) return
         val next = if (pin) old + key else old - key
-        prefs.edit().putStringSet("pins", next).apply()
+        prefs.edit().putStringSet("pins", next).persist()
         cancelNotice(key)
         rebuild()
     }
@@ -94,18 +103,25 @@ internal class AgendaNotifications private constructor(private val context: Cont
         "pinned" to pinned().sorted(),
         "allowed" to NotificationManagerCompat.from(context).areNotificationsEnabled(),
         "exact" to canScheduleExact(),
+        "backgroundRestricted" to (Build.VERSION.SDK_INT >= 28 && context.getSystemService(ActivityManager::class.java).isBackgroundRestricted),
+        "samsung" to Build.MANUFACTURER.equals("samsung", ignoreCase = true),
     )
 
     fun rebuild() {
         val now = System.currentTimeMillis()
         val scheduled = prefs.getLong("scheduled", 0)
-        if (scheduled in 1..now) deliver(scheduled) else scheduleAlert(now)
+        if (scheduled in 1..now) deliver() else scheduleAlert(now)
         refreshPins(force = true)
     }
 
-    fun deliver(at: Long) {
+    fun deliver() {
         val now = System.currentTimeMillis()
-        if (at == 0L || at != prefs.getLong("scheduled", 0) || at > now) return
+        val at = prefs.getLong("scheduled", 0)
+        if (at == 0L) return
+        if (at > now) {
+            scheduleWakeup(ALERT, at)
+            return
+        }
         val floor = maxOf(at - 1, now - MAX_DELAY)
         val pins = pinned()
         for (item in items().values) {
@@ -129,19 +145,49 @@ internal class AgendaNotifications private constructor(private val context: Cont
         val pins = pinned()
         val next = items().values.asSequence().filter { it.key !in pins }
             .mapNotNull { it.nextAlert(now, zone)?.at }.minOrNull() ?: 0L
-        prefs.edit().putLong("scheduled", next).apply()
-        val operation = broadcast(ALERT, next)
-        if (next == 0L) {
+        if (next != prefs.getLong("scheduled", 0)) prefs.edit().putLong("scheduled", next).persist()
+        scheduleWakeup(ALERT, next)
+    }
+
+    private fun scheduleWakeup(action: String, at: Long) {
+        val operation = broadcast(action)
+        if (at == 0L) {
             alarms.cancel(operation)
-        } else {
-            if (canScheduleExact()) {
-                try {
-                    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
-                    return
-                } catch (_: SecurityException) { /* a permissão pode ser retirada durante o agendamento */ }
-            }
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
+            return
         }
+        if (canScheduleExact()) {
+            // O Android mostra o próximo alarme no sistema e sai do modo de baixo consumo para entregá-lo.
+            try {
+                alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, openApp()), operation)
+                return
+            } catch (_: SecurityException) { /* a permissão pode ser retirada durante o agendamento */ }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, operation)
+    }
+
+    fun scheduleBackgroundTest() {
+        check(NotificationManagerCompat.from(context).areNotificationsEnabled()) { "Autorize notificações no Android." }
+        check(canScheduleExact()) { "Autorize alarmes exatos para testar em um minuto." }
+        val at = System.currentTimeMillis() + MINUTE
+        prefs.edit().putLong("backgroundTest", at).persist()
+        cancelNotice(TEST_NOTICE)
+        scheduleWakeup(BACKGROUND_TEST, at)
+    }
+
+    fun restoreBackgroundTest() {
+        val at = prefs.getLong("backgroundTest", 0)
+        if (at > System.currentTimeMillis()) scheduleWakeup(BACKGROUND_TEST, at)
+    }
+
+    fun deliverBackgroundTest() {
+        val at = prefs.getLong("backgroundTest", 0)
+        if (at == 0L) return
+        if (at > System.currentTimeMillis()) {
+            scheduleWakeup(BACKGROUND_TEST, at)
+            return
+        }
+        prefs.edit().remove("backgroundTest").persist()
+        post(AgendaItem(TEST_NOTICE, "Teste de notificação", null, null), "O Android entregou este aviso pelo alarme agendado.", false)
     }
 
     fun refreshPins(force: Boolean = false) {
@@ -192,11 +238,7 @@ internal class AgendaNotifications private constructor(private val context: Cont
         val channel = if (pinned) PIN_CHANNEL else if (item.meeting) MEETING_CHANNEL else TASK_CHANNEL
         val category = if (item.meeting) "Reunião" else "Tarefa"
         val icon = if (item.meeting) R.drawable.ic_agenda_meeting else R.drawable.ic_agenda_task
-        val tap = Intent(context, MainActivity::class.java).apply {
-            action = OPEN_AGENDA
-            data = itemUri(account, item.key)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
+        val itemTarget = if (item.key == TEST_NOTICE) null else itemUri(account, item.key)
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(icon)
             .setColor(if (item.meeting) Color.rgb(114, 86, 202) else Color.rgb(19, 121, 91))
@@ -206,11 +248,11 @@ internal class AgendaNotifications private constructor(private val context: Cont
             .setSubText(if (pinned) "Fixada · $category" else category)
             .setCategory(if (item.meeting) NotificationCompat.CATEGORY_EVENT else NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(PendingIntent.getActivity(context, 0, tap, FLAGS))
+            .setContentIntent(openApp(itemTarget))
             .setAutoCancel(!pinned)
             .setOngoing(pinned)
             .setShowWhen(!pinned)
-            .addAction(0, if (pinned) "Desafixar" else "Fixar", broadcast(if (pinned) UNPIN else PIN, uri = tap.data))
+        if (itemTarget != null) builder.addAction(0, if (pinned) "Desafixar" else "Fixar", broadcast(if (pinned) UNPIN else PIN, itemTarget))
         if (pinned) builder.setOnlyAlertOnce(true).setSilent(true)
         else builder.setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
         manager.notify(item.key, NOTICE_ID, builder.build())
@@ -245,11 +287,19 @@ internal class AgendaNotifications private constructor(private val context: Cont
         }
     }
 
-    private fun broadcast(actionName: String, at: Long = 0, uri: Uri? = null): PendingIntent {
+    private fun openApp(uri: Uri? = null): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = if (uri == null) Intent.ACTION_MAIN else OPEN_AGENDA
+            data = uri
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(context, 0, intent, FLAGS)
+    }
+
+    private fun broadcast(actionName: String, uri: Uri? = null): PendingIntent {
         val intent = Intent(context, AgendaReceiver::class.java).apply {
             action = actionName
             data = uri
-            putExtra("at", at)
         }
         return PendingIntent.getBroadcast(context, 0, intent, FLAGS)
     }
@@ -267,6 +317,10 @@ internal class AgendaNotifications private constructor(private val context: Cont
 
         fun <T> access(context: Context, work: AgendaNotifications.() -> T): T = synchronized(lock) {
             AgendaNotifications(context.applicationContext).work()
+        }
+
+        private fun android.content.SharedPreferences.Editor.persist() {
+            check(commit()) { "Não foi possível salvar a agenda de notificações no aparelho." }
         }
 
         private fun itemUri(account: String, key: String): Uri = Uri.Builder().scheme("nandplanner")
