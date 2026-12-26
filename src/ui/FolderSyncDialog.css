@@ -1,0 +1,51 @@
+.np-fsync-intro {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.np-fsync-files {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.np-fsync code {
+  font-size: 12px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+.np-fsync-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.np-fsync-box > .np-btn.primary {
+  align-self: flex-start;
+}
+.np-fsync-dir {
+  font-size: 13px;
+  font-weight: 700;
+  word-break: break-all;
+}
+.np-fsync-state {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.np-fsync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.np-fsync-actions .np-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

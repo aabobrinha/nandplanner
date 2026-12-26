@@ -23,6 +23,8 @@ import { HelpPanel } from "./ui/HelpPanel";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { ExportDialog } from "./ui/ExportDialog";
 import { TaskNoteHover } from "./widgets/TaskNoteHover";
+import { FolderSyncDialog } from "./ui/FolderSyncDialog";
+import { startFolderSync } from "./canvas/folderSync";
 import { RemindersPanel } from "./ui/RemindersPanel";
 import { AlarmBanner } from "./ui/AlarmBanner";
 import { AlarmWindow } from "./ui/AlarmWindow";
@@ -87,6 +89,10 @@ function MainApp() {
   }, [theme]);
 
   useEffect(() => {
+    if (ready) startFolderSync();
+  }, [ready]);
+
+  useEffect(() => {
     if (!ready || isSmoke || localMode) return; // modo local: nada para sincronizar
     let stopped = false;
     let refreshing = false;
@@ -139,6 +145,7 @@ function MainApp() {
       <ConfirmDialog />
       <ExportDialog />
       <TaskNoteHover />
+      <FolderSyncDialog />
       {toast && <div className="np-toast">{toast.text}</div>}
     </div>
   );

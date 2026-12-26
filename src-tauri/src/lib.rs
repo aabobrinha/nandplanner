@@ -166,6 +166,93 @@ fn urlencoding_decode(s: &str) -> Result<String, String> {
     String::from_utf8(out).map_err(|_| "caminho inválido".into())
 }
 
+// ---------- pasta sincronizada (quadro exportado para leitura por IA) ----------
+
+const SYNC_MARK: &str = ".nandplanner-export";
+const SYNC_FILES: &[&str] = &["README.md", "BOARD.md", "TASKS.md", "board.json", "map.png"];
+
+fn sync_name_ok(name: &str) -> bool {
+    SYNC_FILES.contains(&name) || name.strip_prefix("assets/").is_some_and(|n| db::check_name(n).is_ok())
+}
+
+/// Write só quando o conteúdo mudou (não mexe na data do arquivo à toa).
+fn write_if_changed(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    if std::fs::read(path).map(|old| old == bytes).unwrap_or(false) { return Ok(()); }
+    let tmp = path.with_extension("np-saving");
+    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| { let _ = std::fs::remove_file(&tmp); e.to_string() })
+}
+
+/// Pasta final: a escolhida, se estiver vazia ou já for nossa; senão uma subpasta própria dentro dela
+/// (nunca sobrescreve README.md etc. de um projeto).
+#[tauri::command]
+async fn folder_sync_prepare(dir: String, board_name: String) -> Result<String, String> {
+    blocking(move || {
+        let base = std::path::PathBuf::from(&dir);
+        if !base.is_dir() { return Err("Pasta não encontrada.".into()); }
+        let ours = |p: &std::path::Path| p.join(SYNC_MARK).is_file();
+        let empty = std::fs::read_dir(&base).map_err(|e| e.to_string())?.next().is_none();
+        let target = if ours(&base) || empty {
+            base
+        } else {
+            let slug: String = board_name.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else if c == ' ' { '-' } else { '_' }).collect();
+            let sub = base.join(format!("{}-nandplanner", slug.trim_matches(['-', '_']).to_lowercase().chars().take(60).collect::<String>()));
+            if sub.exists() && !ours(&sub) && std::fs::read_dir(&sub).map_err(|e| e.to_string())?.next().is_some() {
+                return Err(format!("A pasta {} já existe e não é do nandplanner. Escolha outra.", sub.display()));
+            }
+            sub
+        };
+        std::fs::create_dir_all(target.join("assets")).map_err(|e| e.to_string())?;
+        std::fs::write(target.join(SYNC_MARK), "Pasta gerada pelo nandplanner. Os arquivos aqui são reescritos a cada mudança no quadro.\n").map_err(|e| e.to_string())?;
+        Ok(target.to_string_lossy().into_owned())
+    }).await
+}
+
+#[derive(serde::Deserialize)]
+struct SyncFile { name: String, content: String }
+
+/// Grava os arquivos de texto, copia as imagens citadas para assets/ e apaga de assets/ as que saíram do quadro.
+#[tauri::command]
+async fn folder_sync_write(app: AppHandle, dir: String, files: Vec<SyncFile>, assets: Vec<String>) -> Result<(), String> {
+    blocking(move || {
+        let base = std::path::PathBuf::from(&dir);
+        if !base.join(SYNC_MARK).is_file() { return Err("A pasta sincronizada sumiu ou mudou. Escolha a pasta de novo.".into()); }
+        std::fs::create_dir_all(base.join("assets")).map_err(|e| e.to_string())?;
+        for f in &files {
+            if !sync_name_ok(&f.name) { return Err(format!("nome inválido: {}", f.name)); }
+            write_if_changed(&base.join(&f.name), f.content.as_bytes())?;
+        }
+        let db = app.state::<Db>();
+        let root = app.state::<AssetsDir>().0.clone();
+        let keep: std::collections::HashSet<&str> = assets.iter().map(String::as_str).collect();
+        for name in &assets {
+            db::check_name(name)?;
+            let dst = base.join("assets").join(name);
+            if dst.is_file() { continue; }
+            if let Ok(src) = db.asset(&root, name) { let _ = std::fs::copy(src, &dst); }
+        }
+        if let Ok(rd) = std::fs::read_dir(base.join("assets")) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if !keep.contains(n.as_str()) && db::check_name(&n).is_ok() && e.path().is_file() { let _ = std::fs::remove_file(e.path()); }
+            }
+        }
+        Ok(())
+    }).await
+}
+
+/// Arquivo binário da pasta sincronizada (map.png). Cabeçalhos x-dir e x-name (codificados em URI).
+#[tauri::command]
+async fn folder_sync_binary(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("esperado corpo binário".into()) };
+    let h = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).ok_or("cabeçalho ausente").and_then(|v| urlencoding_decode(v).map_err(|_| "cabeçalho inválido"));
+    let dir = std::path::PathBuf::from(h("x-dir")?);
+    let name = h("x-name")?;
+    if !sync_name_ok(&name) || !dir.join(SYNC_MARK).is_file() { return Err("destino inválido".into()); }
+    let bytes = bytes.clone();
+    blocking(move || write_if_changed(&dir.join(name), &bytes)).await
+}
+
 /// Copia um arquivo do disco para a pasta de assets (sons importados, arquivos soltos no quadro).
 #[tauri::command]
 async fn asset_import(app: AppHandle, path: String) -> Result<String, String> {
@@ -436,6 +523,9 @@ pub fn run() {
             db_delete_by_parent,
             asset_save,
             export_write,
+            folder_sync_prepare,
+            folder_sync_write,
+            folder_sync_binary,
             asset_import,
             asset_delete,
             asset_read,

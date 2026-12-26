@@ -801,6 +801,27 @@ async function main() {
     }
   }
 
+  await step("pasta para IA: gera BOARD.md, TASKS.md, board.json e mapa", async () => {
+    const { buildBoardExport } = await import("/src/lib/boardExport.ts" as string);
+    const { renderBoardMap } = await import("/src/canvas/boardMap.ts" as string);
+    const { openFolderSyncDialog, useFolderSyncDialog } = await import("/src/ui/FolderSyncDialog.tsx" as string);
+    const els = Object.values(B().elements) as any[];
+    const d = D();
+    const out = buildBoardExport({ board: d.boards[B().boardId!], elements: els, tasks: d.tasks, tags: d.tags, boards: d.boards, imageTags: d.settings.imageTags ?? [], exportedAt: "2026-01-01 00:00" });
+    const md: string = out.files["BOARD.md"];
+    check("pasta IA: BOARD.md cita o post-it exportado", md.includes("exportar") && /\*\*P\d+\*\* post-it amarelo/.test(md), md.slice(0, 200));
+    check("pasta IA: todos os itens têm código", els.filter((e) => e.type !== "arrow").every((e) => out.refs[e.id]));
+    const json = JSON.parse(out.files["board.json"]);
+    check("pasta IA: board.json válido", json.format === "nandplanner-board-export@1" && json.elements.length === els.filter((e) => e.type !== "arrow").length);
+    check("pasta IA: README e TASKS", out.files["README.md"].includes("BOARD.md") && out.files["TASKS.md"].startsWith("# Tarefas"));
+    const map = await renderBoardMap(els, out.refs, d.tasks);
+    check("pasta IA: mapa PNG", !!map && map.size > 1000 && map.type === "image/png", String(map?.size));
+    openFolderSyncDialog();
+    await frames(3);
+    check("pasta IA: janela abre", !!document.querySelector(".np-fsync"));
+    useFolderSyncDialog.setState({ open: false });
+  });
+
   await step("seta: texto do meio com tamanho, negrito e cor", async () => {
     if (!B().elements[ids.arrow]) return;
     B().updateData(ids.arrow, { label: "rot", labelSize: 32, labelBold: true, labelColor: "#e03131" } as any);
