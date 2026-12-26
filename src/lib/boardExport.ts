@@ -5,6 +5,7 @@
 import { arrowGeometry, elementBounds, type Rect } from "../canvas/geometry";
 import { filterTasks } from "./filters";
 import { sanitizeHtml } from "./richText";
+import { INBOX_DIR, inboxFileName, isAiFrame } from "./aiInbox";
 import { EMPTY_FILTERS } from "../types";
 import type { Board, CanvasElement, ElementOf, ID, ImageTag, Tag, Task, TaskStatus } from "../types";
 
@@ -209,7 +210,8 @@ export function buildBoardExport(input: BoardExportInput): BoardExportOutput {
   const groups: Group[] = [];
   for (const f of frames) {
     const items = content.filter((e) => frameOf.get(e.id) === f.id);
-    groups.push({ title: `Frame "${f.data.title || "sem título"}" (${refs[f.id]})`, frame: f, items, rect: bounds(f) });
+    const ai = isAiFrame(f) ? ` — ✦ Área do Claude (escreva em ${INBOX_DIR}/${inboxFileName(f)})` : "";
+    groups.push({ title: `Frame "${f.data.title || "sem título"}" (${refs[f.id]})${ai}`, frame: f, items, rect: bounds(f) });
   }
   for (const items of groupsMap.values()) groups.push({ title: "", items, rect: rectOf(items) });
   const ordered = readingOrder(groups, (g) => g.rect, 120);
@@ -328,6 +330,7 @@ export function buildBoardExport(input: BoardExportInput): BoardExportOutput {
       }
       case "text": {
         const big = e.data.fontSize >= 40 ? " (título)" : "";
+        if (e.data.aiKey) return `${head} nota do Claude: ${indent(richToMarkdown(e.data)) || "(vazio)"}${pos}`;
         return `${head} texto${big}: ${indent(richToMarkdown(e.data)) || "(vazio)"}${pos}`;
       }
       case "shape":
@@ -439,6 +442,7 @@ export function buildBoardExport(input: BoardExportInput): BoardExportOutput {
   };
 
   // ---- README.md ----
+  const aiList = frames.filter(isAiFrame).map((f) => `- \`${INBOX_DIR}/${inboxFileName(f)}\` → frame "${f.data.title.replace(/@claude\b/gi, "").trim() || "Frame"}" (${refs[f.id]})`);
   const readme = `# ${board.name} — quadro exportado do nandplanner
 
 Esta pasta é uma cópia sempre atualizada de um quadro do nandplanner (um app estilo Miro: post-its, textos,
@@ -467,6 +471,21 @@ mudança no quadro. **Não edite os arquivos aqui**: as mudanças seriam perdida
   O rótulo é o texto escrito no meio da seta.
 - Desenhos à mão (D) costumam ser círculos ou rabiscos chamando atenção para os itens que cobrem.
 - Formatação em trechos aparece como Markdown (**negrito**, *itálico*, ~~riscado~~).
+
+## Escrever no quadro (Área do Claude)
+
+${aiList.length ? `O dono do quadro marcou frames onde você pode escrever. Para cada um existe um arquivo em \`${INBOX_DIR}/\`:
+
+${aiList.join("\n")}
+
+- Edite o arquivo do frame; o nandplanner mostra o conteúdo no frame alguns segundos depois (com o app aberto).
+- Cada seção \`## Título\` vira um cartão, na ordem do arquivo. Para mudar um cartão, edite a seção; para
+  tirá-lo do quadro, apague a seção. O texto antes da primeira seção e comentários \`<!-- -->\` são ignorados.
+- Markdown simples: **negrito**, *itálico*, ~~riscado~~, listas com \`- \` (e \`- [x]\`), subtítulos \`###\`.
+- Use para documentar o que foi implementado (mecânicas, sistemas, decisões, onde está no código, o que falta).
+  Mantenha cada cartão curto e atualize as seções existentes em vez de duplicar.
+- Só os arquivos de \`${INBOX_DIR}/\` são lidos pelo app; o resto da pasta é reescrito a cada mudança.` : `Nenhum frame deste quadro está marcado como "Área do Claude". Se o dono marcar um, aparece aqui o arquivo
+\`${INBOX_DIR}/<frame>.md\` em que você pode escrever para o conteúdo aparecer no quadro.`}
 `;
 
   return {

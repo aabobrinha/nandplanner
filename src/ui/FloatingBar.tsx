@@ -25,6 +25,10 @@ import { ColorPicker } from "./ColorPicker";
 import { isEdited, restoreImage, setCropping, useImageCrop } from "../canvas/imageEdit";
 import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Crop, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, RemoveFormatting, RotateCcw, Square, Trash2, WandSparkles } from "lucide-react";
 import "./FloatingBar.css";
+import { Bot } from "lucide-react";
+import { isAiFrame } from "../lib/aiInbox";
+import { useFolderSync } from "../canvas/folderSync";
+import { openFolderSyncDialog } from "./FolderSyncDialog";
 
 const st = () => useBoard.getState();
 
@@ -449,6 +453,18 @@ export function FloatingBar() {
     sections.push([
       color("fr-c", frame.data.color, (c) => patchType("frame", { color: c }), "Cor do frame", "fill", true),
       <button key="ft" className="np-fb-btn" title="Editar título" onClick={() => st().setEditing(frame.id)}>Título</button>,
+      <button
+        key="fai"
+        className={`np-fb-btn${isAiFrame(frame) ? " is-on" : ""}`}
+        title={isAiFrame(frame) ? "Área do Claude: o que ele escrever na pasta para IA aparece aqui (clique para desligar)" : "Área do Claude: deixa o Claude escrever neste frame pela pasta para IA"}
+        onClick={() => {
+          const on = !isAiFrame(frame);
+          patchType("frame", on ? { ai: true } : { ai: false, title: frame.data.title.replace(/\s*@claude\b/gi, "") });
+          if (on && !useFolderSync.getState().configs[st().boardId ?? ""]) openFolderSyncDialog();
+        }}
+      >
+        <Bot size={15} /> Área do Claude
+      </button>,
     ]);
   }
 

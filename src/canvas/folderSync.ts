@@ -7,7 +7,10 @@ import { buildBoardExport } from "../lib/boardExport";
 import { renderBoardMap } from "./boardMap";
 import { useBoard } from "../store/board";
 import { useData } from "../store/data";
-import type { CanvasElement, ID } from "../types";
+import { inboxFileFor, inboxFileName, inboxTemplate, isAiFrame, parseInbox, planEmpty, planInbox, type InboxPlan } from "../lib/aiInbox";
+import { uid } from "../lib/ids";
+import { textHeight } from "./textBox";
+import type { CanvasElement, ElementOf, ID } from "../types";
 
 const KEY = "np-folder-sync";
 const DEBOUNCE = 3000;
@@ -65,6 +68,7 @@ async function doSync(boardId: ID, force: boolean): Promise<void> {
   setStatus(boardId, { busy: true });
   try {
     const elements = await elementsOf(boardId);
+    aiFrames.set(boardId, elements.filter(isAiFrame));
     const imageTags = data.settings.imageTags ?? [];
     const key = JSON.stringify([board.name, elements, data.tasks, data.tags, imageTags, Object.values(data.boards).map((b) => [b.id, b.name])]);
     if (!force && lastKey.get(boardId) === key) return;
@@ -139,10 +143,90 @@ export function startFolderSync() {
   if (started) return;
   started = true;
   scheduleAll(1500);
+  startInboxPolling();
   useBoard.subscribe((s, prev) => {
     if (s.elements !== prev.elements && s.boardId && s.boardId === prev.boardId) schedule(s.boardId);
   });
   useData.subscribe((s, prev) => {
     if (s.tasks !== prev.tasks || s.tags !== prev.tags || s.boards !== prev.boards || s.settings.imageTags !== prev.settings.imageTags) scheduleAll();
   });
+}
+
+// ---------- Área do Claude: arquivos para-o-quadro/*.md → cartões no frame ----------
+
+const POLL = 4000;
+/** frames marcados por quadro (atualizado a cada exportação e quando o quadro aberto muda) */
+const aiFrames = new Map<ID, ElementOf<"frame">[]>();
+/** último conteúdo aplicado por frame (arquivo + geometria do frame) */
+const applied = new Map<ID, string>();
+let polling = false;
+
+async function applyPlan(boardId: ID, plan: InboxPlan) {
+  const b = useBoard.getState();
+  if (b.boardId === boardId) {
+    b.mutate((d) => {
+      for (const id of plan.remove) delete d[id];
+      for (const e of [...plan.add, ...plan.update]) d[e.id] = e;
+      if (plan.frame) d[plan.frame.id] = plan.frame;
+    });
+    return;
+  }
+  await db.put("elements", [...plan.add, ...plan.update, ...(plan.frame ? [plan.frame] : [])]);
+  await db.delete("elements", plan.remove);
+}
+
+async function pollBoard(boardId: ID, dir: string) {
+  const board = useData.getState().boards[boardId];
+  const open = useBoard.getState().boardId === boardId;
+  const frames = open ? Object.values(useBoard.getState().elements).filter(isAiFrame) : (aiFrames.get(boardId) ?? []);
+  if (!board || !frames.length) return;
+  const files = await invoke<{ name: string; content: string }[]>("folder_inbox_sync", {
+    dir,
+    templates: frames.map((f) => ({ name: inboxFileName(f), content: inboxTemplate(board.name, f) })),
+  });
+  const names = files.map((f) => f.name);
+  for (const f of frames) {
+    const name = inboxFileFor(f, names);
+    if (!name) continue;
+    const content = files.find((x) => x.name === name)!.content;
+    const key = JSON.stringify([content, f.x, f.y, f.w]);
+    if (applied.get(f.id) === key) continue;
+    const st = useBoard.getState();
+    if (open && st.editingId && st.elements[st.editingId]?.type === "text" && (st.elements[st.editingId].data as { aiFrame?: ID }).aiFrame === f.id) continue;
+    const elements = open ? Object.values(st.elements) : await db.list<CanvasElement>("elements", boardId);
+    const frame = (elements.find((e) => e.id === f.id) as ElementOf<"frame"> | undefined) ?? f;
+    const plan = planInbox(frame, parseInbox(content), elements, (d, w) => textHeight(d, w), uid);
+    if (!planEmpty(plan)) await applyPlan(boardId, plan);
+    applied.set(f.id, JSON.stringify([content, frame.x, frame.y, frame.w]));
+  }
+}
+
+async function pollAll() {
+  if (polling) return;
+  polling = true;
+  try {
+    for (const [boardId, cfg] of Object.entries(useFolderSync.getState().configs)) {
+      try {
+        await pollBoard(boardId, cfg.dir);
+      } catch (e) {
+        setStatus(boardId, { error: String(e) });
+      }
+    }
+  } finally {
+    polling = false;
+  }
+}
+
+/** Para testes: aplica um arquivo da Área do Claude como se tivesse chegado da pasta. */
+export function applyInboxNow(boardId: ID, frameId: ID, content: string) {
+  const els = Object.values(useBoard.getState().elements);
+  const frame = els.find((e) => e.id === frameId) as ElementOf<"frame"> | undefined;
+  if (!frame) return Promise.resolve();
+  const plan = planInbox(frame, parseInbox(content), els, (d, w) => textHeight(d, w), uid);
+  return planEmpty(plan) ? Promise.resolve() : applyPlan(boardId, plan);
+}
+
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+export function startInboxPolling() {
+  pollTimer ??= setInterval(() => void pollAll(), POLL);
 }

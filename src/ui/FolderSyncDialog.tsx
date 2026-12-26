@@ -67,6 +67,10 @@ function Body({ boardId }: { boardId: string }) {
           <li>
             <code>TASKS.md</code> tarefas · <code>board.json</code> dados exatos · <code>assets/</code> imagens
           </li>
+          <li>
+            <code>para-o-quadro/</code> onde o Claude escreve: marque um frame como <b>Área do Claude</b> (barra do frame) e o que ele anotar no arquivo do frame aparece
+            lá como cartões
+          </li>
         </ul>
 
         {cfg ? (

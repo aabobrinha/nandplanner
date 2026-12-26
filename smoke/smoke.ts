@@ -822,6 +822,35 @@ async function main() {
     useFolderSyncDialog.setState({ open: false });
   });
 
+  {
+    add("aiFrame", "frame", 30000, 30000, 900, 300, { title: "Mecânicas", color: "#ffffff", ai: true });
+    const { applyInboxNow } = await import("/src/canvas/folderSync.ts" as string);
+    const { buildBoardExport } = await import("/src/lib/boardExport.ts" as string);
+    const cards = () => Object.values(B().elements).filter((e: any) => e.type === "text" && e.data.aiFrame === ids.aiFrame) as any[];
+    const md1 = "<!-- modelo -->\nignorado\n## Movimento\n- andar em **grid** hex\n- [x] esquiva\n\n## Combate\nturnos *simples*\n";
+    await step("área do Claude: arquivo vira cartões no frame", async () => {
+      await applyInboxNow(B().boardId, ids.aiFrame, md1);
+      await frames(3);
+    });
+    const c1 = cards();
+    const fr = B().elements[ids.aiFrame] as any;
+    check("área do Claude: 2 cartões dentro do frame", c1.length === 2 && c1.every((c) => c.x >= fr.x && c.y >= fr.y && c.x + c.w <= fr.x + fr.w && c.y + c.h <= fr.y + fr.h), JSON.stringify(c1.map((c) => [c.x, c.y, c.w, c.h])) + JSON.stringify([fr.x, fr.y, fr.w, fr.h]));
+    const mov = c1.find((c) => c.data.aiKey === "movimento");
+    check("área do Claude: título em negrito, lista e negrito do Markdown", !!mov && mov.data.html.startsWith("<b>Movimento</b>") && mov.data.html.includes("• andar em <b>grid</b>") && mov.data.text.includes("☑ esquiva"), mov?.data.html);
+    check("área do Claude: badge no frame", !!document.querySelector(`[data-el-id="${ids.aiFrame}"] .np-frame-ai`) || !document.querySelector(`[data-el-id="${ids.aiFrame}"]`));
+    await step("área do Claude: seção apagada sai do quadro, editada atualiza", async () => {
+      await applyInboxNow(B().boardId, ids.aiFrame, "## Combate\nturnos com iniciativa\n" + "linha\n".repeat(30));
+      await frames(2);
+    });
+    const c2 = cards();
+    check("área do Claude: reconcilia (1 cartão, mesmo id)", c2.length === 1 && c2[0].id === c1.find((c) => c.data.aiKey === "combate")?.id && c2[0].data.text.includes("iniciativa"), String(c2.length));
+    const fr2 = B().elements[ids.aiFrame] as any;
+    check("área do Claude: frame cresce para caber", fr2.h >= c2[0].y + c2[0].h - fr2.y, `${fr2.h}`);
+    const d = D();
+    const out = buildBoardExport({ board: d.boards[B().boardId!], elements: Object.values(B().elements), tasks: d.tasks, tags: d.tags, boards: d.boards, imageTags: [], exportedAt: "x" });
+    check("área do Claude: README e BOARD.md indicam o arquivo", /para-o-quadro\/mecanicas--\w+\.md/.test(out.files["README.md"]) && out.files["BOARD.md"].includes("Área do Claude") && out.files["BOARD.md"].includes("nota do Claude"));
+  }
+
   await step("seta: texto do meio com tamanho, negrito e cor", async () => {
     if (!B().elements[ids.arrow]) return;
     B().updateData(ids.arrow, { label: "rot", labelSize: 32, labelBold: true, labelColor: "#e03131" } as any);
@@ -852,7 +881,8 @@ async function main() {
   }
 
   await step("nuvem: falha de rede mantém a fila e retoma na ordem", async () => {
-    await B().flushSave();
+    // câmera pendente (salva com atraso) entraria na fila no meio do teste
+    await (await import("/src/store/board.ts" as string)).flushBoardForExit();
     const { db } = await import("/src/lib/db.ts" as string);
     const { useCloud, retryCloudWrites, waitForCloudWrites } = await import("/src/store/cloud.ts" as string);
     await waitForCloudWrites();
@@ -863,7 +893,7 @@ async function main() {
     row.title = "Depois";
     const second = db.put("tasks", [row]);
     await wait(100);
-    check("nuvem sinaliza gravações pendentes e falha", useCloud.getState().pending === 2 && !!useCloud.getState().error);
+    check("nuvem sinaliza gravações pendentes e falha", useCloud.getState().pending === 2 && !!useCloud.getState().error, `pending=${useCloud.getState().pending}`);
     check("nuvem mostra falha na interface", !!document.querySelector(".cloud-status.is-error"));
     mock.failWrites = false;
     await retryCloudWrites(); await Promise.all([first, second]);

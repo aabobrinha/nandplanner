@@ -253,6 +253,43 @@ async fn folder_sync_binary(request: tauri::ipc::Request<'_>) -> Result<(), Stri
     blocking(move || write_if_changed(&dir.join(name), &bytes)).await
 }
 
+const INBOX_DIR: &str = "para-o-quadro";
+const INBOX_MAX: u64 = 1024 * 1024;
+
+fn inbox_name_ok(name: &str) -> bool {
+    name.len() <= 140 && name.ends_with(".md") && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.') && !name.starts_with('.')
+}
+
+#[derive(serde::Serialize)]
+struct InboxFile { name: String, content: String }
+
+/// Arquivos que o Claude escreve para o quadro (`para-o-quadro/*.md`): cria os modelos que faltam
+/// (nunca sobrescreve) e devolve o conteúdo de todos.
+#[tauri::command]
+async fn folder_inbox_sync(dir: String, templates: Vec<SyncFile>) -> Result<Vec<InboxFile>, String> {
+    blocking(move || {
+        let base = std::path::PathBuf::from(&dir);
+        if !base.join(SYNC_MARK).is_file() { return Err("A pasta sincronizada sumiu ou mudou. Escolha a pasta de novo.".into()); }
+        let inbox = base.join(INBOX_DIR);
+        if !templates.is_empty() { std::fs::create_dir_all(&inbox).map_err(|e| e.to_string())?; }
+        for t in &templates {
+            if !inbox_name_ok(&t.name) { return Err(format!("nome inválido: {}", t.name)); }
+            let path = inbox.join(&t.name);
+            if !path.exists() { std::fs::write(&path, t.content.as_bytes()).map_err(|e| e.to_string())?; }
+        }
+        let mut out = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&inbox) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let Ok(meta) = e.metadata() else { continue };
+                if !meta.is_file() || !inbox_name_ok(&name) || meta.len() > INBOX_MAX { continue; }
+                if let Ok(bytes) = std::fs::read(e.path()) { out.push(InboxFile { name, content: String::from_utf8_lossy(&bytes).into_owned() }); }
+            }
+        }
+        Ok(out)
+    }).await
+}
+
 /// Copia um arquivo do disco para a pasta de assets (sons importados, arquivos soltos no quadro).
 #[tauri::command]
 async fn asset_import(app: AppHandle, path: String) -> Result<String, String> {
@@ -526,6 +563,7 @@ pub fn run() {
             folder_sync_prepare,
             folder_sync_write,
             folder_sync_binary,
+            folder_inbox_sync,
             asset_import,
             asset_delete,
             asset_read,

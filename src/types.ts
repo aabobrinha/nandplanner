@@ -53,7 +53,7 @@ export interface ElementDataMap {
   /** html: formatação em trechos (lib/richText); `text` é sempre o texto puro */
   sticky: { text: string; html?: string | null; color: string; fontSize?: number | null; textColor?: string };
   /** autoWidth: largura acompanha a linha mais longa (criado com um clique); puxar a lateral fixa a largura */
-  text: { text: string; html?: string | null; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right"; autoWidth?: boolean; minH?: number | null };
+  text: { text: string; html?: string | null; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right"; autoWidth?: boolean; minH?: number | null; aiFrame?: ID | null; aiKey?: string | null };
   shape: {
     shape: "rect" | "round" | "ellipse";
     text: string;
@@ -97,7 +97,8 @@ export interface ElementDataMap {
     bends?: { x: number; y: number }[]; // pontos de quebra (mundo)
     jumps?: boolean;
   };
-  frame: { title: string; color: string };
+  /** ai: "Área do Claude" (recebe o arquivo para-o-quadro/<frame>.md da pasta para IA) */
+  frame: { title: string; color: string; ai?: boolean };
   table: { rows: string[][]; colWidths: number[]; cellColors?: Record<string, string> };
   taskCard: { taskId: ID };
   portal: { targetBoardId: ID };

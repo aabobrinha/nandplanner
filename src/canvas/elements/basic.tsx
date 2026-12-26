@@ -10,6 +10,7 @@ import { EditableText } from "../EditableText";
 import { useEditDraft } from "../useEditDraft";
 import { fitTextBoxes, textBoxSize, useLiveTextBox } from "../textBox";
 import { ElementOf } from "../../types";
+import { isAiFrame } from "../../lib/aiInbox";
 import { fullRect, imageBase, isEdited, paintImage, useImageCrop } from "../imageEdit";
 
 /** Preto padrão do canvas acompanha o tema (no escuro vira claro); cores escolhidas ficam como estão. */
@@ -244,6 +245,11 @@ export const Frame = memo(function Frame({ el, editing }: { el: ElementOf<"frame
           />
         ) : (
           el.data.title || "Frame"
+        )}
+        {!editing && isAiFrame(el) && (
+          <span className="np-frame-ai" title="Área do Claude: recebe o que ele escreve na pasta para IA (para-o-quadro/)">
+            ✦ Área do Claude
+          </span>
         )}
       </div>
     </div>

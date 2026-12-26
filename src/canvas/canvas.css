@@ -87,3 +87,15 @@
 .np-rich {
   max-width: 100%;
 }
+
+/* frame marcado como Área do Claude */
+.np-frame-ai {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #d97757;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: 3px;
+}
