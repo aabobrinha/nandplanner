@@ -88,7 +88,13 @@ async function main() {
   check("meta marcada na lista", B().elements[ids.weekGoals].data.items[0].done === true);
   check("todos os elementos renderizados", $$(".np-el").length >= Object.keys(ids).length - 1, `${$$(".np-el").length} .np-el`);
 
-  const typeInto = (el: HTMLTextAreaElement | HTMLInputElement, text: string) => {
+  const typeInto = (el: HTMLTextAreaElement | HTMLInputElement | HTMLElement, text: string) => {
+    if (!(el instanceof HTMLTextAreaElement) && !(el instanceof HTMLInputElement)) {
+      // editor com formatação (contenteditable)
+      el.innerHTML = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + (text.endsWith("\n") ? "<br>" : "");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, text);
     el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -177,8 +183,8 @@ async function main() {
       B().select([id]);
       B().setEditing(id);
       await frames(2);
-      const ta = document.querySelector<HTMLTextAreaElement>(`[data-el-id="${id}"] textarea`);
-      if (!ta) throw new Error("textarea não abriu");
+      const ta = document.querySelector<HTMLElement>(`[data-el-id="${id}"] .np-rich-edit`);
+      if (!ta) throw new Error("editor não abriu");
       typeInto(ta, text);
       await frames(2);
     };
@@ -224,7 +230,7 @@ async function main() {
     await step("texto: digitar além da caixa aumenta a moldura", async () => {
       await editAndType(ids.text, "1\n2\n3\n4\n5\n6");
       const box = document.querySelector(".np-sel-box") as HTMLElement;
-      const ta = document.querySelector(`[data-el-id="${ids.text}"] textarea`) as HTMLElement;
+      const ta = document.querySelector(`[data-el-id="${ids.text}"] .np-rich-edit`) as HTMLElement;
       const a = box.getBoundingClientRect();
       const t = ta.getBoundingClientRect();
       if (t.bottom > a.bottom + 2) throw new Error(`texto passa da moldura: ${t.bottom} > ${a.bottom}`);
@@ -236,6 +242,51 @@ async function main() {
       return;
     }
     check("caixa salva com 6 linhas", B().elements[ids.text].h >= 30 * 1.2 * 6 - 1, String(B().elements[ids.text].h));
+
+    // ---- formatação em trechos, cursor e barra parada ----
+    await step("texto: negrito só num trecho pela barra", async () => {
+      await editAndType(ids.text, "abc palavra fim");
+      const ed = document.querySelector(`[data-el-id="${ids.text}"] .np-rich-edit`) as HTMLElement;
+      const node = ed.firstChild as Text;
+      const r = document.createRange();
+      r.setStart(node, 4);
+      r.setEnd(node, 11);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(r);
+      await frames(2);
+      const bBtn = [...document.querySelectorAll<HTMLButtonElement>(".np-fb .np-fb-btn")].find((b) => b.title.startsWith("Negrito no trecho"));
+      if (!bBtn) throw new Error("barra de formatação não apareceu na edição");
+      bBtn.click();
+      await frames(2);
+      sel.collapse(ed, ed.childNodes.length);
+      await frames(3);
+      ids.caret = String(!!document.querySelector(".np-caret"));
+      B().setEditing(null);
+      await frames(2);
+    });
+    {
+      const d = B().elements[ids.text].data as any;
+      check("trecho em negrito salvo (html) e texto puro igual", /<b>palavra<\/b>/.test(d.html ?? "") && d.text === "abc palavra fim", JSON.stringify([d.text, d.html]));
+      check("texto mostra o negrito só no trecho", !!document.querySelector(`[data-el-id="${ids.text}"] .np-text b`));
+      check("cursor visível desenhado fora do zoom", ids.caret === "true");
+    }
+    await step("texto: barra não muda de lugar ao aumentar a fonte", async () => {
+      B().updateData(ids.text, { text: "fonte", html: null, fontSize: 24, autoWidth: true } as any);
+      B().select([ids.text]);
+      await frames(3);
+      const bar = () => (document.querySelector(".np-fb") as HTMLElement).getBoundingClientRect();
+      const a = bar();
+      ids.barA = `${Math.round(a.left)},${Math.round(a.top)}`;
+      const plus = [...document.querySelectorAll<HTMLButtonElement>(".np-fb .np-fb-btn")].find((b) => b.title === "Aumentar fonte")!;
+      for (let i = 0; i < 4; i++) {
+        plus.click();
+        await frames(2);
+      }
+      const b = bar();
+      ids.barB = `${Math.round(b.left)},${Math.round(b.top)}`;
+    });
+    check("barra ficou no mesmo lugar", ids.barA === ids.barB && B().elements[ids.text].data.fontSize > 24, `${ids.barA} → ${ids.barB}`);
     if (location.search.includes("stop=text")) {
       const a = makeElement("text", 0, -900, 300, 120, { text: "Refs visuais aleatorias", color: "#1f1f1f", fontSize: 140, autoWidth: true });
       const b2 = makeElement("text", 0, -600, 700, 40, { text: "Texto de largura fixa que quebra linha sozinho quando passa da largura", color: "#1f1f1f", fontSize: 40 });
@@ -748,6 +799,35 @@ async function main() {
         return;
       }
     }
+  }
+
+  await step("seta: texto do meio com tamanho, negrito e cor", async () => {
+    if (!B().elements[ids.arrow]) return;
+    B().updateData(ids.arrow, { label: "rot", labelSize: 32, labelBold: true, labelColor: "#e03131" } as any);
+    ops.focusElement(ids.arrow);
+    await frames(3);
+  });
+  if (B().elements[ids.arrow]) {
+    const sp = document.querySelector(`[data-el-id="${ids.arrow}"] .np-arrow-label span`) as HTMLElement | null;
+    const cs = sp ? getComputedStyle(sp) : null;
+    check("seta: rótulo formatado", !!cs && cs.fontSize === "32px" && Number(cs.fontWeight) >= 700 && cs.color === "rgb(224, 49, 49)", cs ? `${cs.fontSize} ${cs.fontWeight} ${cs.color}` : "sem rótulo");
+  }
+  await step("kanban: descrição ao passar o mouse", async () => {
+    if (!B().elements[ids.kanban]) return;
+    D().updateTask(ids.task, { notes: "descrição de teste\nsegunda linha" });
+    ops.focusElement(ids.kanban);
+    await frames(3);
+    const card = document.querySelector(`[data-el-id="${ids.kanban}"] [data-task-id="${ids.task}"]`) as HTMLElement | null;
+    if (!card) throw new Error("cartão não achado");
+    card.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 450));
+    await frames(2);
+  });
+  if (B().elements[ids.kanban]) {
+    const tip = document.querySelector(".np-task-hover");
+    check("kanban: descrição aparece ao lado do cartão", !!tip && tip.textContent!.includes("descrição de teste"), tip?.textContent ?? "nada");
+    const { hideTaskHover } = await import("/src/widgets/TaskNoteHover.tsx" as string);
+    hideTaskHover();
   }
 
   await step("nuvem: falha de rede mantém a fila e retoma na ordem", async () => {

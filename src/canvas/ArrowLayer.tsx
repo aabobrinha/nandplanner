@@ -38,6 +38,13 @@ const ArrowView = memo(function ArrowView({
 }) {
   const g = arrowGeometry(el, els);
   const d = el.data;
+  const ls = d.labelSize ?? 15;
+  const labelStyle = {
+    fontSize: ls,
+    fontWeight: d.labelBold === false ? 400 : d.labelBold ? 800 : 600,
+    fontStyle: d.labelItalic ? "italic" : "normal",
+    color: inkColor(d.labelColor ?? d.color),
+  } as const;
   const { setDraft, done: finish } = useEditDraft(el.id, d.label ?? "", editing, (x) => (x as { label?: string }).label, (label) => ({ label }));
   return (
     <g data-el-id={el.id} className={`np-arrow${selected ? " is-selected" : ""}`}>
@@ -56,8 +63,9 @@ const ArrowView = memo(function ArrowView({
       <Head p={g.start} angle={g.startAngle} type={d.startHead} color={inkColor(d.color)} width={d.width} />
       <Head p={g.end} angle={g.endAngle} type={d.endHead} color={inkColor(d.color)} width={d.width} />
       {editing ? (
-        <foreignObject x={g.mid.x - 100} y={g.mid.y - 18} width={200} height={36}>
+        <foreignObject x={g.mid.x - Math.max(100, ls * 8)} y={g.mid.y - ls - 3} width={Math.max(200, ls * 16)} height={ls * 2 + 6}>
           <input
+            style={labelStyle}
             data-interactive
             className="np-arrow-input"
             autoFocus
@@ -71,9 +79,9 @@ const ArrowView = memo(function ArrowView({
           />
         </foreignObject>
       ) : d.label ? (
-        <foreignObject x={g.mid.x - 120} y={g.mid.y - 16} width={240} height={32} style={{ overflow: "visible" }}>
+        <foreignObject x={g.mid.x - 2000} y={g.mid.y - ls * 1.1 - 4} width={4000} height={ls * 2.2 + 8} style={{ overflow: "visible" }}>
           <div className="np-arrow-label">
-            <span style={{ color: inkColor(d.color) }}>{d.label}</span>
+            <span style={labelStyle}>{d.label}</span>
           </div>
         </foreignObject>
       ) : null}

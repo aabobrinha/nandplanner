@@ -10,6 +10,7 @@ import { activeFilterCount, filterTasks } from "../lib/filters";
 import { useToday } from "../lib/dates";
 import { DueFilter, ElementOf, EMPTY_FILTERS, Task, TaskFilters, TaskStatus } from "../types";
 import { TaskCardView } from "./TaskCardView";
+import { taskHoverHandlers } from "./TaskNoteHover";
 import { measureTaskRects } from "../canvas/taskRects";
 import type { ElementProps } from "../canvas/ElementView";
 import { TagChips } from "../ui/TagChips";
@@ -46,6 +47,7 @@ function Section({ elId, status, label, tasks, big }: { elId: string; status: Ta
             key={t.id}
             data-task-id={t.id}
             className="np-kb-card"
+            {...taskHoverHandlers(t.id)}
             onPointerDown={(e) => beginTaskDrag(e, t.id, { onClick: () => useUi.getState().openTask(t.id) })}
           >
             <TaskCardView task={t} size="sm" variant="sticky" />

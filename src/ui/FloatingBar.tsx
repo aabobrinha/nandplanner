@@ -18,11 +18,12 @@ import {
   viewport,
 } from "../canvas/ops";
 import { AlignMode, alignSelection, distributeSelection } from "../canvas/align";
-import { fitTextBoxes } from "../canvas/textBox";
+import { fitTextBoxes, useLiveTextBox } from "../canvas/textBox";
+import { PALETTE } from "./ColorPicker";
 import { ArrowHead, CanvasElement, Dash, ElementDataMap, ElementType } from "../types";
 import { ColorPicker } from "./ColorPicker";
 import { isEdited, restoreImage, setCropping, useImageCrop } from "../canvas/imageEdit";
-import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Crop, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, RotateCcw, Square, Trash2, WandSparkles } from "lucide-react";
+import { AlarmClock, AlignCenter, AlignHorizontalDistributeCenter, AlignLeft, AlignRight, ArrowLeftRight, Circle, Copy, Crop, Ellipsis, Lock, LockOpen, Minus, Plus, RectangleHorizontal, RemoveFormatting, RotateCcw, Square, Trash2, WandSparkles } from "lucide-react";
 import "./FloatingBar.css";
 
 const st = () => useBoard.getState();
@@ -137,11 +138,23 @@ export function FloatingBar() {
   const boardId = useBoard((s) => s.boardId);
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const anchorRef = useRef<{ key: string; left: number; top: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const cropId = useImageCrop((s) => s.id);
 
   const els = selection.map((id) => elements[id]).filter(Boolean);
-  const visible = els.length > 0 && !editingId;
+  // editando texto/post-it/forma: a barra mostra a formatação do trecho selecionado
+  const editEl = editingId ? elements[editingId] : undefined;
+  const richEditing = !!editEl && (editEl.type === "text" || editEl.type === "sticky" || editEl.type === "shape");
+  const visible = (els.length > 0 && !editingId) || richEditing;
+  const liveBox = useLiveTextBox((s) => s.box);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!richEditing) return;
+    const h = () => setTick((n) => n + 1);
+    document.addEventListener("selectionchange", h);
+    return () => document.removeEventListener("selectionchange", h);
+  }, [richEditing]);
   const key = els.map((e) => e.type + (e.locked ? "L" : "") + (e.groupId ? "G" : "")).join(",");
 
   useLayoutEffect(() => {
@@ -164,18 +177,38 @@ export function FloatingBar() {
 
   if (!visible) return null;
 
-  const bounds = selectionBounds(selection);
+  const bounds = richEditing ? (liveBox && liveBox.id === editingId ? liveBox : selectionBounds([editingId!])) : selectionBounds(selection);
   if (!bounds) return null;
   const tl = worldToScreen(camera, bounds.x, bounds.y);
   const br = worldToScreen(camera, bounds.x + bounds.w, bounds.y + bounds.h);
   const cx = (tl.x + br.x) / 2;
   const vw = viewport.w || window.innerWidth;
   const vh = viewport.h || window.innerHeight;
-  const left = Math.max(8, Math.min(cx - size.w / 2, vw - size.w - 8));
-  let top = tl.y - size.h - 14;
-  if (top < 56) top = br.y + 14;
-  top = Math.max(56, Math.min(top, vh - size.h - 8));
+  // a barra fica parada enquanto o item só muda de tamanho (ex.: aumentar a fonte várias vezes);
+  // ela se reposiciona quando muda a seleção, o lugar do item, a câmera ou a janela
+  const anchorKey = [richEditing ? "edit:" + editingId : selection.join(","), Math.round(bounds.x), Math.round(bounds.y), camera.x, camera.y, camera.zoom, vw, vh, size.w > 0].join("|");
+  let left: number;
+  let top: number;
+  const prev = anchorRef.current;
+  if (prev && prev.key === anchorKey) {
+    ({ left, top } = prev);
+    left = Math.max(8, Math.min(left, vw - size.w - 8));
+  } else {
+    left = Math.max(8, Math.min(cx - size.w / 2, vw - size.w - 8));
+    top = tl.y - size.h - 14;
+    if (top < 56) top = br.y + 14;
+    top = Math.max(56, Math.min(top, vh - size.h - 8));
+    anchorRef.current = { key: anchorKey, left, top };
+  }
   const up = top > vh - 400;
+
+  if (richEditing) {
+    return (
+      <div ref={ref} className="np-fb np-overlay-ui" style={{ left, top, visibility: size.w ? "visible" : "hidden" }} onPointerDown={(e) => e.preventDefault() /* não tira o foco do texto */}>
+        <RichFormatButtons />
+      </div>
+    );
+  }
 
   const has = (t: ElementType) => els.some((e) => e.type === t);
   const first = <T extends ElementType>(t: T) => els.find((e) => e.type === t) as Extract<CanvasElement, { type: T }> | undefined;
@@ -393,6 +426,22 @@ export function FloatingBar() {
       </button>,
       <button key="edt" className="np-fb-btn" title="Editar texto" onClick={() => st().setEditing(arrow.id)}>Aa</button>,
     ]);
+    if (a.label) {
+      // texto no meio da seta: tamanho, negrito, itálico e cor (só do texto)
+      sections.push([
+        menu(
+          "ar-ls",
+          <span className="np-fb-text">{a.labelSize ?? 15}</span>,
+          "Tamanho do texto da seta",
+          [10, 12, 15, 18, 24, 32, 48, 64, 96].map((v) => ({ v, label: String(v) })),
+          a.labelSize ?? 15,
+          (v) => patchType("arrow", { labelSize: v }),
+        ),
+        <button key="ar-b" className={`np-fb-btn${a.labelBold ? " is-on" : ""}`} title="Texto da seta em negrito" onClick={() => patchType("arrow", { labelBold: a.labelBold ? null : true })}><b>B</b></button>,
+        <button key="ar-i" className={`np-fb-btn${a.labelItalic ? " is-on" : ""}`} title="Texto da seta em itálico" onClick={() => patchType("arrow", { labelItalic: !a.labelItalic })}><i>I</i></button>,
+        color("ar-lc", a.labelColor ?? a.color, (c) => patchType("arrow", { labelColor: c }), "Cor do texto da seta", "text"),
+      ]);
+    }
   }
 
   // ---- frame ----
@@ -549,6 +598,60 @@ export function FloatingBar() {
           {s}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Formatação do trecho selecionado durante a edição (Ctrl+B/I/U também funcionam). */
+function RichFormatButtons() {
+  const [colors, setColors] = useState(false);
+  const cmd = (name: string, value?: string) => {
+    document.execCommand("styleWithCSS", false, "false");
+    document.execCommand(name, false, value);
+    // avisa o editor (o execCommand já dispara "input" no campo editável)
+  };
+  const on = (name: string) => {
+    try {
+      return document.queryCommandState(name);
+    } catch {
+      return false;
+    }
+  };
+  const btn = (name: string, label: ReactNode, title: string) => (
+    <button key={name} className={`np-fb-btn${on(name) ? " is-on" : ""}`} title={title} onClick={() => cmd(name)}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="np-fb-section">
+      {btn("bold", <b>B</b>, "Negrito no trecho (Ctrl+B)")}
+      {btn("italic", <i>I</i>, "Itálico no trecho (Ctrl+I)")}
+      {btn("underline", <u>U</u>, "Sublinhado no trecho (Ctrl+U)")}
+      {btn("strikeThrough", <s>S</s>, "Riscado no trecho")}
+      <div className="np-fb-wrap">
+        <button className={`np-fb-btn${colors ? " is-on" : ""}`} title="Cor do trecho" onClick={() => setColors((v) => !v)}>
+          <span className="np-fb-textcolor" style={{ borderBottomColor: "currentColor" }}>A</span>
+        </button>
+        {colors && (
+          <div className="np-fb-pop np-fb-richcolors">
+            {PALETTE.map((c) => (
+              <button
+                key={c}
+                className="np-fb-richswatch"
+                style={{ background: c }}
+                title={c}
+                onClick={() => {
+                  cmd("foreColor", c);
+                  setColors(false);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      <button className="np-fb-btn" title="Tirar a formatação do trecho" onClick={() => cmd("removeFormat")}>
+        <RemoveFormatting size={16} />
+      </button>
     </div>
   );
 }

@@ -16,6 +16,8 @@ export function useEditDraft(
   write: (v: string) => object,
   /** chamado depois de salvar (ex.: ajustar a caixa do texto ao conteúdo) */
   after?: (id: string) => void,
+  /** forma canônica do rascunho para comparar com `read` (ex.: HTML → [texto, html]) */
+  norm?: (v: string) => string,
 ) {
   const [draft, setDraft] = useState(initial);
   const [wasEditing, setWas] = useState(false);
@@ -26,15 +28,16 @@ export function useEditDraft(
 
   const latest = useRef(draft);
   latest.current = editing && !wasEditing ? initial : draft;
-  const fns = useRef({ read, write, after });
-  fns.current = { read, write, after };
+  const fns = useRef({ read, write, after, norm });
+  fns.current = { read, write, after, norm };
 
   const save = () => {
     const st = useBoard.getState();
     const el = st.elements[id];
     if (!el) return;
     const v = latest.current;
-    if ((fns.current.read(el.data) ?? "") !== v) st.updateData(id, fns.current.write(v) as never);
+    const cur = fns.current.norm ? fns.current.norm(v) : v;
+    if ((fns.current.read(el.data) ?? "") !== cur) st.updateData(id, fns.current.write(v) as never);
     fns.current.after?.(id);
   };
 

@@ -50,12 +50,14 @@ export type Endpoint =
   | { kind: "attached"; elementId: ID; ax?: number; ay?: number; taskId?: ID };
 
 export interface ElementDataMap {
-  sticky: { text: string; color: string; fontSize?: number | null; textColor?: string };
+  /** html: formatação em trechos (lib/richText); `text` é sempre o texto puro */
+  sticky: { text: string; html?: string | null; color: string; fontSize?: number | null; textColor?: string };
   /** autoWidth: largura acompanha a linha mais longa (criado com um clique); puxar a lateral fixa a largura */
-  text: { text: string; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right"; autoWidth?: boolean; minH?: number | null };
+  text: { text: string; html?: string | null; color: string; fontSize: number; bold?: boolean; italic?: boolean; align?: "left" | "center" | "right"; autoWidth?: boolean; minH?: number | null };
   shape: {
     shape: "rect" | "round" | "ellipse";
     text: string;
+    html?: string | null;
     fill: string;
     stroke: string;
     strokeWidth: number;
@@ -87,6 +89,11 @@ export interface ElementDataMap {
     startHead: ArrowHead;
     endHead: ArrowHead;
     label?: string;
+    /** formatação do texto no meio da seta (padrão: 15px, seminegrito, cor da seta) */
+    labelSize?: number | null;
+    labelBold?: boolean | null;
+    labelItalic?: boolean | null;
+    labelColor?: string | null;
     bends?: { x: number; y: number }[]; // pontos de quebra (mundo)
     jumps?: boolean;
   };

@@ -1,0 +1,28 @@
+.np-task-hover {
+  position: fixed;
+  z-index: 60;
+  max-height: 50vh;
+  overflow: hidden;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.np-task-hover-title {
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.np-task-hover-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 14;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

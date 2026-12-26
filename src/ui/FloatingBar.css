@@ -183,3 +183,18 @@
   border-color: var(--accent);
   background: var(--panel-2);
 }
+/* cores do trecho (edição de texto) */
+.np-fb-richcolors {
+  display: grid;
+  grid-template-columns: repeat(4, 22px);
+  gap: 6px;
+  padding: 8px;
+}
+.np-fb-richswatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 50%;
+  cursor: pointer;
+}

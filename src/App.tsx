@@ -22,6 +22,7 @@ import { SettingsPanel } from "./ui/SettingsPanel";
 import { HelpPanel } from "./ui/HelpPanel";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { ExportDialog } from "./ui/ExportDialog";
+import { TaskNoteHover } from "./widgets/TaskNoteHover";
 import { RemindersPanel } from "./ui/RemindersPanel";
 import { AlarmBanner } from "./ui/AlarmBanner";
 import { AlarmWindow } from "./ui/AlarmWindow";
@@ -137,6 +138,7 @@ function MainApp() {
       <DragGhost />
       <ConfirmDialog />
       <ExportDialog />
+      <TaskNoteHover />
       {toast && <div className="np-toast">{toast.text}</div>}
     </div>
   );

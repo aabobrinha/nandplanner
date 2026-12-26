@@ -1,5 +1,6 @@
 // Elementos básicos: post-it, texto, forma, imagem, traço, frame.
-import { CSSProperties, memo, useEffect, useLayoutEffect, useRef } from "react";
+import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { elementHtml, htmlToText, richKey, richPatch, sanitizeHtml } from "../../lib/richText";
 import { getStroke } from "perfect-freehand";
 import { useAssetUrl } from "../../lib/db";
 import { useData } from "../../store/data";
@@ -15,15 +16,29 @@ import { fullRect, imageBase, isEdited, paintImage, useImageCrop } from "../imag
 const AUTO_INK = new Set(["#1f1f1f", "#2b2b2b", "#252927", "#000", "#000000"]);
 export const inkColor = (c?: string | null) => (!c || AUTO_INK.has(c.toLowerCase()) ? "var(--ink)" : c);
 
-/** Edição com estado local: só grava no fim (um passo de desfazer), por qualquer caminho de saída. */
-function useDraftText(id: string, initial: string, editing: boolean) {
-  return useEditDraft(id, initial, editing, (d) => (d as { text?: string }).text, (text) => ({ text }));
+type RichData = { text: string; html?: string | null };
+const readKey = (d: unknown) => richKey(d as RichData);
+const normKey = (html: string) => richKey(richPatch(html));
+
+/** Edição com estado local (HTML com formatação): só grava no fim (um passo de desfazer), por qualquer caminho de saída. */
+function useDraftRich(id: string, data: RichData, editing: boolean, after?: (id: string) => void) {
+  return useEditDraft(id, elementHtml(data), editing, readKey, (html) => richPatch(html), after, normKey);
+}
+
+/** Conteúdo exibido: HTML formatado ou o texto puro. Um filho só (os contêineres são flex). */
+function RichView({ data, className, style, placeholder }: { data: RichData; className: string; style?: CSSProperties; placeholder?: ReactNode }) {
+  const html = useMemo(() => (data.html ? sanitizeHtml(data.html) : null), [data.html]);
+  return (
+    <div className={className} style={style}>
+      {html ? <div className="np-rich" dangerouslySetInnerHTML={{ __html: html }} /> : <div className="np-rich">{data.text || placeholder}</div>}
+    </div>
+  );
 }
 
 export const Sticky = memo(function Sticky({ el, editing }: { el: ElementOf<"sticky">; editing: boolean }) {
-  const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
+  const { draft, setDraft, done } = useDraftRich(el.id, el.data, editing);
   const pad = Math.max(8, Math.min(el.w, el.h) * 0.08);
-  const text = editing ? draft : el.data.text;
+  const text = editing ? htmlToText(draft) : el.data.text;
   const innerW = el.w - pad * 2;
   const innerH = el.h - pad * 2;
   // tamanho automático: começa grande (texto curto) e diminui conforme o texto cresce
@@ -41,9 +56,7 @@ export const Sticky = memo(function Sticky({ el, editing }: { el: ElementOf<"sti
       {editing ? (
         <EditableText value={draft} onChange={setDraft} onDone={done} style={{ ...style, paddingTop: padTop, paddingBottom: 0, textAlign: "center" }} />
       ) : (
-        <div className="np-sticky-text" style={style}>
-          {el.data.text}
-        </div>
+        <RichView data={el.data} className="np-sticky-text" style={style} />
       )}
     </div>
   );
@@ -58,7 +71,7 @@ const fitOne = (id: string) => {
 };
 
 export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"text">; editing: boolean }) {
-  const { draft, setDraft, done } = useEditDraft(el.id, el.data.text, editing, (d) => (d as { text?: string }).text, (text) => ({ text }), fitOne);
+  const { draft, setDraft, done } = useDraftRich(el.id, el.data, editing, fitOne);
   const style = {
     fontSize: el.data.fontSize,
     color: inkColor(el.data.color),
@@ -96,16 +109,14 @@ export const TextEl = memo(function TextEl({ el, editing }: { el: ElementOf<"tex
     );
   }
   return (
-    <div className="np-text" style={style}>
-      {el.data.text || <span className="np-placeholder">Texto</span>}
-    </div>
+    <RichView data={el.data} className="np-text" style={style} placeholder={<span className="np-placeholder">Texto</span>} />
   );
 });
 
 export const Shape = memo(function Shape({ el, editing }: { el: ElementOf<"shape">; editing: boolean }) {
-  const { draft, setDraft, done } = useDraftText(el.id, el.data.text, editing);
+  const { draft, setDraft, done } = useDraftRich(el.id, el.data, editing);
   const d = el.data;
-  const text = editing ? draft : d.text;
+  const text = editing ? htmlToText(draft) : d.text;
   const pad = 10;
   const size = d.fontSize ?? fitFontSize(text, el.w * (d.shape === "ellipse" ? 0.7 : 1) - pad * 2, el.h * (d.shape === "ellipse" ? 0.7 : 1) - pad * 2, { max: 32 });
   const sw = d.strokeWidth;
@@ -129,11 +140,14 @@ export const Shape = memo(function Shape({ el, editing }: { el: ElementOf<"shape
         )}
       </svg>
       {editing ? (
-        <EditableText value={draft} onChange={setDraft} onDone={done} style={{ ...style, textAlign: "center" }} />
+        <EditableText
+          value={draft}
+          onChange={setDraft}
+          onDone={done}
+          style={{ ...style, textAlign: "center", paddingTop: Math.max(pad, (el.h - countLines(text, el.w - pad * 2, size) * size * 1.25) / 2), paddingBottom: 0 }}
+        />
       ) : (
-        <div className="np-shape-text" style={style}>
-          {d.text}
-        </div>
+        <RichView data={d} className="np-shape-text" style={style} />
       )}
     </div>
   );

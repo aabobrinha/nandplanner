@@ -5,6 +5,7 @@
 // Mede com um elemento escondido com o mesmo CSS de `.np-text`, então bate com o que aparece na tela.
 import { create } from "zustand";
 import { useBoard } from "../store/board";
+import { elementHtml } from "../lib/richText";
 import type { ElementOf, ID } from "../types";
 
 type TextData = ElementOf<"text">["data"];
@@ -33,37 +34,41 @@ function getProbe(): HTMLDivElement {
   return probe;
 }
 
-function styleProbe(d: TextData, text: string) {
+/** Conteúdo medido, em HTML (com a formatação em trechos). `content` já em HTML quando vem do editor. */
+const htmlOf = (d: TextData, content?: string) => (content === undefined ? elementHtml(d) : content);
+
+function styleProbe(d: TextData, html: string) {
   const p = getProbe();
   p.style.fontSize = `${d.fontSize}px`;
   p.style.fontWeight = d.bold ? "800" : "400";
   p.style.fontStyle = d.italic ? "italic" : "normal";
-  // linha vazia no fim ainda ocupa altura (como no textarea)
-  p.textContent = (text || " ").replace(/\n$/, "\n ");
+  // linha vazia no fim ainda ocupa altura (um <br> final sozinho não cria linha)
+  p.innerHTML = html ? (/<br>$/.test(html) ? html + "\u200b" : html) : "\u200b";
   return p;
 }
 
 /** Largura natural (sem quebra) do texto: a linha mais longa, com folga para o cursor. */
-export function naturalTextWidth(d: TextData, text = d.text): number {
-  const p = styleProbe(d, text || "Digite...");
+export function naturalTextWidth(d: TextData, content?: string): number {
+  const html = htmlOf(d, content);
+  const p = styleProbe(d, html.replace(/<br>$/, "") ? html : "Digite...");
   p.style.whiteSpace = "pre";
   p.style.width = "auto";
   return Math.max(TEXT_MIN_W, Math.ceil(p.getBoundingClientRect().width + d.fontSize * 0.35));
 }
 
 /** Altura do texto quebrando na largura `w`. */
-export function textHeight(d: TextData, w: number, text = d.text): number {
-  const p = styleProbe(d, text);
+export function textHeight(d: TextData, w: number, content?: string): number {
+  const p = styleProbe(d, htmlOf(d, content));
   p.style.whiteSpace = "pre-wrap";
   p.style.width = `${w}px`;
   return Math.max(Math.ceil(d.fontSize * TEXT_LINE_HEIGHT), Math.ceil(p.getBoundingClientRect().height));
 }
 
 /** Tamanho que a caixa deve ter para o texto (largura só muda com autoWidth). */
-export function textBoxSize(d: TextData, w: number, text = d.text): { w: number; h: number } {
-  const nw = d.autoWidth ? naturalTextWidth(d, text) : w;
+export function textBoxSize(d: TextData, w: number, content?: string): { w: number; h: number } {
+  const nw = d.autoWidth ? naturalTextWidth(d, content) : w;
   // altura puxada à mão (minH) vale, mas nunca menor que o texto
-  return { w: nw, h: Math.max(textHeight(d, nw, text), d.minH ?? 0) };
+  return { w: nw, h: Math.max(textHeight(d, nw, content), d.minH ?? 0) };
 }
 
 /** Caixa do texto em edição, enquanto digita (a seleção acompanha sem gravar nada até terminar). */

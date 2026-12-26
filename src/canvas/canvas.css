@@ -46,3 +46,44 @@
   background: var(--accent);
   transform: scale(1.5);
 }
+
+/* edição de texto com formatação (EditableText) */
+.np-rich-edit {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  caret-color: transparent; /* o cursor é desenhado fora do zoom (.np-caret) */
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: none;
+}
+.np-rich-edit.is-empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.np-shape .np-rich-edit {
+  display: block;
+}
+.np-caret {
+  position: fixed;
+  z-index: 9999;
+  width: 2px;
+  border-radius: 1px;
+  pointer-events: none;
+  animation: np-caret-blink 1.06s steps(1) infinite;
+}
+@keyframes np-caret-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+.np-rich {
+  max-width: 100%;
+}
