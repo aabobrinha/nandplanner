@@ -17,6 +17,7 @@ import {
   Group,
   Lock,
   LockOpen,
+  ImageDown,
   Maximize,
   PanelTop,
   Plus,
@@ -49,6 +50,7 @@ import {
 import { boardImageTagCounts, createImageTag, deleteImageTag, showTag, toggleImageTag } from "./imageTags";
 import type { ID } from "../types";
 import { confirmDialog } from "../ui/ConfirmDialog";
+import { openExportDialog } from "../ui/ExportDialog";
 
 const NO_TAGS: never[] = [];
 
@@ -305,6 +307,9 @@ export function ContextMenu() {
           </button>
           <button className="np-ctx-item" onClick={run(fitAll)}>
             <Maximize size={14} /> Ver o quadro todo
+          </button>
+          <button className="np-ctx-item" onClick={run(openExportDialog)}>
+            <ImageDown size={14} /> Exportar como imagem…
           </button>
         </div>
       )}

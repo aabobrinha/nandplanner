@@ -1,0 +1,138 @@
+.np-export {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.np-export-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.np-export-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.np-export-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.np-export-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.np-export-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.np-export-preset:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.np-export-preset.is-on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+.np-export-preset-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.np-export-preset-top b {
+  font-size: 15px;
+}
+.np-export-preset-top span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.np-export-desc {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.np-export-px {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.np-export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.np-export-seg {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.np-export-seg button {
+  padding: 6px 10px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.np-export-seg button:first-child {
+  border-left: 0;
+}
+.np-export-seg button.is-on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.np-export-seg button:disabled:not(.is-on) {
+  opacity: 0.45;
+  cursor: default;
+}
+.np-export-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.np-export-check.is-disabled {
+  opacity: 0.5;
+}
+.np-export-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.np-export-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.np-export-note {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.np-export-foot .np-btn.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

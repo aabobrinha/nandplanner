@@ -21,6 +21,7 @@ import { SoundsPanel } from "./ui/SoundsPanel";
 import { SettingsPanel } from "./ui/SettingsPanel";
 import { HelpPanel } from "./ui/HelpPanel";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { ExportDialog } from "./ui/ExportDialog";
 import { RemindersPanel } from "./ui/RemindersPanel";
 import { AlarmBanner } from "./ui/AlarmBanner";
 import { AlarmWindow } from "./ui/AlarmWindow";
@@ -135,6 +136,7 @@ function MainApp() {
       <AlarmBanner />
       <DragGhost />
       <ConfirmDialog />
+      <ExportDialog />
       {toast && <div className="np-toast">{toast.text}</div>}
     </div>
   );

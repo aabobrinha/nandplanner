@@ -706,6 +706,50 @@ async function main() {
   await step("tema escuro", () => D().updateSettings({ theme: "dark" }));
   await step("zoom/fit", () => ops.fitAll());
 
+  await step("exportar: janela abre e mostra os 4 níveis", async () => {
+    const { openExportDialog } = await import("/src/ui/ExportDialog.tsx" as string);
+    openExportDialog();
+    await frames(3);
+  });
+  check("janela de exportar com 4 qualidades", $$(".np-export-preset").length === 4, String($$(".np-export-preset").length));
+  {
+    const exp = await import("/src/canvas/exportImage.ts" as string);
+    const { useExportDialog } = await import("/src/ui/ExportDialog.tsx" as string);
+    useExportDialog.setState({ open: false });
+    // post-it próprio, longe do resto (os passos anteriores mexem nos outros itens)
+    add("expSticky", "sticky", 20000, 20000, 200, 200, { text: "exportar", color: "#ffe670" });
+    const has = true;
+    let res: any = null;
+    await step("exportar: renderiza post-it e texto", async () => {
+      B().select([ids.expSticky]);
+      res = await exp.renderBoardImage({ area: has ? "selection" : "board", scale: 1, format: "png", quality: 1, transparent: false, theme: "light" });
+    });
+    const camOk = Number.isFinite(B().camera.zoom);
+    check("exportar: câmera e seleção restauradas", camOk && B().selection.length === 1);
+    if (res) {
+      check("exportar: tamanho = área × escala", res.width === 280 && res.height === 280, `${res.width}x${res.height}`);
+      let px: number[] = [];
+      try {
+        // meio do post-it (40 px de margem + 100)
+        px = [...res.canvas.getContext("2d").getImageData(140, 140, 1, 1).data];
+      } catch (e) {
+        px = [-1, String(e) as any];
+      }
+      check("exportar: post-it amarelo aparece na imagem", px[0] > 200 && px[1] > 180 && px[2] < 160, JSON.stringify(px));
+      check("exportar: arquivo PNG gerado", res.blob.size > 1000 && res.blob.type === "image/png", `${res.blob.size}`);
+      const big = exp.exportSize({ x: 0, y: 0, w: 20000, h: 20000 }, 4);
+      check("exportar: limite de pixels respeitado", big.limited && big.w * big.h <= exp.MAX_PIXELS && big.w <= exp.MAX_SIDE, `${big.w}x${big.h}`);
+      if (location.search.includes("stop=export")) {
+        document.body.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = res.canvas.toDataURL();
+        img.style.cssText = "position:fixed;left:0;top:0;max-width:100%;background:#888";
+        document.body.appendChild(img);
+        return;
+      }
+    }
+  }
+
   await step("nuvem: falha de rede mantém a fila e retoma na ordem", async () => {
     await B().flushSave();
     const { db } = await import("/src/lib/db.ts" as string);

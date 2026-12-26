@@ -136,6 +136,36 @@ async fn asset_save(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<
     }).await
 }
 
+/// Grava a imagem exportada no caminho escolhido na janela "Salvar como" (cabeçalho x-path, codificado em URI).
+#[tauri::command]
+async fn export_write(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("esperado corpo binário".into()) };
+    let raw = request.headers().get("x-path").and_then(|v| v.to_str().ok()).ok_or("caminho ausente")?;
+    let path = std::path::PathBuf::from(urlencoding_decode(raw)?);
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !["png", "jpg", "jpeg"].contains(&ext.as_str()) { return Err("Use um arquivo .png ou .jpg".into()); }
+    let bytes = bytes.clone();
+    blocking(move || {
+        let tmp = path.with_extension(format!("{ext}.saving"));
+        std::fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, &path).map_err(|e| { let _ = std::fs::remove_file(&tmp); e.to_string() })
+    }).await
+}
+
+fn urlencoding_decode(s: &str) -> Result<String, String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            let h = std::str::from_utf8(&b[i + 1..i + 3]).map_err(|_| "caminho inválido")?;
+            out.push(u8::from_str_radix(h, 16).map_err(|_| "caminho inválido")?);
+            i += 3;
+        } else { out.push(b[i]); i += 1; }
+    }
+    String::from_utf8(out).map_err(|_| "caminho inválido".into())
+}
+
 /// Copia um arquivo do disco para a pasta de assets (sons importados, arquivos soltos no quadro).
 #[tauri::command]
 async fn asset_import(app: AppHandle, path: String) -> Result<String, String> {
@@ -405,6 +435,7 @@ pub fn run() {
             db_delete,
             db_delete_by_parent,
             asset_save,
+            export_write,
             asset_import,
             asset_delete,
             asset_read,

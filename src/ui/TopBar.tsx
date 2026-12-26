@@ -5,6 +5,7 @@ import { useUi } from "../store/ui";
 import { AlarmClock, ArrowLeft, Check, ChevronRight, FolderKanban, Menu, Moon, MoreVertical, Settings, Sun, Volume2 } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
 import { useCloud } from "../store/cloud";
+import { openExportDialog } from "./ExportDialog";
 
 const STATUS_LABEL = { saved: "Salvo", pending: "Alterações pendentes", saving: "Salvando…", error: "Erro ao salvar — tentando de novo" };
 const STATUS_SHORT = { saved: "Salvo", pending: "Salvando…", saving: "Salvando…", error: "Erro" };
@@ -124,6 +125,16 @@ export function TopBar() {
               >
                 <span className="np-menu-check" />
                 Renomear quadro
+              </button>
+              <button
+                className="np-menu-item"
+                onClick={() => {
+                  setMenu(false);
+                  openExportDialog();
+                }}
+              >
+                <span className="np-menu-check" />
+                Exportar como imagem…
               </button>
               <button
                 className="np-menu-item"
