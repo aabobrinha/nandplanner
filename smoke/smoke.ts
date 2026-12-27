@@ -287,6 +287,16 @@ async function main() {
       ids.barB = `${Math.round(b.left)},${Math.round(b.top)}`;
     });
     check("barra ficou no mesmo lugar", ids.barA === ids.barB && B().elements[ids.text].data.fontSize > 24, `${ids.barA} → ${ids.barB}`);
+    {
+      const fb = (document.querySelector(".np-fb") as HTMLElement).getBoundingClientRect();
+      const er = (document.querySelector(`[data-el-id="${ids.text}"]`) as HTMLElement).getBoundingClientRect();
+      check("barra não cobre o item nem as bolinhas de seta", fb.bottom <= er.top - 30 || fb.top >= er.bottom + 30, `barra ${Math.round(fb.top)}–${Math.round(fb.bottom)} item ${Math.round(er.top)}–${Math.round(er.bottom)}`);
+      const cv = document.querySelector(".np-canvas") as HTMLElement;
+      cv.scrollTop = 80;
+      cv.scrollLeft = 40;
+      await frames(2);
+      check("quadro nunca fica rolado (cursor/zoom alinhados)", cv.scrollTop === 0 && cv.scrollLeft === 0, `${cv.scrollTop},${cv.scrollLeft}`);
+    }
     if (location.search.includes("stop=text")) {
       const a = makeElement("text", 0, -900, 300, 120, { text: "Refs visuais aleatorias", color: "#1f1f1f", fontSize: 140, autoWidth: true });
       const b2 = makeElement("text", 0, -600, 700, 40, { text: "Texto de largura fixa que quebra linha sozinho quando passa da largura", color: "#1f1f1f", fontSize: 40 });

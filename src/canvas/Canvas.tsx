@@ -991,6 +991,25 @@ export function Canvas() {
               : "crosshair";
 
 
+  // O quadro nunca rola: o navegador rola contêineres com overflow hidden para mostrar o cursor de
+  // um texto em edição, e aí o desenho sai do lugar enquanto clique, zoom e barras continuam nas
+  // coordenadas antigas. Desfaz qualquer rolagem do canvas e dos contêineres acima dele.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const h = (e: Event) => {
+      const t = e.target;
+      const el = t === document ? document.scrollingElement : t instanceof Element ? t : null;
+      if (!el || !(el === root || el.contains(root))) return;
+      if (el.scrollTop || el.scrollLeft) {
+        el.scrollTop = 0;
+        el.scrollLeft = 0;
+      }
+    };
+    document.addEventListener("scroll", h, true);
+    return () => document.removeEventListener("scroll", h, true);
+  }, []);
+
   return (
     <div
       ref={ref}

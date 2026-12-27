@@ -142,7 +142,7 @@ export function FloatingBar() {
   const boardId = useBoard((s) => s.boardId);
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const anchorRef = useRef<{ key: string; left: number; top: number } | null>(null);
+  const anchorRef = useRef<{ key: string; left: number; below: boolean } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const cropId = useImageCrop((s) => s.id);
 
@@ -191,19 +191,22 @@ export function FloatingBar() {
   // a barra fica parada enquanto o item só muda de tamanho (ex.: aumentar a fonte várias vezes);
   // ela se reposiciona quando muda a seleção, o lugar do item, a câmera ou a janela
   const anchorKey = [richEditing ? "edit:" + editingId : selection.join(","), Math.round(bounds.x), Math.round(bounds.y), camera.x, camera.y, camera.zoom, vw, vh, size.w > 0].join("|");
+  // longe o bastante para não cobrir as bolinhas de criar seta (em cima/embaixo do item)
+  const GAP = richEditing ? 14 : 46;
   let left: number;
-  let top: number;
+  let below: boolean;
   const prev = anchorRef.current;
   if (prev && prev.key === anchorKey) {
-    ({ left, top } = prev);
-    left = Math.max(8, Math.min(left, vw - size.w - 8));
+    ({ left, below } = prev);
   } else {
-    left = Math.max(8, Math.min(cx - size.w / 2, vw - size.w - 8));
-    top = tl.y - size.h - 14;
-    if (top < 56) top = br.y + 14;
-    top = Math.max(56, Math.min(top, vh - size.h - 8));
-    anchorRef.current = { key: anchorKey, left, top };
+    left = cx - size.w / 2;
+    below = tl.y - size.h - GAP < 56;
+    anchorRef.current = { key: anchorKey, left, below };
   }
+  left = Math.max(8, Math.min(left, vw - size.w - 8));
+  // a altura é sempre recalculada: o lado fica fixo, mas a barra acompanha o item crescendo
+  let top = below ? br.y + GAP : tl.y - size.h - GAP;
+  top = Math.max(56, Math.min(top, vh - size.h - 8));
   const up = top > vh - 400;
 
   if (richEditing) {

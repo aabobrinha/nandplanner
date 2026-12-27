@@ -85,7 +85,7 @@ function CellInput({ elId, r, c, value, onFocus }: { elId: string; r: number; c:
     if (nc < 0) [nr, nc] = [nr - 1, cols - 1];
     if (nr < 0) return;
     if (nr >= rows) patch(elId, (x) => insertRow(x, x.rows.length)); // Tab/Enter na última linha cria outra
-    requestAnimationFrame(() => (document.querySelector(`[data-tbl="${elId}:${nr}:${nc}"]`) as HTMLTextAreaElement | null)?.focus());
+    requestAnimationFrame(() => (document.querySelector(`[data-tbl="${elId}:${nr}:${nc}"]`) as HTMLTextAreaElement | null)?.focus({ preventScroll: true }));
   };
   return (
     <textarea

@@ -29,7 +29,7 @@ export function EditableText({
     const t = ref.current;
     if (!t) return;
     t.innerHTML = value;
-    t.focus();
+    t.focus({ preventScroll: true }); // sem isso o navegador rola o quadro e cliques/zoom/barra ficam deslocados
     const r = document.createRange();
     r.selectNodeContents(t);
     r.collapse(false);
