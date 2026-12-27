@@ -91,7 +91,7 @@ const ANCHORS: [number, number][] = [
   [0, 0.5],
 ];
 /** Elementos grandes que "contêm" outros: só recebem seta se não houver nada menor ali. */
-const CONTAINER_TYPES = new Set(["frame", "kanban", "weekly", "calendar", "taskTree", "budget", "weekGoals"]);
+const CONTAINER_TYPES = new Set(["frame", "kanban", "weekly", "calendar", "taskTree", "budget", "weekGoals", "assetList"]);
 
 /** Onde a ponta da seta vai prender. anchor = lado fixo; exact = ponto exato (Ctrl). */
 interface AttachHit {
@@ -1118,7 +1118,7 @@ function Overlay({ arrowGesture }: { arrowGesture: boolean }) {
   }
 
   // bolinhas de conexão
-  if (single && !moving && !editing && tool === "select" && !single.locked && !["arrow", "ink", "kanban", "weekly", "calendar", "taskTree", "budget", "weekGoals", "frame"].includes(single.type) && selRect) {
+  if (single && !moving && !editing && tool === "select" && !single.locked && !["arrow", "ink", "kanban", "weekly", "calendar", "taskTree", "budget", "weekGoals", "assetList", "frame"].includes(single.type) && selRect) {
     const off = 22;
     const dots: [string, number, number][] = [
       ["n", selRect.x + selRect.w / 2, selRect.y - off],

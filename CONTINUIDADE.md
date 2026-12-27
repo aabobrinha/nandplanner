@@ -406,3 +406,10 @@ Fontes técnicas consultadas nesta etapa: [Updater Tauri](https://v2.tauri.app/p
 - Consulta anônima ao endpoint Latest retornou manifesto 0.2.1 HTTP 200. Instalador e assinatura HTTP 200; hash dos bytes baixados e assinatura conferem com os originais. Release 0.2.0 permanece preservada.
 - Confirmado executável instalado ainda em **0.2.0**; nenhum instalador novo foi iniciado pelo agente. O usuário fará o teste em Configurações → Atualizações do aplicativo → Verificar atualizações → Baixar → Instalar e reiniciar.
 - Resultado real da atualização, persistência de sessão e dados após reinício **ainda não confirmado**. Registrar o relato/observação quando o usuário terminar; não marcar N → N+1 como aprovado só porque o canal retorna a versão nova.
+
+### 26/12/2026 — widget "Assets do jogo"
+
+- Novo elemento `assetList`: lista os assets do projeto ligado à pasta para IA (foto, nome, onde aparece), com filtro por tipo (Final, Autoral placeholder, Placeholder) e prioridade por asset.
+- O tipo de cada asset pode ser trocado no próprio cartão. A escolha fica em `data.kinds`, vale mais que o `assets.json` e sai no `BOARD.md` ("tipo escolhido pelo usuário").
+- Verificado: `tsc`, teste Rust `asset_list_tests`, teste de fumaça completo e uma prévia com os 51 assets reais do jogo em navegador. O app empacotado ainda não foi conferido com o banco do usuário.
+- Sem commit, sem mudança de versão e sem release. O instalador (`nandplanner-setup.exe`) não foi regenerado.

@@ -10,6 +10,7 @@ import { Table } from "./Table";
 import { Embed } from "./Embed";
 import { TaskTree } from "./TaskTree";
 import { Budget } from "./Budget";
+import { AssetList } from "./AssetList";
 
 registerElement("kanban", Kanban);
 registerElement("taskCard", TaskCard);
@@ -21,3 +22,4 @@ registerElement("embed", Embed);
 registerElement("taskTree", TaskTree);
 registerElement("budget", Budget);
 registerElement("weekGoals", WeekGoals);
+registerElement("assetList", AssetList);

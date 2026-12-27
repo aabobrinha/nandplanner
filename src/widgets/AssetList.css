@@ -1,0 +1,252 @@
+/* Widget "Assets do jogo" */
+.np-as {
+  --final: var(--ok);
+  --authored: #7a5cc4;
+  --placeholder: var(--warn);
+  font-size: 14px;
+}
+[data-theme="dark"] .np-as {
+  --authored: #b3a0f0;
+}
+.np-as .is-final {
+  --c: var(--final);
+}
+.np-as .is-authored {
+  --c: var(--authored);
+}
+.np-as .is-placeholder {
+  --c: var(--placeholder);
+}
+.np-as-project {
+  color: var(--text-2);
+  font-weight: 700;
+}
+.np-as-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  cursor: default;
+}
+.np-as-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.np-as-filters button:hover {
+  border-color: var(--c, var(--accent));
+}
+.np-as-filters button.is-on {
+  border-color: var(--c, var(--accent));
+  background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent);
+}
+.np-as-filters i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.np-as-filters b {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.np-as-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 24px 24px;
+}
+.np-as-group h3 {
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 0 10px;
+  background: var(--widget-bg);
+  color: var(--c);
+  font-size: 18px;
+  font-weight: 900;
+}
+.np-as-group h3 span {
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.np-as-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 12px;
+}
+.np-as-row {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.np-as-photo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  /* cinza médio nos dois temas: aparecem tanto os contornos brancos quanto as partes pretas */
+  background: #6b736e;
+  color: #dfe4e0;
+}
+.np-as-photo img {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+}
+.np-as-photo img.is-pixel {
+  image-rendering: pixelated;
+}
+.np-as-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.np-as-name {
+  /* espaço para o botão de prioridade, no canto */
+  padding-right: 112px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.np-as-places {
+  margin: 8px 0;
+  padding-left: 18px;
+  line-height: 1.4;
+}
+.np-as-file {
+  margin-top: auto;
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.np-as-kind {
+  position: relative;
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.np-as-kind .np-as-menu {
+  right: auto;
+  left: 0;
+  width: 190px;
+}
+.np-as-kind i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.np-as-prio {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.np-as .is-p1 {
+  --p: var(--danger);
+}
+.np-as .is-p2 {
+  --p: var(--warn);
+}
+.np-as .is-p3 {
+  --p: var(--accent);
+}
+.np-as-flag,
+.np-as-tag,
+.np-as-menu button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.np-as-flag[class*="is-p"],
+.np-as-menu button[class*="is-p"] {
+  color: var(--p);
+}
+.np-as-flag[class*="is-p"] {
+  border-color: var(--p);
+  background: color-mix(in srgb, var(--p) 14%, transparent);
+}
+.np-as-tag,
+.np-as-kind .np-as-menu button {
+  color: var(--text);
+}
+.np-as-flag:hover,
+.np-as-tag:hover {
+  border-color: var(--text-2);
+}
+.np-as-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+.np-as-menu button {
+  border-color: transparent;
+}
+.np-as-menu button:hover,
+.np-as-menu button.is-on {
+  background: var(--panel-2);
+}
+.np-as-none {
+  margin: 0;
+  color: var(--text-2);
+}
+.np-as-error {
+  padding: 8px 24px;
+  color: var(--danger);
+  font-weight: 700;
+}
+.np-as-empty {
+  margin: auto;
+  max-width: 420px;
+  padding: 24px;
+  color: var(--text-2);
+  line-height: 1.5;
+  text-align: center;
+}

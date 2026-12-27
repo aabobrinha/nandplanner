@@ -57,6 +57,7 @@ const TYPE_NAME: Record<CanvasElement["type"], string> = {
   embed: "mídia",
   budget: "controle de gastos",
   weekGoals: "metas da semana",
+  assetList: "assets do jogo",
 };
 const STICKY_COLOR_NAMES: Record<string, string> = {
   "#ffe670": "amarelo",
@@ -364,6 +365,11 @@ export function buildBoardExport(input: BoardExportInput): BoardExportOutput {
       case "weekGoals": {
         const items = e.data.items.map((it) => `  - [${it.done ? "x" : " "}] ${it.text}`);
         return `${head} metas da semana "${e.data.title || "Metas"}"${pos}${items.length ? "\n" + items.join("\n") : ""}`;
+      }
+      case "assetList": {
+        const level = { 1: "alta", 2: "média", 3: "baixa" };
+        const prios = Object.entries(e.data.priorities ?? {}).sort((a, b) => a[1] - b[1]);
+        return `${head} assets do jogo "${e.data.title || "Assets do jogo"}" → lista em ${INBOX_DIR}/assets.json${pos}${prios.map(([id, p]) => `\n  - prioridade ${level[p]}: ${id}`).join("")}${Object.entries(e.data.kinds ?? {}).map(([id, k]) => `\n  - tipo escolhido pelo usuário: ${id} = ${k}`).join("")}`;
       }
       case "budget":
         return `${head} controle de gastos (valores não exportados)${pos}`;

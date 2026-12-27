@@ -113,6 +113,8 @@ export interface ElementDataMap {
   budget: { title?: string; currency: string; periods: BudgetPeriod[]; currentId: ID | null; view?: "month" | "history" };
   /** metas da semana: listas próprias (obrigações / quero fazer / se sobrar tempo), reiniciadas a cada semana */
   weekGoals: { title?: string; weekStart: string; items: GoalItem[]; history?: GoalWeek[] };
+  /** assets de um projeto, lidos de para-o-quadro/assets.json (lib/assetList). types: filtro (vazio = todos); priorities: id do asset → 1 alta … 3 baixa; kinds: tipo escolhido pelo usuário, que vale mais que o do arquivo */
+  assetList: { title?: string; types?: ("final" | "authored" | "placeholder")[]; priorities?: Record<string, 1 | 2 | 3>; kinds?: Record<string, "final" | "authored" | "placeholder"> };
 }
 
 export type GoalSection = "must" | "want" | "extra";

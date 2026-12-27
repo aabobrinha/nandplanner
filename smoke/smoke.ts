@@ -861,6 +861,107 @@ async function main() {
     check("área do Claude: README e BOARD.md indicam o arquivo", /para-o-quadro\/mecanicas--\w+\.md/.test(out.files["README.md"]) && out.files["BOARD.md"].includes("Área do Claude") && out.files["BOARD.md"].includes("nota do Claude"));
   }
 
+  {
+    const { useFolderSync } = await import("/src/canvas/folderSync.ts" as string);
+    const { buildBoardExport } = await import("/src/lib/boardExport.ts" as string);
+    const SM = S as any;
+    // PNG 40×40 com um quadrado preto de 20×20 no meio e o resto transparente
+    SM.assetPhoto = async () => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 40;
+      c.getContext("2d")!.fillRect(10, 10, 20, 20);
+      return (await new Promise<Blob>((r) => c.toBlob((b) => r(b!)))).arrayBuffer();
+    };
+    const entry = (id: string, type: string) => ({ id, type, title: `Asset ${id}`, photo: `${id}.png`, places: ["Lugar 1", "Lugar 2"], file: `x/${id}.png` });
+    const setList = (assets: any[], stamps: Record<string, number>) => (SM.assetList = { content: JSON.stringify({ project: "Jogo", assets }), stamps });
+    const root = () => document.querySelector(`[data-el-id="${ids.assets}"]`) as HTMLElement;
+    const titles = () => [...root().querySelectorAll(".np-as-name")].map((e) => e.textContent);
+    const btn = (text: string) => [...root().querySelectorAll<HTMLElement>("button")].find((b) => b.textContent!.trim().startsWith(text));
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 120 && !ok(); i++) await wait(50);
+    };
+    const configs = useFolderSync.getState().configs;
+    await step("assets: sem lista mostra como ligar", async () => {
+      add("assets", "assetList", 34000, 30000, 1400, 900, { title: "Assets do jogo", types: [], priorities: {} });
+      ops.focusElement(ids.assets);
+      await until(() => !!root()?.querySelector(".np-as-empty"));
+    });
+    check("assets: aviso sem lista", !!root().querySelector(".np-as-empty"));
+    B().remove([ids.assets]);
+    await frames(2);
+    await step("assets: lista do projeto aparece separada por tipo", async () => {
+      setList([entry("a", "placeholder"), entry("b", "final"), entry("c", "placeholder"), entry("d", "authored"), entry("a", "final"), { id: "ruim", type: "outro", title: "x" }], { "a.png": 1, "b.png": 1, "c.png": 1 });
+      useFolderSync.setState({ configs: { [B().boardId]: { dir: "C:/fake/quadro" } } });
+      add("assets", "assetList", 34000, 30000, 1400, 900, { title: "Assets do jogo", types: [], priorities: {} });
+      ops.focusElement(ids.assets);
+      await until(() => root()?.querySelectorAll(".np-as-photo img").length === 3);
+    });
+    check("assets: ordem Final, Autoral, Placeholder; inválidos e repetidos fora", titles().join() === "Asset b,Asset d,Asset a,Asset c", titles().join());
+    const img = root().querySelector<HTMLImageElement>(".np-as-photo img");
+    check("assets: foto cortada na arte e sem borrar", img?.naturalWidth === 20 && img.classList.contains("is-pixel"), String(img?.naturalWidth));
+    check("assets: sem arquivo de foto mostra o aviso", root().querySelectorAll(".np-as-photo svg").length === 1);
+    check("assets: lugares", root().querySelectorAll('[data-asset-id="b"] .np-as-places li').length === 2);
+    await step("assets: prioridade alta sobe no grupo", async () => {
+      click(root().querySelector('[data-asset-id="c"] .np-as-flag'));
+      await frames(1);
+      click(btn("Alta"));
+    });
+    check("assets: prioridade salva e ordena", B().elements[ids.assets].data.priorities.c === 1 && titles().join() === "Asset b,Asset d,Asset c,Asset a", titles().join());
+    const d = D();
+    const out = buildBoardExport({ board: d.boards[B().boardId!], elements: Object.values(B().elements), tasks: d.tasks, tags: d.tags, boards: d.boards, imageTags: [], exportedAt: "x" });
+    check("assets: prioridade vai para o BOARD.md", out.files["BOARD.md"].includes("prioridade alta: c"));
+    await step("assets: filtrar por dois tipos", async () => {
+      click(btn("Placeholder"));
+      await frames(1);
+      click(btn("Final"));
+    });
+    check("assets: filtro", titles().join() === "Asset b,Asset c,Asset a", titles().join());
+    await step("assets: arquivo mudou, a lista acompanha", async () => {
+      setList([entry("a", "final"), entry("c", "placeholder")], { "a.png": 2, "c.png": 1 });
+      await until(() => titles().length === 2);
+    });
+    check("assets: tipo atualizado sem perder a prioridade", titles().join() === "Asset a,Asset c" && root().querySelector('[data-asset-id="c"] .np-as-flag')!.textContent!.includes("Alta"), titles().join());
+    await step("assets: arquivo com erro mantém a última lista", async () => {
+      SM.assetList = { content: "{ pela metade", stamps: {} };
+      await until(() => !!root().querySelector(".np-as-error"));
+    });
+    check("assets: mantém a lista e avisa", titles().length === 2 && !!root().querySelector(".np-as-error"));
+    await step("assets: limpar prioridade e desfazer", async () => {
+      click(root().querySelector('[data-asset-id="c"] .np-as-flag'));
+      await frames(1);
+      click(btn("Sem prioridade"));
+    });
+    check("assets: sem prioridade", !("c" in B().elements[ids.assets].data.priorities));
+    B().undo();
+    check("assets: desfazer devolve a prioridade", B().elements[ids.assets].data.priorities.c === 1);
+    const kindOf = (id: string) => root().querySelector(`[data-asset-id="${id}"] .np-as-tag`)!.textContent!.trim();
+    const pickKind = async (id: string, label: string) => {
+      click(root().querySelector(`[data-asset-id="${id}"] .np-as-tag`));
+      await until(() => !!root().querySelector(".np-as-kind .np-as-menu"));
+      click([...root().querySelectorAll(".np-as-kind .np-as-menu button")].find((b) => b.textContent!.trim() === label)!);
+      await until(() => kindOf(id) === label);
+    };
+    setList([{ id: "a", title: "Asset a", type: "final" }, { id: "c", title: "Asset c", type: "placeholder" }], {});
+    await until(() => !root().querySelector(".np-as-error") && kindOf("a") === "Final");
+    click(btn("Todos"));
+    await frames(1);
+    await pickKind("a", "Placeholder");
+    check("assets: tipo trocado salvo", B().elements[ids.assets].data.kinds.a === "placeholder" && !root().querySelector(".np-as-kind .np-as-menu"));
+    check("assets: muda de grupo e de contagem", root().querySelectorAll(".np-as-group.is-placeholder .np-as-row").length === 2 && root().querySelector(".np-as-filters .is-final b")!.textContent === "0");
+    setList([{ id: "a", title: "Asset A novo", type: "final" }, { id: "c", title: "Asset c", type: "placeholder" }], {});
+    await until(() => titles().includes("Asset A novo"));
+    check("assets: escolha do usuário vale mais que o arquivo", kindOf("a") === "Placeholder");
+    const d2 = D();
+    const out2 = buildBoardExport({ board: d2.boards[B().boardId!], elements: Object.values(B().elements), tasks: d2.tasks, tags: d2.tags, boards: d2.boards, imageTags: [], exportedAt: "x" });
+    check("assets: tipo escolhido vai para o BOARD.md", out2.files["BOARD.md"].includes("tipo escolhido pelo usuário: a = placeholder"));
+    await pickKind("a", "Autoral placeholder");
+    check("assets: troca de novo", B().elements[ids.assets].data.kinds.a === "authored");
+    SM.assetList = null;
+    useFolderSync.setState({ configs });
+    B().remove([ids.assets]);
+    delete ids.assets;
+  }
+
   await step("seta: texto do meio com tamanho, negrito e cor", async () => {
     if (!B().elements[ids.arrow]) return;
     B().updateData(ids.arrow, { label: "rot", labelSize: 32, labelBold: true, labelColor: "#e03131" } as any);

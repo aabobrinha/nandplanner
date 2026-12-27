@@ -290,6 +290,80 @@ async fn folder_inbox_sync(dir: String, templates: Vec<SyncFile>) -> Result<Vec<
     }).await
 }
 
+// ---------- lista de assets de um projeto (widget "Assets do jogo") ----------
+
+const ASSET_LIST_FILE: &str = "assets.json";
+const ASSET_PHOTO_EXT: &[&str] = &["png", "jpg", "jpeg", "webp", "svg"];
+const ASSET_PHOTO_MAX: u64 = 20 * 1024 * 1024;
+
+/// Imagem dentro do projeto (a pasta que contém a pasta para IA). Recusa qualquer caminho que saia dele.
+fn asset_photo_path(dir: &std::path::Path, path: &str) -> Option<std::path::PathBuf> {
+    let root = std::fs::canonicalize(dir.parent()?).ok()?;
+    let file = std::fs::canonicalize(root.join(path)).ok()?;
+    let ext = file.extension()?.to_str()?.to_ascii_lowercase();
+    let meta = std::fs::metadata(&file).ok()?;
+    (file.starts_with(&root) && ASSET_PHOTO_EXT.contains(&ext.as_str()) && meta.is_file() && meta.len() <= ASSET_PHOTO_MAX).then_some(file)
+}
+
+#[derive(serde::Serialize)]
+struct AssetListFile { content: String, stamps: std::collections::HashMap<String, u64> }
+
+fn read_asset_list(base: &std::path::Path) -> Result<Option<AssetListFile>, String> {
+    let path = base.join(INBOX_DIR).join(ASSET_LIST_FILE);
+    if !base.join(SYNC_MARK).is_file() || !path.is_file() { return Ok(None); }
+    if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > INBOX_MAX { return Err("assets.json maior que 1 MB".into()); }
+    let content = String::from_utf8_lossy(&std::fs::read(&path).map_err(|e| e.to_string())?).into_owned();
+    let mut stamps = std::collections::HashMap::new();
+    let json: Value = serde_json::from_str(&content).unwrap_or(Value::Null);
+    for photo in json["assets"].as_array().into_iter().flatten().filter_map(|a| a["photo"].as_str()) {
+        let Some(file) = asset_photo_path(base, photo) else { continue };
+        let time = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+        stamps.insert(photo.to_string(), time.map_or(0, |d| d.as_millis() as u64));
+    }
+    Ok(Some(AssetListFile { content, stamps }))
+}
+
+/// Lista de assets da pasta para IA, com a data de cada foto. Sem a lista, devolve nulo.
+#[tauri::command]
+async fn asset_list_read(dir: String) -> Result<Option<AssetListFile>, String> {
+    blocking(move || read_asset_list(std::path::Path::new(&dir))).await
+}
+
+/// Bytes de uma foto da lista. O caminho é a partir da raiz do projeto.
+#[tauri::command]
+async fn asset_list_photo(dir: String, path: String) -> Result<tauri::ipc::Response, String> {
+    blocking(move || {
+        let base = std::path::PathBuf::from(&dir);
+        if !base.join(SYNC_MARK).is_file() { return Err("A pasta sincronizada sumiu ou mudou.".into()); }
+        let file = asset_photo_path(&base, &path).ok_or("foto não encontrada")?;
+        Ok(tauri::ipc::Response::new(std::fs::read(file).map_err(|e| e.to_string())?))
+    }).await
+}
+
+#[cfg(test)]
+mod asset_list_tests {
+    use super::*;
+
+    #[test]
+    fn reads_list_and_stays_inside_project() {
+        let top = std::env::temp_dir().join(format!("np-assets-{}", uuid::Uuid::new_v4()));
+        let base = top.join("projeto").join("quadro");
+        std::fs::create_dir_all(base.join(INBOX_DIR)).unwrap();
+        std::fs::write(top.join("fora.png"), "x").unwrap();
+        std::fs::write(top.join("projeto/dentro.png"), "x").unwrap();
+        std::fs::write(top.join("projeto/segredo.txt"), "x").unwrap();
+        let list = r#"{"assets":[{"photo":"dentro.png"},{"photo":"../fora.png"},{"photo":"segredo.txt"},{"photo":"falta.png"}]}"#;
+        std::fs::write(base.join(INBOX_DIR).join(ASSET_LIST_FILE), list).unwrap();
+        assert!(read_asset_list(&base).unwrap().is_none(), "sem o marcador, não lê");
+        std::fs::write(base.join(SYNC_MARK), "").unwrap();
+        let read = read_asset_list(&base).unwrap().unwrap();
+        assert_eq!(read.stamps.keys().collect::<Vec<_>>(), ["dentro.png"]);
+        let outside = top.join("fora.png");
+        assert!(asset_photo_path(&base, outside.to_str().unwrap()).is_none(), "caminho absoluto fora do projeto");
+        std::fs::remove_dir_all(top).unwrap();
+    }
+}
+
 /// Copia um arquivo do disco para a pasta de assets (sons importados, arquivos soltos no quadro).
 #[tauri::command]
 async fn asset_import(app: AppHandle, path: String) -> Result<String, String> {
@@ -564,6 +638,8 @@ pub fn run() {
             folder_sync_write,
             folder_sync_binary,
             folder_inbox_sync,
+            asset_list_read,
+            asset_list_photo,
             asset_import,
             asset_delete,
             asset_read,

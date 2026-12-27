@@ -94,7 +94,7 @@ export function elementTitle(el: CanvasElement): string {
   else if (el.type === "frame") t = el.data.title;
   else if (el.type === "arrow") t = el.data.label ?? "";
   else if (el.type === "taskCard") t = useData.getState().tasks[el.data.taskId]?.title ?? "";
-  else if (el.type === "embed" || el.type === "kanban" || el.type === "weekly" || el.type === "calendar" || el.type === "budget" || el.type === "weekGoals" || el.type === "taskTree") t = el.data.title ?? "";
+  else if (el.type === "embed" || el.type === "kanban" || el.type === "weekly" || el.type === "calendar" || el.type === "budget" || el.type === "weekGoals" || el.type === "assetList" || el.type === "taskTree") t = el.data.title ?? "";
   else if (el.type === "portal") t = useData.getState().boards[el.data.targetBoardId]?.name ?? "";
   return t.split("\n")[0].trim().slice(0, 80);
 }
